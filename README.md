@@ -19,7 +19,7 @@ bash tools/check-lean.sh batch
 bash tools/check-lean.sh echo
 ```
 
-Each command builds the named theorem from source, prints its axioms, and checks the report. Lake reads the committed manifests. The batch uses Lean 4.37.0-rc1 and CSLib Frontier at `3274255652edb42d2b44e643354409411215837c`. The echo uses Lean 4.36.0-rc2 and CSLib Frontier at `7aaac2bcf2a2e3dd36726ce691d9975d2412ba71`. The C++ implementations are research prototypes. The formal theorems describe the protocol model.
+To fetch prebuilt mathlib dependencies first, run `lake exe cache get` inside the relevant Lake project. Each command builds the named theorem from source, prints its axioms, and checks the report. Lake reads the committed manifests. The batch uses Lean 4.37.0-rc1 and CSLib Frontier at `3274255652edb42d2b44e643354409411215837c`. The echo uses Lean 4.36.0-rc2 and CSLib Frontier at `7aaac2bcf2a2e3dd36726ce691d9975d2412ba71`. The C++ implementations are research prototypes. The formal theorems describe the protocol model.
 
 ## Build and test C++
 
