@@ -1,0 +1,126 @@
+# Base OT implementations
+
+The six-message protocol in [the OT manuscript](../../qrom-ot.tex) transfers 128 chosen 16-byte strings per session. The library has separate sender and receiver objects. Only byte packets cross the boundary. The caller supplies a fresh shared session identifier and an authenticated transport with message boundaries.
+
+| Implementation | Transfer | Setup and proof scope |
+|---|---|---|
+| [Correlated-label batch](batch.hpp) | 128 chosen strings, 6 messages, 768,770 bytes | Implements the concrete rank-two module-LWE protocol. SHAKE256 instantiates the session-local oracle domains. |
+| [Correlated-label batch, soft decoder](compact_rows.hpp) | 128 chosen strings, 6 messages, 647,525 bytes | Rank two over the degree-512 ring with modulus 9,901. Uses the shorter ciphertext and BCH decoder of the compact-batch theorem. |
+| [Common-challenge echo](echo.hpp) | 1 chosen string, 4 messages, 68,073 bytes plus the proof | Packed plain-LWE encryption and the full protocol around a required external common-plaintext NIZK. The library supplies the statement and witness relation. The test uses a private ideal-proof registry. |
+| [PVW lattice OT](baseline_pvw.hpp) | One choice between two 1–16 byte strings, 2 messages | Independent reference implementation of the common-reference-string approach. It uses no random oracle. See [setup, parameter choices, and limitations](baseline_pvw.md) before comparing costs. |
+
+The batch and echo operate with ordinary classical messages. QROM describes the adversary's oracle access in the security argument. Running the code checks the classical protocol and its encodings. It does not verify the underlying hardness assumption, establish a security level for a hash instantiation, or certify side-channel resistance.
+
+## Build and test
+
+With GCC or Clang on 64-bit Linux (including Ubuntu on WSL), CMake, OpenSSL 3, and GMP with 64-bit limbs, run from the repository root. Ubuntu supplies the development headers in `libssl-dev` and `libgmp-dev`.
+
+```sh
+cmake -S src/qrom_ot -B /tmp/qrom-ot-build -DCMAKE_BUILD_TYPE=Release -DQROM_OT_NATIVE=ON
+cmake --build /tmp/qrom-ot-build -j4
+ctest --test-dir /tmp/qrom-ot-build --output-on-failure
+```
+
+`QROM_OT_NATIVE` enables the ISA available to the build host, including the AVX2 row kernel and carryless multiplication on supported x86 CPUs. The default build uses portable arithmetic on compilers supporting 128-bit integers.
+
+## Batch call order
+
+```cpp
+using namespace qrom_ot::batch;
+// sid: Session, choice: Choices, messages: Messages.
+Receiver r(sid);
+Sender s(sid);
+auto f1 = r.start();
+auto f2 = s.commit(f1);
+auto f3 = r.challenge(f2);
+auto f4 = s.open(f3);
+auto f5 = r.correct(f4, choice);
+auto f6 = s.deliver(f5, messages);
+Outputs out = r.finish(f6);
+```
+
+Choice bit `j` is bit `j % 8` of byte `j / 8`. Receiver output `out[j]` equals `messages[j][choice_bit_j]`. Instances are single-use. A protocol error ends the session. The reference profile is the default. Its six packet sizes in order are 543,504, 52, 34, 221,018, 32, and 4,130 bytes. For the smaller profile, pass `Profile::compact` as the second argument to **both** constructors. Its packet sizes are 455,117, 52, 34, 188,160, 32 and 4,130 bytes. Setup matrices are derived locally. Transport framing, session identifiers and authentication are external.
+
+### Encoding the local oracle
+
+Each reference batch SHAKE256 input begins with the ASCII string `qrom-ot/batch169/v1` including its terminating NUL, the 32 session bytes, and the NUL-terminated domain. The following fields have fixed lengths within each domain. Row and check indices are unsigned 16-bit little endian, a branch or slot is one byte, and field coefficients are 16-bit little endian. All bit vectors are least-significant-bit first.
+
+| Domain | Remaining input fields, in order |
+|---|---|
+| `A`, `DU`, `F` | row index for `A`; no index for `DU`; row, branch, 72-byte address for `F`. Append a 32-bit little-endian block counter starting at zero. Read 2,048 SHAKE bytes per counter and reject 16-bit words ≥65,437. |
+| `H` | row, branch, encoded key offset, 72-byte pad |
+| `bind` | complete opening packet body (excluding check bits) |
+| `checks`, `tweak` | the 34-byte receiver challenge. For `checks`, read 1,989 little-endian 64-bit words and replace each zero by one. For `tweak`, clear the low bit. |
+| `bit` | 34-byte opening salt, receiver challenge, check index, slot, 34-byte mixed label. Use the low bit of the first output byte. |
+| `out` | fresh 34-byte output salt, output index, slot, 34-byte mixed label. Read 16 bytes. |
+
+The compact suite uses prefix `qrom-ot/batch169/v2` including its terminating NUL. In `A`, `DU`, and `F`, accept little-endian words below 59,406 and reduce modulo 9,901. The `H` input uses the on-wire key shift. Pack its 1,536 coefficients into one 2,549-byte little-endian base-9,901 integer, and pack the 634 tail offsets together into 1,052 bytes. The 1,104-byte row ciphertext contains 1,024 radix-130 digits followed by two sets of 317 radix-six digits, least significant first. The soft decoder uses data-dependent syndrome, erasure and candidate processing. The benchmark measures this variable-time implementation.
+
+Private coins use OpenSSL's OS-seeded random generator. The setup and key-address samplers use rejection to produce uniform coefficients. The ciphertext codec packs both branches jointly and rejects integers outside the specified mixed-radix range.
+
+## Measuring the protocols
+
+`qrom_ot_bench batch 7` runs seven complete fresh batches serially, checks every output, and emits per-trial CSV. The sender and receiver times include byte encoding and decoding, local public-parameter generation, and private randomness. They exclude transport latency. `qrom_ot_bench pvw 1` runs one 128-bit choice at the PVW reference profile and reports external CRS generation separately; this is a different setup model and batch size. The echo requires a concrete proof provider before its end-to-end performance can be compared.
+
+For a same-binary profile comparison, use `qrom_ot_bench batch 11` followed by `qrom_ot_bench batch-compact 11`. The measurements below used a native Release build with GCC 13.3 (`-O3 -DNDEBUG -march=native`), Ubuntu 24.04.4 under WSL, OpenSSL 3.0.13 and a Core i7-13700H. Both commands were pinned to logical CPU 2 and ran sequentially after two warmup batches per profile. Each column gives the median over 11 new sessions. The binary SHA-256 was `98867158f1a9e71734ea3524c3508adfe4ab9bd583bc0dab7e2a7c4d39d1041c`.
+
+| Profile | Sender bytes | Receiver bytes | Sender ms | Receiver ms | Total ms |
+|---|---:|---:|---:|---:|---:|
+| [Reference](../../output/qrom-ot-batch-reference-vs-soft-i7-13700h.csv) | 225,200 | 543,570 | 19.316 | 22.925 | 42.281 |
+| [Soft decoder](../../output/qrom-ot-batch-soft-i7-13700h.csv) | 192,342 | 455,183 | 36.398 | 35.929 | 72.778 |
+
+The following earlier runs used a single thread on an Intel Core i7-13700H under Ubuntu 24.04 on WSL, with GCC 13.3, OpenSSL 3.0.13 and a native Release build. Each role ran to completion on its incoming packets. The batch times are independent column medians over 11 sessions. The PVW times are a single observation at the uncalibrated research profile.
+
+| Protocol | Choices | Sender time | Receiver time | Combined time | Protocol bytes |
+|---|---:|---:|---:|---:|---:|
+| [Correlated-label batch, original](../../output/qrom-ot-batch-i7-13700h.csv) | 128 | 50.36 ms | 77.60 ms | 129.07 ms | 768,770 |
+| [Correlated-label batch, optimized](../../output/qrom-ot-batch-opt-i7-13700h.csv) | 128 | 28.91 ms | 23.59 ms | 52.50 ms | 768,770 |
+| [Correlated-label batch, sender FFT](../../output/qrom-ot-batch-fft-i7-13700h.csv) | 128 | 25.09 ms | 24.90 ms | 49.61 ms | 768,770 |
+| [Correlated-label batch, four-way branch-key reconstruction](../../output/qrom-ot-batch-branch-x4-i7-13700h.csv) | 128 | 19.89 ms | 23.24 ms | 42.97 ms | 768,770 |
+| [PVW](../../output/qrom-ot-pvw-i7-13700h.csv) | 1 | 22.18 s | 90.03 ms | 22.27 s | 1,338,456 |
+
+The original receiver decoded each 1,298-byte ciphertext with 342 successive divisions. The optimized codec splits the head into halves recursively at precomputed powers of 360 and handles the octal tail separately. The AVX2 row kernel computes four adjacent product coefficients per polynomial-vector load. The field sampler copies stretches of valid coefficients in groups of 16 and requests only a prefix of the final SHAKE block when sufficient.
+
+Generating the 141,629,616-byte PVW CRS took another 229 ms. The batch derives its public parameters locally within the reported times.
+
+### Sender profile
+
+Configure a second native Release build with `-DQROM_OT_SENDER_PROFILE=ON` and run `qrom_ot_bench batch 11`. Timers cover all 169 rows. Public-matrix generation expands the `A` domain and samples its field coefficients. Branch-key reconstruction also hashes the addresses and expands the `F` domain. Row encryption includes sampling its private randomness, polynomial products, quantization, and packing.
+
+| Sender work per batch | [Integer kernel](../../output/qrom-ot-sender-profile-before-i7-13700h.csv) | [FFT kernel](../../output/qrom-ot-sender-profile-after-i7-13700h.csv) |
+|---|---:|---:|
+| Generate public matrices | 3.56 ms | 3.53 ms |
+| Reconstruct branch keys | 7.12 ms | 7.22 ms |
+| Encrypt rows, inclusive | 13.28 ms | 8.26 ms |
+| Polynomial products within encryption | 9.10 ms | 3.93 ms |
+
+The uninstrumented binaries ran consecutively under the same 11-batch workload. The previous sender took 30.20 ms and the FFT sender took 25.09 ms. Full batch medians were 58.29 ms and 49.61 ms. Host timing varied across runs, including for the receiver, which uses the same code in both binaries. [Previous binary rerun](../../output/qrom-ot-batch-pre-fft-i7-13700h.csv) and [FFT rerun](../../output/qrom-ot-batch-fft-i7-13700h.csv).
+
+### Branch-key reconstruction
+
+The sender reconstructs two keys for each of 169 rows. For each branch, the `H` domain absorbs 3,201 bytes and outputs a 72-byte digest used to recover the address. The `F` domain hashes 133-byte inputs (one per counter) and expands the address into 1,536 field coefficients by rejection sampling. The profile includes address assembly and XOR in the first measurement and rejection sampling in the second.
+
+| Sender work per batch | [Scalar SHAKE](../../output/qrom-ot-branch-profile-before-i7-13700h.csv) | [Four-way SHAKE](../../output/qrom-ot-branch-profile-after-i7-13700h.csv) |
+|---|---:|---:|
+| Address hashing and recovery | 3.26 ms | 1.40 ms |
+| Key expansion | 3.60 ms | 1.51 ms |
+| Other reconstruction work, including parsing and adding the base keys | 0.36 ms | 0.29 ms |
+| Total branch-key reconstruction | 7.27 ms | 3.19 ms |
+
+Each entry is a median over 11 trials. The AVX2 kernel runs both branches of two adjacent rows in four SHAKE256 lanes. The final unpaired row uses OpenSSL. If a lane needs more field candidates than the vectorized prefix supplies, the sender replays that lane's scalar stream from its original address. Native tests compare each lane against OpenSSL across absorb and squeeze boundaries.
+
+With profiling disabled, the sender median fell from 24.56 ms to 19.89 ms and the full batch from 49.16 ms to 42.97 ms. Both binaries used the same native build settings and ran consecutively. [Before](../../output/qrom-ot-batch-pre-branch-x4-i7-13700h.csv) and [after](../../output/qrom-ot-batch-branch-x4-i7-13700h.csv).
+
+### Exact recovery of sender polynomial products
+
+The AVX2/FMA sender uses a 256-point complex FFT for multiplication in the degree-512 negacyclic ring. Writing each polynomial as its low half plus $i$ times its high half imposes $X^{256}=i$. Twisting coefficient $j$ by $\exp(i\pi j/512)$ converts the product into a cyclic convolution. The sender transforms its three private polynomials once per row. For each of the four output polynomials, it sums the three pointwise products before applying one inverse transform. The integer kernel remains available on portable builds.
+
+For these parameters, rounding to the nearest integer recovers every coefficient. Let $u=2^{-52}$ bound binary64 relative roundoff under any IEEE rounding direction. The implementation constructs its unit roots with at least 64 bits of significand precision. Each of at most 255 complex multiplications adds at most $6\cdot2^{-63}$ of relative error, including error in the stored primitive root. Conversion to binary64 leaves each root within $4u$ in complex norm of its exact value.
+
+For an absolute error bound through cancellation, bound an addition by the sum of the two input magnitude bounds, and a multiplication by their product. A complex multiplication adds at most $4u$ times its magnitude bound in roundoff. Thus one radix-four stage (two addition layers and at most one multiplication by an approximate unit root on any path) increases its error factor by at most $1+32u$ against this absolute bound. The same allowance covers one twist or one pointwise operation. Counting both forward transforms, the pointwise product and sum of three terms, the inverse transform and the final untwist takes fewer than 32 such factors. The inverse normalization by 256 is exact.
+
+The packed input magnitudes are bounded by $\sqrt{2}\cdot32718$ and $\sqrt{2}\cdot66$. Each forward transform contributes a factor of 256 to the magnitude bound. The normalized inverse contributes a factor of one. Hence the absolute error in a recovered coefficient is at most
+
+$$3\cdot256^2\cdot2\cdot32718\cdot66\,\big((1+32u)^{32}-1\big)<0.194.$$
+
+The native differential test compares every coefficient to signed 64-bit integer convolution under all four IEEE rounding directions. It covers dense random inputs, maximal coefficients, negacyclic wraparound, and both output lengths.

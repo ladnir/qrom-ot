@@ -1,0 +1,21 @@
+name = "batch-ot-uc"
+version = "0.1.0"
+defaultTargets = ["BatchOTq"]
+enableArtifactCache = true
+restoreAllArtifacts = true
+
+# cslib-frontier with the quantum UC framework (cslib-community/cslib-frontier#10474, branch
+# `quantum-uc`) and the compressed random oracle stacked on it (branch `compressed-oracle`).
+# To develop against a local cslib worktree instead, replace `git`/`rev` by
+# `path = "<path to the worktree>"`.
+[[require]]
+name = "cslib-frontier"
+git = "https://github.com/ladnir/cslib-frontier.git"
+rev = "3274255652edb42d2b44e643354409411215837c"
+
+# The model-free code of the batch OT and the single-OT modules it imports, copied from `lean/`
+# with unchanged module names (see `VENDORED.md`).
+[[lean_lib]]
+name = "BatchOTq"
+roots = []
+globs = ["EchoOT.+"]

@@ -1,0 +1,216 @@
+\section{A Batch from Correlated Labels}\label{sec:ot-batch-protocol}
+
+The sender \(S\) holds \(128\) pairs
+\((M_{j,0},M_{j,1})\in(\{0,1\}^{128})^2\).
+The receiver \(R\) holds \(\sigma\in\mathbb F_2^{128}\) and obtains
+\((M_{j,\sigma_j})_{j=0}^{127}\) on success. All transfers share a
+session identifier \(\mathsf{sid}\) and abort as one batch.
+The receiver first chooses 169 independent random bits. In each row
+it learns one of two secret labels. The honest label pairs share a
+single XOR difference across all rows. This lets the sender predict
+the two possible labels of any binary linear combination. The
+receiver checks such combinations before it uses the labels to
+encode its 128 requested choices.
+
+The encryption step has two public keys \(P_{i,0},P_{i,1}\) per row.
+The sender encrypts one label under each key. The receiver knows the
+secret key for branch \(b_i\) and uses a deterministic decoder to
+obtain its label. The BMM encoding adds a public offset to a key, so
+the public-key space must support translation by group elements.
+The following instantiation uses the additive group of \(\mathcal R^3\)
+and packs both encryptions into one row ciphertext. Define
+\[
+ \begin{gathered}
+ N=169,\qquad n=128,\qquad m=1989,\qquad q=65437,\\
+ \mathcal L=\mathbb F_2^{272},\quad \pi(z)=z_0,\quad
+ V=\{0,1\}^{576},\quad \mathcal R=\mathbb F_q[X]/(X^{512}+1).
+ \end{gathered}
+\]
+Indices start at zero except for the Hamming code positions below.
+We write \(x\gets D\) for an independent uniform draw from a finite
+set \(D\). All binary sums are XORs. Binary matrices act on vectors of
+labels separately on each of their 272 bit positions.
+
+\paragraph{Public setup and oracles.}
+All random-oracle domains below are independent and include
+\(\mathsf{sid}\) in each input, suppressed in the notation. A reserved
+setup domain gives independent uniform matrices
+\(A_i\in\mathcal R^{3\times2}\), one for each \(0\le i<N\), and one
+uniform \(D_U\in\mathcal R^2\) shared by all rows. Both parties derive
+these locally. The address oracles for each row and branch \(a\in\{0,1\}\) are
+\[
+   H_{i,a}:\mathcal R^3\times V\to V,\qquad
+   F_{i,a}:V\to\mathcal R^3.
+\]
+The remaining domains are a 416-bit packet hash \(H_{\rm bind}\),
+a check-seed expansion to \(m\) 64-bit words, a separate expansion to
+\(\ker\pi\), a one-bit hash \(H_{\rm bit}\), and a 128-bit output hash
+\(H_{\rm out}\). Their inputs appear below. Each domain uses an
+unambiguous tuple encoding.
+
+\paragraph{The row ciphertext.}
+Write \([v]_{281}\) for coefficients \(0,\ldots,280\) of a ring
+element \(v\). Let \(C:\mathcal L\to\mathbb F_2^{281}\) be the
+systematic shortened Hamming code whose parity-check matrix has as
+columns the 9-bit representations of \(1,\ldots,281\), least
+significant bit first. Place the data bits in increasing order at
+positions other than powers of two. Set the nine parity bits for
+zero syndrome. For even \(M\) and \(z\in\mathbb F_q\) with canonical
+representative \(\bar z\), put
+\[
+ J\gets\{-M/2,\ldots,M/2-1\},\qquad
+ Q_M(z)=\left\lfloor\frac{M\bar z+J+(q-1)/2}{q}\right\rfloor\bmod M .
+\]
+Apply \(Q_M\) coefficientwise, with fresh coins at each coordinate
+and invocation. For two branch keys \(P_{i,a}\in\mathcal R^3\),
+plaintexts \(\mu_{i,a}\in\mathcal L\), and
+offsets \(D_a\in\mathbb F_q^{281}\), sample
+\(y_i\in\mathcal R^3\) with coefficients independently uniform in
+\(\{-66,\ldots,66\}\), freshly for each row. The row ciphertext is
+\[
+ \begin{aligned}
+ U_i&=Q_{360}(A_i^\top y_i+D_U),\\
+ V_{i,a}&=Q_8([P_{i,a}^\top y_i]_{281}+D_a)+4C(\mu_{i,a})\pmod8
+ \quad(a=0,1).
+ \end{aligned}
+\]
+For secret \(s_i\in\mathcal R^2\) and branch \(a\), compute
+\[
+ w=\frac q8 V_{i,a}-D_a-
+ \left[s_i^\top\!\left(\frac q{360}U_i-D_U\right)\right]_{281}\pmod q .
+\]
+Here the coefficients of \(s_i\) are lifted to the signed integers
+\(-1,0,1\), a bin is lifted to its displayed rational value, ring products
+are negacyclic, and each coordinate of \(w\) is considered on the
+circle of circumference \(q\). Round each coordinate to the nearer
+of \(0,q/2\), recording a bit \(0,1\) respectively and choosing zero
+on a tie. Compute the 9-bit syndrome of the resulting word. Flip the
+indexed bit if the syndrome as an integer lies in \([1,281]\).
+Reading the 272 data bits defines \(\mathrm{Dec}_{i,a}(s_i,U_i,V_{i,a},D_a)\)
+for every correctly encoded ciphertext.
+
+\paragraph{The check and output maps.}
+For a receiver seed \(\rho\in\{0,1\}^{272}\), let
+\(\Gamma\in\ker\pi\) be its tweak expansion. Interpret its independent
+check expansion as polynomial-basis elements \(\beta_j\) of
+\(F=\mathbb F_2[Z]/(Z^{64}+Z^4+Z^3+Z+1)\), replacing each zero by one.
+For \(x\in\mathbb F_2^{169}\), pack successive groups of 64 bits into
+\(x_0,x_1,x_2\in F\) in the trace-dual basis of
+\((1,Z,\ldots,Z^{63})\), appending 23 zero bits. For
+\(0\le j<m\), encode \(j\mathbin{\mathrm{xor}}\lfloor j/2\rfloor\)
+in the polynomial basis as \(t_j\), least significant bit first.
+The column \(a_j\in\mathbb F_2^{169}\) is defined by its action
+\[
+ a_j^\top x=
+ \operatorname{Tr}_{F/\mathbb F_2}\!\left(\beta_j
+                  (x_0+x_1t_j+x_2t_j^2)\right).
+\]
+For the output map, use the same field \(E=F\) and
+let \(P:E\to\mathbb F_2^{41}\) project to the lowest 41 polynomial
+basis coefficients. For \(\alpha,\beta\in E\), define
+\[
+ B=[I_{128}\mid U]\in\mathbb F_2^{128\times169},\qquad
+ U^\top w=P(\alpha w_0+\beta w_1),
+\]
+where \(w_0,w_1\in E\) are the two consecutive 64-bit blocks of
+\(w\in\mathbb F_2^{128}\), lowest coefficient first.
+
+\subsection{The Six-Round Protocol}
+A party processes each packet in its scheduled phase and stops on a
+failed check. If delivery is withheld, the execution can stay pending. All public format checks apply to the whole
+packet independently of the receiver's secret choices.
+\begin{enumerate}
+\item \(R\to S\). Hide a fresh random choice in each pair of public
+keys. Draw \(b\gets\mathbb F_2^N\). In row \(i\), draw
+\(s_i\in\mathcal R^2,e_i\in\mathcal R^3\) with independent coefficients
+distributed as the difference of two fair bits. With \(a=b_i\), set
+\[
+ \begin{aligned}
+ P_{i,a}&=A_i s_i+e_i, & z_{i,a},d_{i,a}&\gets V,\\
+ t_i&=P_{i,a}-F_{i,a}(z_{i,a}), &
+ d_{i,1-a}&=z_{i,a}\oplus H_{i,a}(t_i,d_{i,a}).
+ \end{aligned}
+\]
+Send \((t_i,d_{i,0},d_{i,1})_{i=0}^{N-1}\).
+For both branches \(S\) computes
+\[
+ z_{i,a}=d_{i,1-a}\oplus H_{i,a}(t_i,d_{i,a}),\qquad
+ P_{i,a}=t_i+F_{i,a}(z_{i,a}).
+\]
+\item \(S\to R\). Commit to the encrypted raw labels. Draw
+\(r\gets\mathcal L^{N}\), \(\Delta_0\gets\pi^{-1}(1)\),
+\(\eta\gets\{0,1\}^{272}\), and
+\(D_0,D_1\gets\mathbb F_q^{281}\) independently. Encrypt
+\(\mu_{i,a}=r_i+a\Delta_0\) with the row ciphertext above. Form
+\[
+ L=(\eta,D_0,D_1,(U_i,V_{i,0},V_{i,1})_{i=0}^{N-1}),\qquad
+ h=H_{\rm bind}(L).
+\]
+Send \(h\). Keep \(L,r,\Delta_0\).
+\item \(R\to S\). Draw \(\rho\gets\{0,1\}^{272}\) and send \(\rho\).
+Both parties derive \((a_j)_j,\Gamma\) from \(\rho\).
+\item \(S\to R\). Open the packet and authenticate both possible
+labels for each mixed column. Set \(\Delta=\Delta_0+\Gamma\) and,
+for \(v\in\{0,1\}\) and \(z\in\mathcal L\), write
+\(\lambda_v(z)=z+(v+\pi(z))\Delta\). Send
+\[
+ L,\qquad T_{j,v}=H_{\rm bit}\bigl(\eta,\rho,j,v,\lambda_v(a_j^\top r)\bigr)
+       \quad(0\le j<m,\ v=0,1).
+\]
+\(R\) verifies \(H_{\rm bind}(L)=h\), then computes
+\[
+ c_i=\mathrm{Dec}_{i,b_i}(s_i,U_i,V_{i,b_i},D_{b_i})+b_i\Gamma,\qquad
+ x_j=a_j^\top c,\quad v_j=\pi(x_j).
+\]
+Require \(T_{j,v_j}=H_{\rm bit}(\eta,\rho,j,v_j,x_j)\) for every \(j\).
+\item \(R\to S\). After all checks pass, draw \(\alpha,\beta\gets E\),
+form \(B\), and send \(\alpha,\beta\) and
+\[
+ u=\sigma+\pi(Bc)\in\mathbb F_2^{128},
+\]
+where \(\pi\) acts on each label.
+\item \(S\to R\). Draw \(\zeta\gets\{0,1\}^{272}\), reconstruct
+\(B\) from \(\alpha,\beta\), and send \(\zeta\) and the ordered pairs
+\[
+ Y_{j,h'}=M_{j,h'}\oplus H_{\rm out}
+   \bigl(\zeta,j,h'+u_j,\lambda_{h'+u_j}((Br)_j)\bigr)
+     \quad(0\le j<n,\ h'=0,1).
+\]
+\(R\) outputs \(Y_{j,\sigma_j}\oplus
+ H_{\rm out}(\zeta,j,\sigma_j+u_j,(Bc)_j)\) for every \(j\).
+\end{enumerate}
+When all chosen rows decode correctly, \(c_i=r_i+b_i\Delta\).
+Since \(\pi(\Delta)=1\), the label at public bit
+\(\pi((Bc)_j)=\sigma_j+u_j\) is precisely \((Bc)_j\). This proves
+correct recovery of the selected messages on that event.
+
+\begin{rounds}
+\textbf{Batch OT}\quad \(S:M\in(\{0,1\}^{128})^{128\times2},
+                  \quad R:\sigma\in\mathbb F_2^{128}\)
+\[
+\begin{array}{rcll}
+ R&\longrightarrow&S &(t_i,d_{i,0},d_{i,1})_{0\le i<169}\\
+ S&\longrightarrow&R &h=H_{\rm bind}(L)\\
+ R&\longrightarrow&S &\rho\\
+ S&\longrightarrow&R &L,\ (T_{j,0},T_{j,1})_{0\le j<1989}\\
+ R&\longrightarrow&S &\alpha,\beta,\ u=\sigma+\pi(Bc)\quad[\text{all checks pass}]\\
+ S&\longrightarrow&R &\zeta,\ (Y_{j,0},Y_{j,1})_{0\le j<128}
+\end{array}
+\]
+\end{rounds}
+
+\paragraph{Wire encoding.}
+Use canonical two-byte little-endian coefficients for the prime field and put
+polynomials and their coefficients in increasing index order.
+Encode each \((U_i,V_{i,0},V_{i,1})\) as the little-endian 1298-byte
+mixed-radix integer whose digits, least significant first, are the
+1024 head bins followed by the two lists of 281 tail bins. Its range
+is \([0,360^{1024}8^{562})\). Pack bit fields least significant bit
+first and require zero unused high bits. Send the check entries in
+increasing \((j,v)\) order, and concatenate the three bit fields in
+round~5 before padding. Reject noncanonical encodings. Before
+framing, the six byte lengths are
+\[
+ 543504,\quad 52,\quad 34,\quad 221018,\quad 32,\quad 4130,
+ \qquad\text{for a total of }768770.
+\]

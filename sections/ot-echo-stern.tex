@@ -1,0 +1,48 @@
+% Optional concrete backend from the earlier draft.
+\paragraph{Proof instantiation and size.}
+The public confirmation equations are one system
+\(\mathcal Lw=u\) over \(F\) in \(t=2Nc_m+m\) binary variables.
+For a Stern proof, extend the witness to the weight-\(t\) vector
+\(z=(w,1-w)\) and set \(\mathcal L'=(\mathcal L\mid0)\).
+Commit to a fixed-length encoding \(m'\) by drawing a fresh
+\(2\lambda\)-bit salt \(s'\) and sending
+\((J(s'),m'\oplus X(s',|m'|))\). The independent oracle \(J\)
+returns \(5\lambda\) bits; \(X\) returns a mask of the requested
+bit length. A union bound gives probability at most \(2^{-\lambda-1}\)
+that \(J\) has any collision on its salt domain.
+
+In each of \(3\lambda\) parallel repetitions draw a uniform permutation
+\(\sigma\) of the \(2t\) positions and a uniform \(v\in F^{2t}\).
+Commit separately to
+\((\sigma,\mathcal L'v),\,\sigma(v),\,\sigma(v+z)\).
+Derive the challenge trits from an independent oracle on the whole
+statement, all commitments and a fresh \(2\lambda\)-bit nonce included
+in the proof. For trit zero send \((\sigma,v)\) and open commitments
+one and two. For trit one send \((\sigma,v'=v+z)\) and open one and
+three against \((\sigma,\mathcal L'v'-u),\sigma(v')\). For trit two
+send \((a,d')=(\sigma(v),\sigma(z))\), open two and three against
+\(a,a+d'\), and check that \(d'\) is binary of weight \(t\).
+The verifier checks all selected openings, dimensions and permutations.
+With
+binding commitments, answering all three trits for one repetition
+gives a valid witness. At \(3\lambda\) repetitions the adaptive
+soundness error of the specified commitment and challenge construction
+is at most
+\(2^{-\lambda-1}+O((Q_{\rm FS}+1)^2(2/3)^{3\lambda})\).
+For simulation, choose the trits first, sample their two openings
+from the appropriate uniform masks and permutations, commit to a
+fixed string for each unopened component, and program the freshly
+salted challenge. This algorithm is defined even on the split
+instance and uses no witness. On a true instance the programmed
+Fiat--Shamir point has a fresh nonce and each unopened pad has a
+private salt. The fresh-point query hybrid costs
+\(O((Q+1)2^{-\lambda})\) per such point for \(Q\) oracle queries,
+up to polynomial encoding factors and salt-collision probability
+\(O(\lambda^2 2^{-2\lambda})\).
+
+For the wire example \(q=469762049,\ n=m=\ell=\lambda=128,\ N=4485,\
+B=255,\ g=7\), the four packets total \(68073+|\pi|\) bytes
+before framing, where \(|\pi|\) is measured in bytes. The explicit
+Stern proof establishes polynomial-size feasibility. A concrete security claim
+requires pricing lattice decision and proof-system advantages at
+the reductions' actual running times.

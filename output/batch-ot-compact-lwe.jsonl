@@ -1,0 +1,26 @@
+{"q": 9901, "density_den": 6, "attack": "zero-screen", "secret_coordinates": {"k": 440, "weight": 130, "log2_work": 138.5343381175595, "log2_key_mass": -11.945289422198416, "log2_work_over_advantage": 150.47962753975793}, "clean_equations": {"k": 704, "pool": 215552, "residual_bits": 34.715, "log2_work": 128.81555823101925, "overhead_bits": 32}, "clean_equations_core": {"k": 840, "residual_bits": 10.865, "log2_work": 122.93899844419296}}
+{"q": 9901, "density_den": 6, "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-fit", "log2_rop": 148.886485665099}
+{"q": 11093, "density_den": 5, "attack": "zero-screen", "secret_coordinates": {"k": 232, "weight": 184, "log2_work": 158.7127165701761, "log2_key_mass": -4.185380299348652, "log2_work_over_advantage": 162.89809686952475}, "clean_equations": {"k": 696, "pool": 215552, "residual_bits": 36.305, "log2_work": 149.873648967466, "overhead_bits": 32}, "clean_equations_core": {"k": 840, "residual_bits": 10.865, "log2_work": 147.89619059543708}}
+{"q": 11093, "density_den": 5, "ring_samples": 845, "scalar_samples": 431616, "attack": "usvp", "log2_rop": 165.625}
+{"q": 11093, "density_den": 5, "ring_samples": 845, "scalar_samples": 431616, "attack": "bdd", "log2_rop": 166.625}
+{"q": 11093, "density_den": 5, "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-fit", "log2_rop": 150.99978676099758}
+{"q": 11093, "density_den": 5, "ring_samples": 845, "scalar_samples": 431616, "attack": "gb", "log2_rop": 255.463905197255}
+{"q": 11093, "density_den": 5, "ring_samples": 845, "scalar_samples": 431616, "attack": "bkw", "log2_rop": 218.4955110724017}
+{"q": 11093, "density_den": 5, "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-hybrid", "log2_rop": 154.7746533372764}
+{"q": 10429, "density_den": "11/2", "attack": "zero-screen", "secret_coordinates": {"k": 360, "weight": 152, "log2_work": 148.4527538945998, "log2_key_mass": -8.567490943425623, "log2_work_over_advantage": 157.0202448380254}, "clean_equations": {"k": 704, "pool": 215552, "residual_bits": 34.715, "log2_work": 138.21410376060575, "overhead_bits": 32}, "clean_equations_core": {"k": 840, "residual_bits": 10.865, "log2_work": 134.15748286998564}}
+{"q": 10429, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "usvp", "log2_rop": 164.83}
+{"q": 10429, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "bdd", "log2_rop": 165.75158164689202}
+{"q": 10429, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-fit", "log2_rop": 149.94265391017615}
+{"q": 10429, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "gb", "log2_rop": 255.463905197255}
+{"q": 10429, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "bkw", "log2_rop": 217.04226239822586}
+{"q": 10429, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-hybrid", "log2_rop": 153.7298013081342}
+{"q": 11093, "density_den": "16/3", "attack": "zero-screen", "secret_coordinates": {"k": 320, "weight": 162, "log2_work": 151.67977880915373, "log2_key_mass": -6.943857720556664, "log2_work_over_advantage": 158.62363652971038}, "clean_equations": {"k": 696, "pool": 215552, "residual_bits": 36.04, "log2_work": 141.77295843774414, "overhead_bits": 32}, "clean_equations_core": {"k": 840, "residual_bits": 10.865, "log2_work": 138.41854794646622}}
+{"q": 11093, "density_den": "16/3", "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-fit", "log2_rop": 149.7192350482161}
+{"q": 9901, "density_den": "11/2", "attack": "zero-screen", "secret_coordinates": {"k": 376, "weight": 150, "log2_work": 148.2953654600606, "log2_key_mass": -9.349065753337728, "log2_work_over_advantage": 157.64443121339832}, "clean_equations": {"k": 712, "pool": 215552, "residual_bits": 33.655, "log2_work": 138.5233882368434, "overhead_bits": 32}, "clean_equations_core": {"k": 840, "residual_bits": 10.865, "log2_work": 134.15748286998564}}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "usvp", "log2_rop": 165.89000000000001}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "bdd", "log2_rop": 166.625}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-fit", "log2_rop": 150.64941802418195}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "gb", "log2_rop": 255.463905197255}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "bkw", "log2_rop": 215.98346578964058}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "dual-hybrid", "log2_rop": 154.51225089543334}
+{"q": 9901, "density_den": "11/2", "ring_samples": 845, "scalar_samples": 431616, "attack": "dual", "log2_rop": 171.19000000000224}

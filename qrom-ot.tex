@@ -1,0 +1,445 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,mathtools,microtype,booktabs,amsthm}
+\usepackage[hidelinks]{hyperref}
+\usepackage{array}
+\usepackage{float}
+\newenvironment{rounds}{\begin{center}\setlength{\fboxsep}{7pt}%
+  \begin{lrbox}{\protocolroundbox}\begin{minipage}{0.90\linewidth}\small\centering}%
+  {\end{minipage}\end{lrbox}\fbox{\usebox{\protocolroundbox}}\end{center}}
+\newsavebox{\protocolroundbox}
+\setlength{\parindent}{1.25em}
+\setlength{\parskip}{2pt}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\title{Batched Oblivious Transfer in the QROM}
+\author{Peter Rindal\thanks{Drafted with Astra 6.2.}}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-2em}
+\begin{abstract}
+Oblivious transfer (OT) extension starts with a small batch of base OTs.
+We study the concrete efficiency of generating this batch with classical
+messages. We count each one-way message as one round, so a request and
+its reply take two rounds. We prove a concrete quantum UC realization bound for batched
+OT in the programmable, session-local quantum random-oracle model
+(QROM). Our protocol builds on
+the public-key encodings of Masny and Rindal (CCS~2019) and of
+Badrinarayanan, Masny and Mukherjee (ACNS~2022). The sender encrypts pairs of
+correlated labels. After checking random linear combinations of its
+labels, the receiver sends one correction that encodes all its choices.
+In simulation this correction identifies the choices without rewinding.
+The checks act on binary labels. The encryption scheme must have
+pseudorandom public keys. Even when the receiver sees the encryptions of
+both labels, at least one label must remain hidden. We analyze a compact
+module-lattice instantiation that
+delivers 128 chosen 128-bit strings in six rounds totaling 647,525
+bytes, without a zero-knowledge proof. The computational loss reduces
+to one rank-two decisional module-LWE challenge. A simpler four-round
+construction illustrates the extraction idea for one OT using plain
+LWE and a generic zero-knowledge argument.
+\end{abstract}
+
+\section{Introduction}
+Oblivious transfer (OT) is a basic building block for secure computation.
+In one-out-of-two OT, a sender holds two strings. The receiver learns
+only the string it chooses, and the sender learns nothing about the choice.
+This operation suffices for general secure two-party computation~\cite{Kilian}.
+In practice, OT extension supplies the many transfers that a computation
+may need. Starting from a small batch of \emph{base OTs}, the parties
+generate further transfers using symmetric-key operations~\cite{IKNP}.
+An extension that uses 128 base OTs pays for that batch before it can
+deliver its first extended transfer.
+
+McQuoid, Rosulek and Roy studied this batch of base OTs directly~\cite{MRR}.
+Sharing a protocol message across transfers can save public-key work and
+communication. It can also let a malicious receiver correlate outputs
+that the extension expects to be independent. They show how to justify
+message reuse for several two-message protocols in the classical
+random-oracle model. We study this batching problem when the parties
+exchange classical messages and a malicious party can query the random
+oracle in quantum superposition. For the Masny--Rindal family of base
+OTs, the challenge already arises in a single transfer.
+
+\paragraph{Post-quantum base OT.}
+There are several ways to build OT from lattice assumptions. Peikert,
+Vaikuntanathan and Waters give a construction in the common reference
+string model~\cite{PVW}. Practical implementations include the ring-LWE
+protocol ROTed, whose security analysis uses a classical random
+oracle~\cite{ROTed}. An attractive route to base OT is the construction
+of Masny and Rindal (MR19)~\cite{MR}. Its receiver sends an encoding of
+two public keys and knows the secret key for its chosen branch. The
+random oracle determines the other key. This design accommodates
+several public-key assumptions. In particular, Masny and Rindal
+implemented it with Kyber.
+
+Badrinarayanan, Masny and Mukherjee (BMM) improved the concrete
+security of this approach~\cite{BMM}. In the earlier reduction, guessing
+which of the receiver's oracle queries to use can cost a factor equal
+to its query budget. BMM derive the two keys in two stages. An inner
+hash determines an address, and an outer hash at that address supplies
+an offset for a public key. This lets their classical reduction use
+the multi-user security of the encryption scheme without paying the
+query-guessing factor. We use this two-level encoding for each row
+of our batch.
+
+The remaining difficulty concerns the receiver's choice. To simulate
+a malicious receiver, a simulator must decide which string to request
+from ideal OT and then let the receiver continue computing. In the
+quantum random-oracle model (QROM), reading a query address can change
+that subsequent computation. Bartusek and Januzelli show that the
+original two-message MR19 protocol fails this UC simulation requirement
+even with a post-quantum key encapsulation mechanism~\cite{BJ}.
+
+\paragraph{Our results.}
+We keep the MR19 approach to encoding the keys and add a classical
+reply before the sender encrypts its payloads. This reply hides the
+choice in the real protocol. The simulator can prepare
+the preceding ciphertexts so that the same reply identifies the
+choice, without rewinding the receiver. For base OT the concrete
+question is what this extra interaction costs for a whole batch.
+Our main construction delivers 128 chosen 128-bit strings in six
+rounds totaling 647,525 bytes. It checks many encrypted labels
+together. We first illustrate the extraction idea for one transfer,
+where a zero-knowledge argument suffices.
+
+\paragraph{Security and formalization.}
+For each real adversary we construct a straight-line simulator that
+works for every quantum environment within the stated budgets. We bound
+the environment's distinguishing advantage for one batch under static
+corruption, with a programmable oracle local to the session. Our Lean
+proof for the 768,770-byte reference instantiation uses the quantum extension of the UC execution
+model in \texttt{cslib-frontier}, part of the Lean Computer Science
+Library (CSLib) project~\cite{CSLib}.
+It checks the simulator, the reductions for all four corruption cases,
+the oracle and activation budgets, and the resulting advantage bounds.
+The accompanying artifact includes the Lean proofs and instructions
+for reproducing these checks~\cite{QROMOTArtifact}.
+For the smaller instantiation we give a paper proof of the revised
+hiding and decoding bounds in Section~\ref{sec:batch-compact}.
+We give a conventional running-time argument for the batch in
+Section~\ref{sec:formal}. Formalizing that argument would also require
+constructing reversible circuits for the sparse oracle and proving their
+costs for the concrete encodings. We defer that circuit-level
+formalization. For the single-transfer construction, Lean checks a
+separate real/ideal bound under the stated zero-knowledge assumptions.
+
+\paragraph{One transfer.}
+In the classical random-oracle model, MR19 and BMM prevent a corrupt
+receiver from learning both sender messages~\cite{MR,BMM}. Bartusek and
+Januzelli prove a related guarantee for MR19 in the QROM~\cite{BJ}.
+Under their assumptions, a receiver asked for a uniformly chosen one
+of the two output keys succeeds with
+probability at most \(1/2+\operatorname{negl}(\lambda)\), where
+\(\lambda\) is the security parameter. The remaining problem
+is to extract a choice. Our observation is that we can ask the receiver
+to use the branch it can decrypt before we send either payload.
+
+The sender encrypts a fresh random challenge \(r\) under each public
+key and proves in zero knowledge that the two ciphertexts encrypt the
+same value. The receiver verifies the proof, decrypts its branch, and
+returns \(r\). Either choice gives the sender the same reply. In
+simulation, the two branches instead carry independent challenges
+\(r_0,r_1\), and the simulator supplies a simulated proof. If the reply
+matches exactly one \(r_b\), the simulator requests message \(b\) from
+ideal OT. To justify this change and the subsequent payload delivery,
+we use a property of Regev encryption with a larger plaintext
+alphabet~\cite{Regev,BDOZ}. Except for
+a bounded two-address search event, one key statistically hides its
+plaintext even given the other ciphertext.
+
+\paragraph{A batch of transfers.}
+For a batch, we want one reply from which the simulator can extract
+all the choices, without requiring the sender to prove equality of
+plaintexts in zero knowledge. We amortize the challenge-and-reply
+idea across transfers by encrypting correlated labels. The receiver
+checks linear combinations of the labels it obtained and then sends
+a single correction for the batch.
+Each raw row uses the BMM encoding to transfer one of two labels.
+On row \(i\) the protocol
+gives the receiver a label \(c_i=r_i+b_i\Delta\), where \(b_i\) is a
+fresh private bit and the sender knows \(r_i,\Delta\). Fix a public linear
+bit \(\pi\) with \(\pi(\Delta)=1\). For a public binary matrix \(B\),
+the receiver can turn its labels into chosen transfers by sending
+\(u=\sigma+\pi(Bc)\), where \(\sigma\) is its intended choice vector.
+In the real execution the private bits mask \(\sigma\). In simulation
+the sender can arrange for both branches of row \(i\) to give the same
+effective label \(r_i\). It then reads the choices as \(u+\pi(Br)\)
+from a single classical message.
+
+A separate check protects the receiver.
+A dishonest sender can encrypt inconsistent labels in different rows
+and make the receiver's decision to continue depend on \(b\).
+Before revealing \(u\), the receiver checks random linear combinations
+of its labels. We bound the joint probability of two events: the
+receiver passes the checks, and its surviving choices provide too
+little randomness to mask \(\sigma\). This accounts for the extra
+41 raw rows in the concrete batch.
+
+\paragraph{Choice of encryption.}
+The linear checks use only the decrypted labels. This leaves room to
+choose how to encrypt a row, provided that honest public keys look
+uniform to a quantum distinguisher, honest labels decrypt reliably,
+and one branch hides its label even given the rest of the ciphertext.
+The last condition matters for communication. Encrypting the two labels
+separately allows fresh coins on each branch. Our instantiation saves
+bytes by sending a common ciphertext component for both branches, so
+its hiding proof must account for exactly what that component reveals.
+Section~\ref{sec:batch-security} identifies the estimates another
+encryption scheme would need. We work them out for one module-lattice
+scheme to give a wire size and a concrete reduction for the same
+parameters.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Construction & Transfers & Rounds & Total bytes for 128-bit strings\\
+\midrule
+Common-challenge echo & 1 & 4 & \(443{,}401+|\pi_{\rm ZK}|\)\\
+Batch, reference decoder & 128 & 6 & \(768{,}770\) (6,006.02 per OT)\\
+Batch, soft decoder & 128 & 6 & \(647{,}525\) (5,058.79 per OT)\\
+\bottomrule
+\end{tabular}
+\caption{Communication in both directions, counting each protocol packet
+once. The public parameters are available locally. Transport framing
+is excluded. The single-OT example leaves the proof length symbolic.}
+\label{tab:overview}
+\end{table}
+For scale, repeating the single-transfer wire format 128 times costs
+\(56{,}755{,}328\) bytes before proofs. The batch amortizes the
+consistency checks and uses a lattice ciphertext with one shared head
+per row. Its six rounds trade two additional message delays for this
+reduction in bytes. This comparison counts independently encoded
+transcripts and assumes no proof aggregation.
+
+\section{Transfer, Scheduling, and Security}\label{sec:model}
+In a batch of \(k\) transfers, the sender supplies \(k\) pairs of
+\(\ell\)-bit strings. The receiver chooses one string from each pair,
+and the parties may supply their inputs in either order.
+Figure~\ref{fig:ideal-ot} defines one session of ideal OT. The scheduler
+models network delay by deciding when to release the result.
+For a single transfer, set \(k=1\). With sender input \((M_0,M_1)\)
+and receiver choice \(b\), successful delivery gives the receiver \(M_b\).
+
+\begin{figure}[H]
+\centering
+\fbox{\begin{minipage}{0.92\linewidth}\small
+\centering
+\textbf{Ideal batch OT \(\mathcal F_{\mathrm{OT}}^{k,\ell}\) for session \(\mathsf{sid}\)}\par
+\raggedright\medskip
+Let \(D=\{0,1\}^{\ell}\). Initially \(M:=\bot\), \(\sigma:=\bot\), and
+\(\mathit{state}:=\mathsf{pending}\).
+\par\medskip
+\begin{tabular}{@{}l@{\quad}l@{}}
+\(\mathsf{Offer}(S:X\in D^{k\times2})\) &
+  \textbf{if} \(M=\bot\) \textbf{then} \(M:=X\)\\
+\(\mathsf{Choose}(R:b\in\{0,1\}^k)\) &
+  \textbf{if} \(\sigma=\bot\) \textbf{then} \(\sigma:=b\)\\[4pt]
+\(\mathsf{Status}(\mathsf{scheduler})\) &
+  \textbf{return} \((M\ne\bot,\ \sigma\ne\bot,\ \mathit{state}=\mathsf{delivered},\
+       \mathit{state}=\mathsf{aborted})\)\\
+\(\mathsf{Deliver}(\mathsf{scheduler})\) &
+  \textbf{if} \(M\ne\bot\land\sigma\ne\bot\land\mathit{state}=\mathsf{pending}\)\\
+ & \quad\textbf{then} \(\mathit{state}:=\mathsf{delivered}\)\\
+ & \textbf{return} \(\mathsf{ack}\)\\
+\(\mathsf{Abort}(\mathsf{scheduler})\) &
+  \textbf{if} \(\mathit{state}=\mathsf{pending}\) \textbf{then} \(\mathit{state}:=\mathsf{aborted}\)\\
+ & \textbf{return} \(\mathsf{ack}\)\\[4pt]
+\(\mathsf{Poll}(R)\) &
+  \textbf{if} \(\mathit{state}=\mathsf{delivered}\) \textbf{return} \((M_{j,\sigma_j})_{0\le j<k}\)\\
+ & \textbf{return} \(\mathit{state}\)
+\end{tabular}
+\end{minipage}}
+\caption{Ideal OT with private inputs and delivery of the whole batch.}
+\label{fig:ideal-ot}
+\end{figure}
+
+\paragraph{The quantum UC experiment.}
+We follow Unruh's real/ideal definition of computational quantum
+UC emulation~\cite{UnruhUC}. For the batch proof, the quantum extension
+of \texttt{cslib-frontier} expresses this comparison with a concrete
+advantage bound through its \texttt{QRealizesUpTo} relation~\cite{CSLibQuantumUC}.
+Fix the set \(C\subseteq\{S,R\}\) of corrupt parties before the session
+starts. The environment \(\mathcal Z\) supplies inputs, schedules
+activations, and outputs a bit. Write
+\(\mathsf{Real}_{\Pi,\mathcal A,\mathcal Z}^{C}\) for its output when
+the honest parties run protocol \(\Pi\) and adversary \(\mathcal A\)
+controls the parties in \(C\). Write
+\(\mathsf{Ideal}_{\mathcal F,\mathcal S,\mathcal Z}^{C}\) for its output
+when simulator \(\mathcal S\) interacts with the same environment and
+the ideal transfer \(\mathcal F\).
+
+For quantum polynomial-time (QPT) machines, the simulation requirement is
+\[
+ \forall\,\mathcal A\in\mathsf{QPT}\quad
+ \exists\,\mathcal S\in\mathsf{QPT}\quad
+ \forall\,\mathcal Z\in\mathsf{QPT}\colon\qquad
+ d_C :=
+ \left|\Pr[\mathsf{Real}_{\Pi,\mathcal A,\mathcal Z}^{C}=1]
+       -\Pr[\mathsf{Ideal}_{\mathcal F,\mathcal S,\mathcal Z}^{C}=1]\right|
+ \le \varepsilon_C .
+\]
+Thus one simulator for \(\mathcal A\) must work for every environment.
+Each theorem gives a concrete bound \(\varepsilon_C\) for its stated
+resources and assumptions.
+
+\paragraph{The session oracle.}
+The quantum random-oracle model (QROM)~\cite{BDFLSZ} gives the parties, adversary,
+and environment access to a random function that they can query in
+superposition. For each session and each purpose, the real experiment
+samples an independent random function \(H:\mathcal X\to\mathcal Y\).
+The protocol specifies the input set \(\mathcal X\), the finite output
+set \(\mathcal Y\), and a bit encoding \(\mathrm{enc}\) of its elements.
+Each \(H(x)\) is uniform in \(\mathcal Y\), independently for distinct
+inputs \(x\). A quantum query acts on basis states by
+\[
+  \lvert x,y\rangle \longmapsto
+  \lvert x,\,y\oplus\mathrm{enc}(H(x))\rangle
+\]
+and extends linearly to superpositions. The initial quantum advice is
+independent of the fresh setup and oracles. The environment can query
+the session oracle before the first packet, between messages, and after
+an abort. In the ideal experiment, the simulator answers these queries
+and may program the session oracle at the inputs specified in the proof.
+
+All protocol packets are authenticated
+classical messages. A claimed packet is processed only in its specified
+phase. The proofs work on typed messages; the stated byte costs use
+canonical encodings. We write \(x\gets D\) for a sample from \(D\);
+sampling from a finite set is uniform.
+
+\input{sections/ot-echo-protocol}
+\input{sections/ot-batch-protocol}
+\input{sections/ot-batch-security}
+\input{sections/ot-batch-compact}
+
+\section{Formalization and Scope}\label{sec:formal}
+The versioned artifact~\cite{QROMOTArtifact} gives the Lean declarations
+for both constructions. For the single transfer, Lean proves the real/ideal acceptance bound in
+\nolinkurl{EchoOT.Interactive.Packed.real_ideal}. Its single simulator
+dispatches on the static corruption set and retains the observer's joint
+quantum state. The endpoint uses the single-OT development's own
+execution semantics. The classical port steps agree with cslib's
+corruption router. A correspondence for whole quantum executions and a
+uniform polynomial-time implementation of the controllers remain open.
+
+For the batch, \texttt{batchOT\_realizes\_batch169\_compact\_mlwe}
+uses cslib's quantum-machine execution and its concrete
+\texttt{QRealizesUpTo} relation. The per-case corollaries in
+\nolinkurl{Final.Batch169.CompactConcrete} use the query counts in
+Theorem~\ref{thm:batch}. The simulator and reduction use compressed
+oracles to answer the same queries as the full random tables. The
+equivalence is exact for adaptive callers with a finite reference
+entangled with their input. The formal register layout allocates a block
+per address, and the support theorem bounds the number of occupied cells
+in each basis state. Lean counts calls to these operations. We account
+for their implementation below.
+
+\paragraph{Running time of the batch simulation and reductions.}
+Let \(T\) bound the total number of oracle operations and activations,
+including those made by the reduction itself. Let \(w\) bound the bit
+lengths of the encoded addresses, answers, and packets. The online
+machines run the adversary and environment forward. Their additional
+classical work consists of sampling coins, encoding packets, performing
+ring arithmetic, and solving binary linear systems. In particular, the
+corrupt-sender simulator tests its own raw choice and so already has a
+passing representative whenever the checks accept. It tries the at most
+169 distinct row differences. For each difference it evaluates the two
+possible labels per check and uses Gaussian elimination on the resulting
+parity equations. The lattice distinguisher computes each pivot inverse
+by arithmetic modulo the defining polynomial. These procedures take
+polynomial time in the packet length and the numbers of rows and checks,
+including on abort paths.
+
+For the oracle simulation, store the occupied address--value pairs in
+sorted order in a quantum register. After \(t\) queries and reads the
+support bound permits \(t\) slots. A query reversibly looks up its
+address, applies the compressed-oracle operation to one value register,
+and restores the sorted representation~\cite{Zha,DFMS}. For the typed
+oracle, the address tag selects the answer format. Bit strings and
+tuples of field coefficients admit efficient uniform-state preparation
+using their binary or mixed-radix indices. Programmed points are tested
+by address comparison, and the fresh check-seed slice is routed by
+comparing the seed. The packet extractor scans the occupied slots
+coherently for the requested digest, computes the prescribed extraction
+outcome, and uncomputes its scratch space before reading that
+outcome~\cite[Theorem~4.3 and Appendix~B]{DFMS}. Each operation thus takes time
+polynomial in \(T\) and \(w\). With a fixed universal gate set, choosing
+the precision of each state preparation or gate approximation to give
+total error at most \(\delta\) adds \(\delta\) to the distinguishing bound
+and costs polynomial time in \(\log(1/\delta)\). Uniform classical draws
+from nonbinary intervals can likewise use capped rejection sampling
+with the probability of reaching a cap included in this error budget.
+This argument bounds the overhead for efficient callers. The concrete
+lattice advantage is evaluated at the running time of the resulting
+distinguisher.
+
+Our conclusions concern one session. Applying them inside an OT extension
+with many simultaneous sessions requires an appropriate composition
+theorem. Comparing the wire sizes in Table~\ref{tab:overview} at a
+common security level requires a concrete equality argument for the
+single OT and estimates of the plain-LWE and module-LWE advantages at
+the running times of the respective reductions.
+
+\begin{thebibliography}{99}
+\bibitem{QROMOTArtifact} P.~Rindal. Batched oblivious transfer in the QROM:
+Lean proofs and C++ implementation. GitHub repository
+\texttt{ladnir/qrom-ot}, version~0.1.0, 2026.
+\bibitem{ForneyGMD} G.~D.~Forney, Jr. Generalized minimum distance decoding.
+\emph{IEEE Transactions on Information Theory} 12(2), 125--131, 1966.
+\bibitem{Finner} H.~Finner. A generalization of H\"older's inequality and some
+probability inequalities. \emph{Annals of Probability} 20(4), 1893--1901, 1992.
+\bibitem{Kilian} J.~Kilian. Founding cryptography on oblivious transfer.
+STOC, 1988.
+\bibitem{IKNP} Y.~Ishai, J.~Kilian, K.~Nissim, and E.~Petrank.
+Extending oblivious transfers efficiently. CRYPTO, 2003.
+\bibitem{MRR} I.~McQuoid, M.~Rosulek, and L.~Roy.
+Batching base oblivious transfers. ASIACRYPT, 2021. IACR ePrint 2021/682.
+\bibitem{PVW} C.~Peikert, V.~Vaikuntanathan, and B.~Waters.
+A framework for efficient and composable oblivious transfer. CRYPTO, 2008.
+\bibitem{ROTed} P.~Branco, L.~Fiolhais, M.~Goul\~ao, P.~Martins,
+P.~Mateus, and L.~Sousa. ROTed: Random oblivious transfer for embedded
+devices. IACR Transactions on Cryptographic Hardware and Embedded
+Systems, 2021(4).
+\bibitem{MR} D.~Masny and P.~Rindal. Endemic oblivious transfer.
+ACM CCS, 2019. IACR ePrint 2019/706.
+\bibitem{BMM} S.~Badrinarayanan, D.~Masny, and P.~Mukherjee.
+Efficient and tight oblivious transfer from PKE with tight multi-user
+security. ACNS, 2022. IACR ePrint 2022/415.
+\bibitem{BJ} J.~Bartusek and J.~Januzelli. Natural barriers to quantum
+extraction: on the post-quantum (in)security of (O)EKE and Masny--Rindal OT.
+arXiv:2609.39844, 2026.
+\bibitem{CSLib} C.~W.~Barrett, S.~Chaudhuri, F.~Montesi, J.~Grundy,
+P.~Kohli, L.~de Moura, A.~Rademaker, and S.~Yingchareonthawornchai.
+CSLib: The Lean Computer Science Library. arXiv:2602.04846, 2026.
+\bibitem{Regev} O.~Regev. On lattices, learning with errors, random linear
+codes, and cryptography. STOC, 2005.
+\bibitem{BDOZ} R.~Bendlin, I.~Damg{\aa}rd, C.~Orlandi, and S.~Zakarias.
+Semi-homomorphic encryption and multiparty computation. EUROCRYPT, 2011.
+\bibitem{APS} M.~R.~Albrecht, R.~Player, and S.~Scott. On the concrete
+hardness of Learning with Errors. Journal of Mathematical Cryptology
+9(3), 169--203, 2015.
+\bibitem{ADPS} E.~Alkim, L.~Ducas, T.~P\"oppelmann, and P.~Schwabe.
+Post-quantum key exchange---a new hope. USENIX Security, 2016.
+\bibitem{DFM} J.~Don, S.~Fehr, and C.~Majenz.
+The measure-and-reprogram technique 2.0: multi-round Fiat--Shamir and more.
+CRYPTO, 2020.
+\bibitem{DFMS} J.~Don, S.~Fehr, C.~Majenz, and C.~Schaffner.
+Online-extractability in the quantum random-oracle model. EUROCRYPT, 2022.
+\bibitem{Zha} M.~Zhandry. How to record quantum queries, and applications
+to quantum indifferentiability. CRYPTO, 2019.
+\bibitem{BDFLSZ} D.~Boneh, \"O.~Dagdelen, M.~Fischlin, A.~Lehmann,
+C.~Schaffner, and M.~Zhandry. Random oracles in a quantum world.
+ASIACRYPT, 2011.
+\bibitem{UnruhUC} D.~Unruh. Universally composable quantum multi-party
+computation. EUROCRYPT, 2010.
+\bibitem{CSLibQuantumUC} P.~Rindal. Quantum machines, quantum ports and
+the quantum UC security game. \texttt{cslib-frontier}, pull request
+10474, revision \texttt{e44fb9f2}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.Reduction}.
+\end{thebibliography}
+\end{document}
