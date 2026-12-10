@@ -9,6 +9,18 @@ target_include_directories(qrom_ot PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(qrom_ot PRIVATE ${GMP_INCLUDE_DIR})
 target_compile_features(qrom_ot PUBLIC cxx_std_20)
 target_link_libraries(qrom_ot PUBLIC OpenSSL::Crypto PRIVATE ${GMP_LIBRARY})
+option(QROM_OT_BATCH_BLAKE3 "Use BLAKE3 for every batch OT oracle domain" ON)
+if(QROM_OT_BATCH_BLAKE3)
+    enable_language(C)
+    include(FetchContent)
+    FetchContent_Declare(blake3_ref
+        GIT_REPOSITORY https://github.com/BLAKE3-team/BLAKE3.git
+        GIT_TAG df610ddc3b93841ffc59a87e3da659a15910eb46
+        SOURCE_SUBDIR c)
+    FetchContent_MakeAvailable(blake3_ref)
+    target_link_libraries(qrom_ot PUBLIC blake3)
+    target_compile_definitions(qrom_ot PUBLIC QROM_OT_BATCH_BLAKE3)
+endif()
 option(QROM_OT_NATIVE "Compile the arithmetic kernels for the local CPU" OFF)
 if(QROM_OT_NATIVE)
     target_compile_options(qrom_ot PRIVATE -march=native)

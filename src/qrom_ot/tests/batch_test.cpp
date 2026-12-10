@@ -9,6 +9,9 @@
 #include <stdexcept>
 #include <string>
 #include <openssl/evp.h>
+#ifdef QROM_OT_BATCH_BLAKE3
+#include "../batch_blake3.hpp"
+#endif
 #include <openssl/rand.h>
 
 namespace {
@@ -38,6 +41,41 @@ void test_parallel_shake() {
                       EVP_DigestFinalXOF(ctx.get(),expected.data(),width)==1,"OpenSSL SHAKE256 failed");
                 check(out[k]==expected,"parallel SHAKE256 differs from OpenSSL");
             }
+        }
+    }
+}
+#endif
+#ifdef QROM_OT_B3_X8
+void test_blake3_lanes() {
+    std::array<Byte,2049> msg{};
+    for (unsigned i=0;i<msg.size();++i) msg[i]=Byte(i*31+i/251);
+    for (unsigned len : {0,1,63,64,65,127,128,1023,1024,1025,2049}) {
+        blake3_hasher h;
+        blake3_hasher_init(&h);
+        blake3_hasher_update(&h,msg.data(),len);
+        for (unsigned n : {1,511,512,513,2049}) {
+            Packet expected(n), actual(n);
+            blake3_hasher_finalize(&h,expected.data(),n);
+            b3::finish(h,actual);
+            check(actual==expected,"BLAKE3 XOF disagrees with reference");
+        }
+    }
+    for (unsigned len : {0,27,28,63,64,65,91,92,128}) {
+        blake3_hasher h;
+        blake3_hasher_init(&h);
+        blake3_hasher_update(&h,msg.data(),len);
+        for (unsigned count=1;count<=17;++count) {
+            unsigned seen=0;
+            b3::labels<16>(h,count,[&](unsigned i,Byte* p) {
+                std::copy_n(msg.data()+i,37,p);
+            },[&](unsigned i,const Block& got) {
+                Block expected;
+                auto ref=h;
+                blake3_hasher_update(&ref,msg.data()+i,37);
+                blake3_hasher_finalize(&ref,expected.data(),expected.size());
+                check(i==seen++ && got==expected,"BLAKE3 label disagrees with reference");
+            });
+            check(seen==count,"BLAKE3 lane count");
         }
     }
 }
@@ -78,6 +116,29 @@ void exchange(Choices choices,Profile profile=Profile::reference) {
     rejected([&]{sender.deliver(five,m);});
     rejected([&]{receiver.finish(six);});
 }
+void fs_exchange(Profile profile,bool tamper) {
+    auto id=session();
+    Sender sender(id,profile);
+    Receiver receiver(id,profile);
+    Choices choices{};
+    for (unsigned i=0;i<choices.size();++i) choices[i]=Byte(i*37+43);
+    auto first=receiver.start_fs();
+    auto response=sender.respond(first);
+    if (tamper) {
+        response.back()^=0xc0; // invert both branches of the last check
+        rejected([&]{receiver.correct(response,choices);});
+        rejected([&]{receiver.correct(response,choices);});
+        return;
+    }
+    auto correction=receiver.correct(response,choices);
+    auto messages=fixture();
+    auto payload=sender.deliver(correction,messages);
+    auto out=receiver.finish(payload);
+    check(std::array{first.size(),response.size(),correction.size(),payload.size()}==
+        (profile==Profile::compact ? compact_fs_flight_bytes : fs_flight_bytes),"FS packet sizes");
+    for (unsigned j=0;j<128;++j)
+        check(out[j]==messages[j][(choices[j/8]>>(j%8))&1],"incorrect FS transfer");
+}
 void bad_tags(bool padding) {
     auto id=session();
     Receiver r(id);
@@ -112,11 +173,18 @@ void malformed_committed(bool bad_field,Profile profile=Profile::reference) {
     prefix.append("bind",5);
     prefix.append(reinterpret_cast<const char*>(p.data()),body_size);
     Packet h(52);
+#ifdef QROM_OT_BATCH_BLAKE3
+    blake3_hasher hash;
+    blake3_hasher_init(&hash);
+    blake3_hasher_update(&hash,prefix.data(),prefix.size());
+    blake3_hasher_finalize(&hash,h.data(),h.size());
+#else
     EVP_MD_CTX* ctx=EVP_MD_CTX_new();
     check(ctx && EVP_DigestInit_ex(ctx,EVP_shake256(),nullptr)==1 &&
           EVP_DigestUpdate(ctx,prefix.data(),prefix.size())==1 &&
           EVP_DigestFinalXOF(ctx,h.data(),h.size())==1,"SHAKE failure");
     EVP_MD_CTX_free(ctx);
+#endif
     r.challenge(h);
     try { r.correct(p,{}); }
     catch (const std::invalid_argument& err) {
@@ -129,6 +197,13 @@ void malformed_committed(bool bad_field,Profile profile=Profile::reference) {
 
 int main() {
     try {
+#ifdef QROM_OT_B3_X8
+        test_blake3_lanes();
+#endif
+        for (auto profile : {Profile::reference,Profile::compact}) {
+            fs_exchange(profile,false);
+            fs_exchange(profile,true);
+        }
         Choices compact_choices{};
         for (unsigned j=0;j<16;++j) compact_choices[j]=Byte(5+71*j);
         exchange(compact_choices,Profile::compact);

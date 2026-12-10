@@ -1,10 +1,11 @@
 # Base OT implementations
 
-The six-message protocol in [the OT manuscript](../../qrom-ot.tex) transfers 128 chosen 16-byte strings per session. The library has separate sender and receiver objects. Only byte packets cross the boundary. The caller supplies a fresh shared session identifier and an authenticated transport with message boundaries.
+The four-round Fiat-Shamir implementation transfers 128 chosen 16-byte strings per session. The library has separate sender and receiver objects. Only byte packets cross the boundary. The caller supplies a fresh shared session identifier and an authenticated transport with message boundaries.
 
 | Implementation | Transfer | Setup and proof scope |
 |---|---|---|
-| [Correlated-label batch](batch.hpp) | 128 chosen strings, 6 messages, 768,770 bytes | Implements the concrete rank-two module-LWE protocol. SHAKE256 instantiates the session-local oracle domains. |
+| [Fiat-Shamir compact batch](batch.hpp) | 128 chosen strings, 4 messages, 647,741 bytes | Default compact benchmark. Both parties derive the 3,200 checks from the first packet and the encrypted-label body. The QROM reduction for this variant remains open. |
+| [Interactive correlated-label batch](batch.hpp) | 128 chosen strings, 6 messages, 768,770 bytes | Implements the concrete rank-two module-LWE protocol. BLAKE3 XOF instantiates all session-local oracle domains by default. |
 | [Correlated-label batch, soft decoder](compact_rows.hpp) | 128 chosen strings, 6 messages, 647,525 bytes | Rank two over the degree-512 ring with modulus 9,901. Uses the shorter ciphertext and BCH decoder of the compact-batch theorem. |
 | [Common-challenge echo](echo.hpp) | 1 chosen string, 4 messages, 68,073 bytes plus the proof | Packed plain-LWE encryption and the full protocol around a required external common-plaintext NIZK. The library supplies the statement and witness relation. The test uses a private ideal-proof registry. |
 | [PVW lattice OT](baseline_pvw.hpp) | One choice between two 1–16 byte strings, 2 messages | Independent reference implementation of the common-reference-string approach. It uses no random oracle. See [setup, parameter choices, and limitations](baseline_pvw.md) before comparing costs. |
@@ -23,31 +24,33 @@ ctest --test-dir /tmp/qrom-ot-build --output-on-failure
 
 `QROM_OT_NATIVE` enables the ISA available to the build host, including the AVX2 row kernel and carryless multiplication on supported x86 CPUs. The default build uses portable arithmetic on compilers supporting 128-bit integers.
 
+The default batch build uses BLAKE3 1.8.2. On AVX2, it processes eight check tags or output pads together and squeezes long single-chunk XOF outputs eight blocks at a time. Large transcripts use the upstream tree implementation. Set `-DQROM_OT_BATCH_BLAKE3=OFF` to reproduce the SHAKE256 results below. Both endpoints must agree on the hash suite. The security theorem models the packet commitment as a 416-bit random oracle. BLAKE3 has a 256-bit internal chaining value, so its 52-byte output does not directly instantiate the theorem’s ideal collision bound.
+
 ## Batch call order
 
 ```cpp
 using namespace qrom_ot::batch;
 // sid: Session, choice: Choices, messages: Messages.
-Receiver r(sid);
-Sender s(sid);
-auto f1 = r.start();
-auto f2 = s.commit(f1);
-auto f3 = r.challenge(f2);
-auto f4 = s.open(f3);
-auto f5 = r.correct(f4, choice);
-auto f6 = s.deliver(f5, messages);
-Outputs out = r.finish(f6);
+Receiver r(sid, Profile::compact);
+Sender s(sid, Profile::compact);
+auto first = r.start_fs();
+auto response = s.respond(first);
+auto correction = r.correct(response, choice);
+auto payload = s.deliver(correction, messages);
+Outputs out = r.finish(payload);
 ```
 
-Choice bit `j` is bit `j % 8` of byte `j / 8`. Receiver output `out[j]` equals `messages[j][choice_bit_j]`. Instances are single-use. A protocol error ends the session. The reference profile is the default. Its six packet sizes in order are 543,504, 52, 34, 221,018, 32, and 4,130 bytes. For the smaller profile, pass `Profile::compact` as the second argument to **both** constructors. Its packet sizes are 455,117, 52, 34, 188,160, 32 and 4,130 bytes. Setup matrices are derived locally. Transport framing, session identifiers and authentication are external.
+Choice bit `j` is bit `j % 8` of byte `j / 8`. Receiver output `out[j]` equals `messages[j][choice_bit_j]`. Instances are single-use. A protocol error ends the session. The four compact FS packets occupy 455,117, 188,462, 32 and 4,130 bytes. Run `qrom_ot_bench batch-compact 25` for FS or `qrom_ot_bench batch-compact-interactive 25` for the six-round experiment. The interactive call order is `start, commit, challenge, open, correct, deliver, finish`. The reference codec is the constructor default. Its six interactive packet sizes in order are 543,504, 52, 34, 221,018, 32, and 4,130 bytes. For the smaller profile, pass `Profile::compact` as the second argument to **both** constructors. Its packet sizes are 455,117, 52, 34, 188,160, 32 and 4,130 bytes. Setup matrices are derived locally. Transport framing, session identifiers and authentication are external.
 
 ### Encoding the local oracle
 
-Each reference batch SHAKE256 input begins with the ASCII string `qrom-ot/batch169/v1` including its terminating NUL, the 32 session bytes, and the NUL-terminated domain. The following fields have fixed lengths within each domain. Row and check indices are unsigned 16-bit little endian, a branch or slot is one byte, and field coefficients are 16-bit little endian. All bit vectors are least-significant-bit first.
+Each reference batch oracle input begins with the ASCII string `qrom-ot/batch169/v1` including its terminating NUL, the 32 session bytes, and the NUL-terminated domain. The following fields have fixed lengths within each domain. Row and check indices are unsigned 16-bit little endian, a branch or slot is one byte, and field coefficients are 16-bit little endian. All bit vectors are least-significant-bit first.
 
 | Domain | Remaining input fields, in order |
 |---|---|
-| `A`, `DU`, `F` | row index for `A`; no index for `DU`; row, branch, 72-byte address for `F`. Append a 32-bit little-endian block counter starting at zero. Read 2,048 SHAKE bytes per counter and reject 16-bit words ≥65,437. |
+| `fs-first` | Entire canonical first packet. Read 52 bytes. |
+| `fs-challenge` | The 52-byte first-packet digest followed by the 52-byte `bind` digest of the body. Read 34 bytes. |
+| `A`, `DU`, `F` | row index for `A`; no index for `DU`; row, branch, 72-byte address for `F`. Append a 32-bit little-endian block counter starting at zero. Read 2,048 XOF bytes per counter and reject 16-bit words ≥65,437. |
 | `H` | row, branch, encoded key offset, 72-byte pad |
 | `bind` | complete opening packet body (excluding check bits) |
 | `checks`, `tweak` | the 34-byte receiver challenge. For `checks`, read 1,989 little-endian 64-bit words and replace each zero by one. For `tweak`, clear the low bit. |
@@ -95,6 +98,14 @@ Configure a second native Release build with `-DQROM_OT_SENDER_PROFILE=ON` and r
 | Polynomial products within encryption | 9.10 ms | 3.93 ms |
 
 The uninstrumented binaries ran consecutively under the same 11-batch workload. The previous sender took 30.20 ms and the FFT sender took 25.09 ms. Full batch medians were 58.29 ms and 49.61 ms. Host timing varied across runs, including for the receiver, which uses the same code in both binaries. [Previous binary rerun](../../output/qrom-ot-batch-pre-fft-i7-13700h.csv) and [FFT rerun](../../output/qrom-ot-batch-fft-i7-13700h.csv).
+
+### Compact Fiat-Shamir sender profile
+
+On one i7-13700H logical CPU under WSL2, the median over 24 measured batches of 128 OTs was 0.28 ms for the three sender transcript hashes, 0.51 ms for 6,400 tag bits and 0.014 ms for 256 payload pads. The two long transcript hashes use BLAKE3 tree SIMD. Tags and pads use eight independent lanes with the common prefix cached per group of calls.
+
+Public matrix generation took 4.05 ms and branch-key expansion took 4.14 ms, including field rejection sampling. They use eight output blocks per SIMD group on long single-chunk XOFs and upstream finalization for the tail. Branch-address recovery took 1.63 ms across 338 calls: each address uses upstream BLAKE3, with branches processed successively. Decoding the 169 packed public keys took 11.80 ms. This timer covers conversion from the wire radix to field coefficients.
+
+To reproduce, build with `-DCMAKE_BUILD_TYPE=Release -DQROM_OT_NATIVE=ON -DQROM_OT_SENDER_PROFILE=ON` and run `taskset -c 2 ./qrom_ot_bench batch-compact 25`. Discard trial zero and take the median of each column. The sender timers overlap: branch-key reconstruction includes decoding, address recovery and field expansion. [Four-round samples](../../output/batch-compact-hash-audit.csv) and [six-round samples](../../output/batch-compact-interactive-hash-audit.csv).
 
 ### Branch-key reconstruction
 

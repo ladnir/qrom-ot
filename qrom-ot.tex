@@ -314,6 +314,24 @@ sampling from a finite set is uniform.
 
 \input{sections/ot-echo-protocol}
 \input{sections/ot-batch-protocol}
+
+\subsection{Four Rounds via Fiat--Shamir}
+Our implementation derives the check seed from the transcript. Write
+\(K\) for the receiver's first packet and \(L\) for the sender's encrypted-label
+body. Using separate session-local oracle domains, both parties compute
+\[
+ d=H_{\rm first}(K),\qquad h=H_{\rm bind}(L),\qquad
+ \rho=H_{\rm FS}(d,h).
+\]
+The sender sends \(L\) and its check tags together in round two.
+The receiver recomputes \(\rho\) before checking the tags. The correction
+and masked payloads occupy rounds three and four. With the compact codec
+and 3,200 checks, the four packets total 647,741 bytes for 128 transfers.
+The security theorem below uses an independent receiver challenge. Extending
+it to this transcript-derived challenge requires accounting for a corrupt
+sender's choice among candidate bodies and for the simulator's quantum
+oracle queries.
+
 \input{sections/ot-batch-security}
 \input{sections/ot-batch-compact}
 

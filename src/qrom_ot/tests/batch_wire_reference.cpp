@@ -1,4 +1,4 @@
-// Independent receiving endpoint for the six-flight batch protocol. SHAKE256,
+// Independent receiving endpoint for the six-flight batch protocol. The oracle,
 // fixed-choice public keys, RS checks and the output projection are derived
 // from the wire specification. Only the separately tested lattice decoder
 // and Sender's public packet API are shared with the implementation.
@@ -17,7 +17,11 @@
 #include <stdexcept>
 #include <string_view>
 
+#ifdef QROM_OT_BATCH_BLAKE3
+#include <blake3.h>
+#else
 #include <openssl/evp.h>
+#endif
 
 namespace {
 using namespace qrom_ot::batch;
@@ -62,11 +66,18 @@ struct Oracle {
         for (char c : domain) msg.push_back(Byte(c));
         msg.push_back(0);
         for (Input part : pieces) append(msg,part);
-        std::unique_ptr<EVP_MD_CTX,decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(),EVP_MD_CTX_free);
         Packet result(n);
+#ifdef QROM_OT_BATCH_BLAKE3
+        blake3_hasher hash;
+        blake3_hasher_init(&hash);
+        blake3_hasher_update(&hash,msg.data(),msg.size());
+        blake3_hasher_finalize(&hash,result.data(),result.size());
+#else
+        std::unique_ptr<EVP_MD_CTX,decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(),EVP_MD_CTX_free);
         require(ctx && EVP_DigestInit_ex(ctx.get(),EVP_shake256(),nullptr) == 1 &&
                 EVP_DigestUpdate(ctx.get(),msg.data(),msg.size()) == 1 &&
                 EVP_DigestFinalXOF(ctx.get(),result.data(),result.size()) == 1,"SHAKE failure");
+#endif
         return result;
     }
     std::vector<unsigned> field(std::string_view domain, Input data, std::size_t n) const {
@@ -214,11 +225,12 @@ std::array<Label,raw> decode(const Oracle& oracle, Input packet, Input rho) {
     return c;
 }
 
+template<unsigned count>
 void check_tags(const Oracle& oracle, Input rho, Input eta, Input tags, const std::array<Label,raw>& c) {
-    require(tags.size()==498 && tags.back()<4,"wrong tag length or padding");
-    auto coeff=oracle.digest("checks",{rho},8*checks);
+    require(tags.size()==(2*count+7)/8 && ((2*count)%8==0 || tags.back() < (1u<<((2*count)%8))),"wrong tag length or padding");
+    auto coeff=oracle.digest("checks",{rho},8*count);
     const Dual dual;
-    for (unsigned j=0;j<checks;++j) {
+    for (unsigned j=0;j<count;++j) {
         const Word t=j^(j>>1);
         Word b=value(Input(coeff).subspan(8*j,8));
         if (!b) b=1;
@@ -232,7 +244,7 @@ void check_tags(const Oracle& oracle, Input rho, Input eta, Input tags, const st
     }
 }
 
-template<bool Small>
+template<bool Small,bool FS=false>
 void exercise() {
     Session sid;
     const auto name=pattern(sid.size(),0x95,3);
@@ -240,7 +252,8 @@ void exercise() {
     Oracle oracle(sid,Small);
     const auto first=first_flight(oracle);
     require(first.size()==(Small?455117:543504),"wrong first flight length");
-    // hashlib's SHA-256 of an independently generated Python/struct.pack transcript.
+#ifndef QROM_OT_BATCH_BLAKE3
+    // SHAKE-suite fixture: hashlib's SHA-256 of an independently generated Python/struct.pack transcript.
     constexpr std::array<Byte,32> expected{
         0x25,0xe0,0x20,0xe8,0xed,0x83,0x46,0xb9,0x6d,0x41,0x18,0x2c,0xfe,0x15,0x1b,0xb3,
         0xd0,0x01,0x79,0x36,0xbe,0x5a,0x26,0x54,0x9b,0x8c,0x31,0xba,0xb5,0x7c,0x19,0x90};
@@ -248,16 +261,27 @@ void exercise() {
     unsigned length=0;
     if constexpr (!Small) require(EVP_Digest(first.data(),first.size(),md.data(),&length,EVP_sha256(),nullptr)==1 &&
             length==md.size() && md==expected,"first flight KAT failed");
+#endif
 
     Sender sender(sid,Small ? Profile::compact : Profile::reference);
-    const auto hash=sender.commit(first);
-    const auto rho=pattern(34,0x2d,19);
-    const auto opening=sender.open(rho);
     constexpr unsigned body_size=Small ? 34+1052+169*1104 : 34+2*281*2+169*1298;
-    require(opening.size()==body_size+498,"wrong opening length");
-    require(oracle.digest("bind",{Input(opening).first(body_size)},52)==hash,"digest mismatch");
+    constexpr unsigned count=FS ? 3200 : checks;
+    Packet rho,opening;
+    if constexpr (FS) {
+        opening=sender.respond(first);
+        require(opening.size()==body_size+(2*count+7)/8,"wrong FS response length");
+        auto a=oracle.digest("fs-first",{first},52);
+        auto b=oracle.digest("bind",{Input(opening).first(body_size)},52);
+        rho=oracle.digest("fs-challenge",{a,b},34);
+    } else {
+        const auto hash=sender.commit(first);
+        rho=pattern(34,0x2d,19);
+        opening=sender.open(rho);
+        require(opening.size()==body_size+(2*count+7)/8,"wrong opening length");
+        require(oracle.digest("bind",{Input(opening).first(body_size)},52)==hash,"digest mismatch");
+    }
     auto c=decode<Small>(oracle,opening,rho);
-    check_tags(oracle,rho,Input(opening).first(34),Input(opening).subspan(body_size),c);
+    check_tags<count>(oracle,rho,Input(opening).first(34),Input(opening).subspan(body_size),c);
 
     Packet correction=pattern(16,0x98,31);
     const std::array<Word,2> seed{value(Input(correction).first(8)),value(Input(correction).subspan(8))};
@@ -289,5 +313,7 @@ void exercise() {
 int main() {
     exercise<false>();
     exercise<true>();
+    exercise<false,true>();
+    exercise<true,true>();
     std::cout << "batch wire reference passed\n";
 }

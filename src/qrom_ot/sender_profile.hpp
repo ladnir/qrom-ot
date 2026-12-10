@@ -7,7 +7,7 @@ namespace qrom_ot::sender_profile {
 using Clock = std::chrono::steady_clock;
 struct Timings {
     Clock::duration matrices{}, keys{}, encryption{}, products{};
-    Clock::duration addresses{}, key_expansion{};
+    Clock::duration addresses{}, key_expansion{}, key_decode{}, transcript{}, check_maps{}, check_tags{}, pads{};
 };
 inline thread_local Timings times;
 struct Timer {

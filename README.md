@@ -4,6 +4,7 @@ Research artifact for Peter Rindal, *Batched Oblivious Transfer in the QROM*, ve
 
 | Construction | Formal result in this release | Implementation |
 |---|---|---|
+| Four-round Fiat-Shamir batch, 647,741 bytes (compact) | QROM reduction open | Primary batch benchmark with 3,200 checks and an independent receiving endpoint |
 | Single-transfer echo | [Real/ideal acceptance bound](lean/EchoOT/InteractivePacked.lean), assuming the stated properties of the common-plaintext argument | C++ protocol with an external proof provider. The prototype uses an earlier parameter set. |
 | 128-transfer reference batch, 768,770 bytes | [CSLib realization](lean-uc/EchoOT/BatchOTq/Final/Compact169.lean) and [per-corruption bounds](lean-uc/EchoOT/BatchOTq/Final/Batch169/CompactConcrete.lean) reducing to a single decisional module-LWE instance | Six-round C++ protocol and independent wire tests |
 | 128-transfer soft-decoder batch, 647,525 bytes | [Paper proof](sections/ot-batch-compact.tex) and reproducible numerical certificate | Six-round C++ protocol with errors-and-erasures BCH decoding |
