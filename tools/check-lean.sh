@@ -9,7 +9,7 @@ esac
 lake build "${targets[@]}"
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
-lake env lean --wfail Check.lean | tee "$report"
+lake env lean -DwarningAsError=true Check.lean | tee "$report"
 python3 - "$report" <<'PY'
 import pathlib, re, sys
 source = pathlib.Path("Check.lean").read_text()
