@@ -229,7 +229,7 @@ theorem runFlat_isQueryBounded (H : RowHiding P) (q : PIdx P) (s : PSt P) :
     · exact IsCostBounded.query _
     · exact g.elim
   exact (OracleComp.isCostBounded_map_iff _ _ _).mpr
-    (isQueryBounded_simulate_withSamples hl (pHandle_isQueryBounded q s))
+    (ProbOracleComp.isQueryBounded_simulate_withSamples hl (pHandle_isQueryBounded q s))
 
 variable [Nonempty P.Table] [Nonempty P.Seed] [Nonempty P.OutSeed]
   [Nonempty {Δ : P.L // P.π Δ = 1}] [Nonempty P.Salt] [Nonempty P.Offset] [Nonempty P.OutSalt]

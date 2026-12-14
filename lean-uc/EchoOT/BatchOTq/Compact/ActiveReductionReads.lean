@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Compact.ActiveReductionState
 
 /-! # Reads by the active reduction inside the native lattice challenge world -/

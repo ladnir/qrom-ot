@@ -40,7 +40,7 @@ theorem keepRight_bound {O ι ι' : Type} {L S : ι → Type} (B : Parallel.Clos
   rintro (q | q) s
   · exact ((IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _).mono (Nat.le_max_left _ _)
   · apply IsCostBounded.mono _ (Nat.le_max_right _ _)
-    apply isQueryBounded_simulate_withSamples _ (h.2 q s)
+    apply ProbOracleComp.isQueryBounded_simulate_withSamples _ (h.2 q s)
     rintro (op | ⟨i, _⟩)
     · exact IsCostBounded.query _
     · exact i.elim
@@ -64,7 +64,7 @@ theorem passiveReady_isBounded {V : Type} (H : RowHiding P) (s : PassiveCoins H 
   | inr s => exact .pure _ _
   | inl c =>
     apply (OracleComp.isCostBounded_map_iff _ _ _).mpr
-    apply isQueryBounded_simulate_withSamples _ (readPassiveView_isBounded H c.n c.ρ c.ab c.sc c.tl c.W)
+    apply ProbOracleComp.isQueryBounded_simulate_withSamples _ (readPassiveView_isBounded H c.n c.ρ c.ab c.sc c.tl c.W)
     rintro (op | ⟨i, w⟩) <;> exact IsCostBounded.query _
 
 theorem passiveWarm_isBounded (q : PassiveQ P) (s : PassiveSt P) :
@@ -77,7 +77,7 @@ theorem passiveWarm_isBounded (q : PassiveQ P) (s : PassiveSt P) :
   | ro q => exact ((IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _).mono (by decide)
   | deliver i =>
     refine (IsCostBounded.bind (m := 0) ?_ fun _ => IsCostBounded.pure _ _)
-    refine isQueryBounded_simulate_withSamples (h := passF) ?_
+    refine ProbOracleComp.isQueryBounded_simulate_withSamples (handler := passF) ?_
       (simNet_isQueryBounded (.deliver i) (s.attach dfltTable (fun _ => 0)))
     rintro (op | ⟨i, w⟩) <;> exact IsCostBounded.query _
 

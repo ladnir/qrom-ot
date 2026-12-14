@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Compact.PassiveController
 
 /-! # Inlining the passive controller's table backend -/

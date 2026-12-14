@@ -185,7 +185,7 @@ theorem chernoffSum_nonneg (t : ℝ) (A : Matrix (Fin 3) (Fin 2) R) (DU : Fin 2 
     (D : Fin 281 → ZMod q) (kc : KeyCoins) (ec : EncCoins) (a : ZMod 2) :
     0 ≤ chernoffSum t A DU D kc ec a := by
   unfold chernoffSum
-  positivity
+  simp only [Fintype.sum_bool]; positivity
 
 /-- **Chernoff for one pair.** If `|x|, |y| ≥ q/4` and `t ≥ 0`, the term with the signs of `x` and
 `y` is at least `1`. -/
@@ -206,9 +206,12 @@ theorem one_le_chernoffSum_of_pair {t : ℝ} (ht : 0 ≤ t) (A : Matrix (Fin 3) 
     1 ≤ chernoffSum t A DU D kc ec a := by
   refine (one_le_term ht hk hl).trans ?_
   unfold chernoffSum
-  refine le_trans ?_ (Finset.single_le_sum (fun l' _ => by positivity) (Finset.mem_univ l))
-  refine le_trans ?_ (Finset.single_le_sum (fun k' _ => by positivity) (Finset.mem_Iio.2 hkl))
-  refine le_trans ?_ (Finset.single_le_sum (fun s _ => by positivity)
+  refine le_trans ?_ (Finset.single_le_sum
+    (fun l' _ => by (simp only [Fintype.sum_bool]; positivity)) (Finset.mem_univ l))
+  refine le_trans ?_ (Finset.single_le_sum
+    (fun k' _ => by (simp only [Fintype.sum_bool]; positivity)) (Finset.mem_Iio.2 hkl))
+  refine le_trans ?_ (Finset.single_le_sum
+    (fun s _ => by (simp only [Fintype.sum_bool]; positivity))
     (Finset.mem_univ (decide (0 ≤ rowNoise A DU D kc ec a k))))
   refine le_trans ?_ (Finset.single_le_sum (fun s _ => by positivity)
     (Finset.mem_univ (decide (0 ≤ rowNoise A DU D kc ec a l))))

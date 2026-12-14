@@ -23,13 +23,11 @@ variable {P : Params}
 /-- **`OutOntoOfSound`.** The rows of `B` come from `OutputMap.B`, which is onto. -/
 theorem outOntoOfSound : OutOntoOfSound P := by
   intro S ab y
-  obtain ⟨x, hx⟩ :=
-    OutputMap.B_surjective S.blk S.proj (S.outSeedEquiv ab).1 (S.outSeedEquiv ab).2 y
+  obtain ⟨x, hx⟩ := S.output.onto ab y
   refine ⟨fun i => x (S.rowSplit i), funext fun j => ?_⟩
   rw [← hx]
   simp only [dot, S.outRow_eq]
-  rw [Equiv.sum_comp S.rowSplit (fun k => OutputMap.B S.blk S.proj (S.outSeedEquiv ab).1
-    (S.outSeedEquiv ab).2 (Pi.single k 1) j * x k)]
+  rw [Equiv.sum_comp S.rowSplit (fun k => S.output.map ab (Pi.single k 1) j * x k)]
   conv_rhs => rw [← Finset.univ_sum_single x]
   rw [map_sum, Finset.sum_apply]
   refine Finset.sum_congr rfl fun k _ => ?_

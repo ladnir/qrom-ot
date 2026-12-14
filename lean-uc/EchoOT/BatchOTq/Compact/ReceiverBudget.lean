@@ -30,7 +30,7 @@ theorem send_isBounded (encS : ProbComp P.EncCoins) (s : Memory P) (m : Flight P
   cases ph <;> cases m <;> try exact .pure _ _
   · apply IsCostBounded.mono _ (Nat.le_max_left _ _)
     have hu := isQueryBounded_sample (spec := Ports P V) (uniform_isQueryBounded (P.Check → ZMod 2))
-    exact (hu.bind fun o => (isQueryBounded_simulate_withSamples oracle_bound
+    exact (hu.bind fun o => (ProbOracleComp.isQueryBounded_simulate_withSamples oracle_bound
       (readReceiverF4_isBounded encS r η ξ _ _ o)).bind (m := 0) fun _ =>
         IsCostBounded.pure _ 0).mono (by omega)
   · apply IsCostBounded.mono _ (Nat.le_max_right _ _)
@@ -47,7 +47,7 @@ theorem send_isBounded (encS : ProbComp P.EncCoins) (s : Memory P) (m : Flight P
       apply (IsCostBounded.query _).bind (m := P.n)
       intro o
       split
-      · exact ((isQueryBounded_simulate_withSamples oracle_bound
+      · exact ((ProbOracleComp.isQueryBounded_simulate_withSamples oracle_bound
           (readReceiverF6_isBounded r ζ _ oM _)).bind (m := 0) fun _ => IsCostBounded.pure _ 0)
       · exact .pure _ _
     · exact .pure _ _

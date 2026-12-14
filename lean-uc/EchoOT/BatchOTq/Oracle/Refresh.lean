@@ -1,7 +1,10 @@
 module
 
+public import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalSetup
+
 public import EchoOT.BatchOTq.Oracle.Layout
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.QueryCoupling
+public import CslibFrontier.Computability.QueryComplexity.Quantum.XorOracle
 
 /-!
 # The refreshing random oracle `roRefresh`

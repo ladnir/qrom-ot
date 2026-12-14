@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Sender.Hash
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Extraction.Theorem
 

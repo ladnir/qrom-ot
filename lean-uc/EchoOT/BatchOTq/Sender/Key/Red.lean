@@ -360,7 +360,7 @@ theorem runFlat_isQueryBounded (scfg : SimConfig P) (q : RIdx P) (s : Core P × 
     · exact IsCostBounded.query _
     · exact g.elim
   exact (OracleComp.isCostBounded_map_iff _ _ _).mpr
-    (isQueryBounded_simulate_withSamples hl (flatCore_isQueryBounded scfg _ q s))
+    (ProbOracleComp.isQueryBounded_simulate_withSamples hl (flatCore_isQueryBounded scfg _ q s))
 
 variable (P) in
 /-- **The reduction's budget**: if `keyS` makes at most `c` calls, `R0` makes at most

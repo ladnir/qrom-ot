@@ -53,7 +53,7 @@ private theorem double_cost {ι α : Type} {I : ι → Type} {z : OracleComp I �
 /-- A patched coherent call can make one routed call and one local gate call. -/
 theorem patched_bound {V α : Type} (w : Writes P) (p : ProbOracleComp (ROPorts P V) α) {n : ℕ}
     (hp : IsQueryBounded p n) : IsQueryBounded (patched w p) (2 * n) := by
-  apply isQueryBounded_simulate_withSamples (h := liftImports (fun _ : KeyQ => Empty) (KeySpec P))
+  apply ProbOracleComp.isQueryBounded_simulate_withSamples (handler := liftImports (fun _ : KeyQ => Empty) (KeySpec P))
   · rintro (op | ⟨i, v⟩) <;> exact IsCostBounded.query _
   rw [ProbOracleComp.simulate, OracleComp.substitute_eq_interpret]
   refine IsCostBounded.interpret (fun q => ?_) (double_cost hp)
@@ -61,7 +61,7 @@ theorem patched_bound {V α : Type} (w : Writes P) (p : ProbOracleComp (ROPorts 
   · exact (isQueryBounded_sample (IsCostBounded.query (spec := unifSpec) n)).mono (by decide)
   · exact (IsCostBounded.query _).mono (by decide)
   · apply (OracleComp.isCostBounded_map_iff _ _ _).mpr
-    apply isQueryBounded_simulate_withSamples _
+    apply ProbOracleComp.isQueryBounded_simulate_withSamples _
       ((patchProtocol_isBounded w.main (fun _ => none)).2 i ())
     rintro (op | ⟨j, wires⟩) <;> exact IsCostBounded.query _
 

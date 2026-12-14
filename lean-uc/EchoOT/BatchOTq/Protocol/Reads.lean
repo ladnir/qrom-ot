@@ -1,6 +1,7 @@
 module
 
 public import EchoOT.BatchOTq.Protocol.Oracle
+public import CslibFrontier.Foundations.Data.BitString.BitVec
 public import EchoOT.BatchOT.Model.Honest
 public import CslibFrontier.Crypto.Protocols.UC.Machine
 
@@ -63,10 +64,42 @@ def readList : List P.Addr → P.Table → ProbOracleComp (ROPorts P V) P.Table
       let v ← readMain a
       readList l (Function.update T₀ a v)
 
+/-- The little-endian integer encoded by the public address wires. -/
+noncomputable def readRank (a : P.Addr) : ℕ :=
+  (BitString.equivBitVec (code P.Addr a)).toNat
+
+theorem readRank_injective : Function.Injective (readRank (P := P)) := by
+  intro a b h
+  exact (code P.Addr).injective (BitString.equivBitVec.injective (BitVec.eq_of_toNat_eq h))
+
+/-- The order is determined by the encoded addresses, even when a caller
+constructs the set through a noncanonical enumeration. -/
+noncomputable def readOrder (S : Finset P.Addr) : List P.Addr :=
+  S.toList.mergeSort fun a b => decide (readRank a ≤ readRank b)
+
+theorem readOrder_perm (S : Finset P.Addr) : (readOrder S).Perm S.toList :=
+  List.mergeSort_perm _ _
+
+theorem readOrder_length (S : Finset P.Addr) : (readOrder S).length = S.card :=
+  (readOrder_perm S).length_eq.trans (Finset.length_toList _)
+
+theorem readOrder_sorted (S : Finset P.Addr) :
+    (readOrder S).Pairwise (fun a b => readRank a ≤ readRank b) := by
+  have h := List.pairwise_mergeSort (le := fun a b : P.Addr => decide (readRank a ≤ readRank b))
+    (fun a b c h g => by simp only [decide_eq_true_eq] at *; omega)
+    (fun a b => by simp only [Bool.or_eq_true, decide_eq_true_eq]; omega) S.toList
+  simpa only [readOrder,decide_eq_true_eq] using h
+
+theorem readOrder_unique (S : Finset P.Addr) (l : List P.Addr) (h : l.Perm S.toList)
+    (he : l.Pairwise (fun a b => readRank a ≤ readRank b)) : l = readOrder S :=
+  List.Perm.eq_of_pairwise (le := fun a b => readRank a ≤ readRank b)
+    (fun _ _ _ _ ab ba => readRank_injective (le_antisymm ab ba)) he (readOrder_sorted S)
+    (h.trans (readOrder_perm S).symm)
+
 /-- Read the main table on the finite set `S` into a copy of `T₀`. -/
 noncomputable def readSet (S : Finset P.Addr) (T₀ : P.Table) :
     ProbOracleComp (ROPorts P V) P.Table :=
-  readList S.toList T₀
+  readList (readOrder S) T₀
 
 /-- Read `S₁` into a copy of `T₀`, then `S₂` of that copy, and evaluate `g` on the result. -/
 noncomputable def readEval {β : Type} (T₀ : P.Table) (S₁ : Finset P.Addr)
@@ -125,8 +158,12 @@ theorem runFrom_readList (h : AnswersReads M T Hb s) (l : List P.Addr) (T₀ : P
 
 /-- **Reading is reading `T`**: the copy agrees with `T` on what was read. -/
 theorem runFrom_readSet (h : AnswersReads M T Hb s) (S : Finset P.Addr) (T₀ : P.Table) :
-    M.runFrom (readSet S T₀) s = pure (overlay S.toList T T₀, s) :=
-  runFrom_readList h _ _
+    M.runFrom (readSet S T₀) s = pure (overlay S.toList T T₀, s) := by
+  rw [readSet,runFrom_readList h]
+  have he : overlay (readOrder S) T T₀ = overlay S.toList T T₀ := by
+    funext a
+    simp only [overlay, (readOrder_perm S).mem_iff]
+  rw [he]
 
 theorem overlay_of_mem {l : List P.Addr} {T T₀ : P.Table} {a : P.Addr} (ha : a ∈ l) :
     overlay l T T₀ a = T a := by

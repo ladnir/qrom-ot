@@ -24,7 +24,7 @@ omit [Nonempty P.Table] [Nonempty P.OutSeed] in
 private theorem oracle_budget {α : Type} (s : Memory P) {p : ProbOracleComp (ROPorts P V) α}
     {c : ℕ} (h : IsQueryBounded p c) :
     IsQueryBounded (ProbOracleComp.simulate (oracle s) p) c := by
-  apply isQueryBounded_simulate_withSamples _ h
+  apply ProbOracleComp.isQueryBounded_simulate_withSamples _ h
   rintro (op | ⟨q,w⟩)
   · exact IsCostBounded.query _
   · cases q with

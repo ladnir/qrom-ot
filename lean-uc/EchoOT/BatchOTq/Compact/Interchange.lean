@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Compact.Parallel
 
 /-! # Replacing a closed oracle beside a simulator's ideal-functionality imports -/
