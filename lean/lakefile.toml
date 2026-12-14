@@ -1,21 +1,19 @@
-name = "batch-ot-uc"
-version = "0.1.0"
-# This integration branch targets the native authenticated OT proofs.
-# The original BatchOTq library target remains explicit during migration.
-defaultTargets = ["EchoOT.BatchOT.Global.AuthenticatedOT", "EchoOT.BatchOT.Global.AuthenticatedHops"]
+name = "qrom-ot"
+version = "0.2.0"
+defaultTargets = ["QromOT"]
 enableArtifactCache = true
 restoreAllArtifacts = true
+platformIndependent = true
 
-packagesDir = "../../../qpt-global-m03/cslib-frontier/.lake/packages"
-
-# Authenticated quantum UC and programmable oracle at 26a8d4351c8e3edbcc3bd68d052362e755e481be.
 [[require]]
 name = "cslib-frontier"
-path = "../../../qpt-global-m03/cslib-frontier"
+git = "https://github.com/ladnir/cslib-frontier.git"
+rev = "26a8d4351c8e3edbcc3bd68d052362e755e481be"
 
-# The model-free code of the batch OT and the single-OT modules it imports, copied from `lean/`
-# with unchanged module names (see `VENDORED.md`).
 [[lean_lib]]
-name = "BatchOTq"
-roots = []
-globs = ["EchoOT.+"]
+name = "QromOT"
+allowNonModules = true
+
+[[lean_lib]]
+name = "Checks"
+allowNonModules = true
