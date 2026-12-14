@@ -91,8 +91,9 @@ Session session() {
     check(RAND_bytes(id.data(),id.size())==1,"randomness failure");
     return id;
 }
-Messages fixture() {
-    Messages m;
+template<class MessagePairs=Messages>
+MessagePairs fixture() {
+    MessagePairs m;
     for (unsigned j=0; j<m.size(); ++j) for (unsigned b=0;b<2;++b)
         for (unsigned k=0;k<16;++k) m[j][b][k]=Byte(31*j+137*b+11*k);
     return m;
@@ -116,11 +117,12 @@ void exchange(Choices choices,Profile profile=Profile::reference) {
     rejected([&]{sender.deliver(five,m);});
     rejected([&]{receiver.finish(six);});
 }
+template<bool Wide=false>
 void fs_exchange(Profile profile,bool tamper) {
     auto id=session();
-    Sender sender(id,profile);
-    Receiver receiver(id,profile);
-    Choices choices{};
+    std::conditional_t<Wide,Sender256,Sender> sender(id,profile);
+    std::conditional_t<Wide,Receiver256,Receiver> receiver(id,profile);
+    std::conditional_t<Wide,Choices256,Choices> choices{};
     for (unsigned i=0;i<choices.size();++i) choices[i]=Byte(i*37+43);
     auto first=receiver.start_fs();
     auto response=sender.respond(first);
@@ -131,12 +133,13 @@ void fs_exchange(Profile profile,bool tamper) {
         return;
     }
     auto correction=receiver.correct(response,choices);
-    auto messages=fixture();
+    auto messages=fixture<std::conditional_t<Wide,Messages256,Messages>>();
     auto payload=sender.deliver(correction,messages);
     auto out=receiver.finish(payload);
     check(std::array{first.size(),response.size(),correction.size(),payload.size()}==
-        (profile==Profile::compact ? compact_fs_flight_bytes : fs_flight_bytes),"FS packet sizes");
-    for (unsigned j=0;j<128;++j)
+        (profile==Profile::compact ? (Wide ? compact_fs256_flight_bytes : compact_fs_flight_bytes)
+                                     : (Wide ? fs256_flight_bytes : fs_flight_bytes)),"FS packet sizes");
+    for (unsigned j=0;j<out.size();++j)
         check(out[j]==messages[j][(choices[j/8]>>(j%8))&1],"incorrect FS transfer");
 }
 void bad_tags(bool padding) {
@@ -203,6 +206,8 @@ int main() {
         for (auto profile : {Profile::reference,Profile::compact}) {
             fs_exchange(profile,false);
             fs_exchange(profile,true);
+            fs_exchange<true>(profile,false);
+            fs_exchange<true>(profile,true);
         }
         Choices compact_choices{};
         for (unsigned j=0;j<16;++j) compact_choices[j]=Byte(5+71*j);

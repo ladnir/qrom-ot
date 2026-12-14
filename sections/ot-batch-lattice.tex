@@ -1,0 +1,202 @@
+\Needspace{15\baselineskip}
+\section{Concrete Instantiation}\label{sec:concrete}\label{sec:batch-maps}
+We instantiate the four-round protocol of Section~\ref{sec:fs} with
+two parameter profiles. Both encrypt the two labels in a row with
+one shared ciphertext head. The compact profile uses smaller public
+keys and rounds the ciphertext more coarsely. It spends some of the
+savings on extra parity bits to compensate for the added noise.
+
+For \(n\) transfers of 128-bit strings we use \(N=n+41\) rows.
+We use 3,200 checks for \(n=128\) and 4,608 for \(n=256\). Both profiles
+use 272-bit labels, salts and challenges, 576-bit address pads and
+416-bit digests. The slot bit is \(\pi(z)=z_0\). Appendix~\ref{sec:fixed-checks}
+constructs the binary check columns and output matrix using arithmetic
+in \(\mathbb F_{2^{64}}\).
+
+\subsection{Row Encryption}\label{sec:batch-reference}
+\paragraph{Why the two branches can share a head.}
+Both profiles use the ring \(\mathcal R_q=\mathbb F_q[X]/(X^{512}+1)\).
+The public parameters are independent uniform matrices
+\(A_i\in\mathcal R_q^{3\times2}\) and a shared uniform offset
+\(D_U\in\mathcal R_q^2\). In row \(i\) the receiver generates a
+secret \(s_i\in\mathcal R_q^2\) and a public key \(P_{i,a}=A_i s_i+e_i\) on
+its chosen branch \(a\),
+where \(e_i\in\mathcal R_q^3\). The receiver draws all coefficients of \(s_i,e_i\)
+independently from the law \(\chi\) on \(\{-1,0,1\}\) with
+\(\chi(1)=\chi(-1)=p\).
+
+The sender draws a fresh vector \(y_i\) for the row. It uses
+\(P_{i,0}^\top y_i\) to mask the first label and
+\(P_{i,1}^\top y_i\) to mask the second. On the chosen branch,
+\[
+ P_{i,a}^\top y_i=s_i^\top(A_i^\top y_i)+e_i^\top y_i .
+\]
+Since \(e_i\) and \(y_i\) have small coefficients, the receiver
+can approximate the mask using \(s_i\) and a rounded copy of
+\(A_i^\top y_i\). The same vector \(A_i^\top y_i\) works for
+either choice of branch. The sender transmits its 1,024 rounded
+coefficients just once, in the head \(U_i\).
+
+\paragraph{Encryption and decryption.}
+The sender encodes each 272-bit label \(\mu_{i,a}\) as a binary
+codeword \(C(\mu_{i,a})\) of length \(b\). It draws independent
+uniform offsets \(D_0,D_1\in\mathbb F_q^b\) once per batch.
+
+In each row the sender samples all 1,536 coefficients of
+\(y_i\in\mathcal R_q^3\) independently and uniformly from
+\([-h,h]\cap\mathbb Z\).
+Write \([\,\cdot\,]_b\) for the first \(b\) coefficients and
+\(Q_M\) for randomized rounding into \(M\) equally spaced bins
+(Appendix~\ref{sec:row-rounding}). Each code bit equal to one shifts
+its tail coordinate by half a turn. For the two reconstructed keys
+\(P_{i,0},P_{i,1}\), the sender transmits
+\[
+\begin{aligned}
+ U_i &= Q_{M_U}(A_i^\top y_i+D_U),\\
+ V_{i,a} &= Q_{M_V}([P_{i,a}^\top y_i]_b+D_a)
+             +(M_V/2)C(\mu_{i,a})\pmod{M_V},\qquad a\in\{0,1\}.
+\end{aligned}
+\]
+On the chosen branch the receiver rescales the bin indices, removes
+the offsets and subtracts its estimate of the mask,
+\[
+ w=\frac{q}{M_V}V_{i,a}-D_a-
+ \left[s_i^\top\!\left(\frac{q}{M_U}U_i-D_U\right)\right]_b\pmod q .
+\]
+Without rounding, \(w\) would equal \((q/2)C(\mu_{i,a})+[e_i^\top y_i]_b\)
+modulo \(q\). Rounding adds the error in the tail and subtracts
+the inner product of \(s_i\) with the error in the head. A bit
+decodes correctly whenever the total error in its coordinate is
+less than \(q/4\) in absolute value.
+
+\paragraph{How much randomness does hiding require?}
+Because both branches use \(y_i\), the head and the other tail
+can reveal information about the mask. We keep both in view
+when replacing one tail by independent uniform bins. For the
+root mean square error \(\tau\) of Definition~\ref{def:batch-row},
+the collision bound in
+Appendices~\ref{sec:batch-row-hiding} and~\ref{sec:batch-compact}
+lets us take
+\[
+ \tau=\frac12\sqrt{\frac{M_U^{1024}M_V^{2b}}{(2h+1)^{1536}}}.
+\]
+The numerator counts the possible values of the whole ciphertext,
+one head and two tails. The denominator counts the possible
+choices of \(y_i\). The count works because for any two distinct
+choices \(y,y'\) in the support of \(y_i\), a uniform key \(P\)
+and independent uniform offset \(D\) make the two masks
+\([P^\top y]_b+D\) and \([P^\top y']_b+D\) independent and uniform.
+
+\paragraph{Choosing the parameters.}
+Fewer bins reduce both communication and the \(6Q^{3/2}\tau\)
+term in the per-row hiding bound, but increase rounding noise.
+Increasing \(h\) also improves hiding, at the cost of a larger
+noise term \(e_i^\top y_i\). We use the following two profiles.
+\begin{center}
+\begin{tabular}{@{}lrrrrrrl@{}}
+\toprule
+Profile & \(q\) & \(p\) & \(h\) & \(M_U\) & \(M_V\) & \(b\) & Code\\
+\midrule
+Reference & 65,437 & \(1/4\) & 66 & 360 & 8 & 281 & Shortened Hamming\\
+Compact   & 9,901 & \(1/11\) & 32 & 130 & 6 & 317 & Shortened BCH\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For the compact profile, subtracting the log size of the ciphertext
+space from the entropy of \(y_i\) gives
+\[
+ 1{,}536\log_2 65-1{,}024\log_2 130-634\log_2 6\approx 420.6\text{ bits}.
+\]
+Thus \(-\log_2\tau\approx 1+420.6/2=211.3\).
+
+The reference decoder rounds each coordinate to the nearer of
+\(0\) and \(q/2\), then corrects one bit error. The compact profile
+has a smaller \(q/4\) margin and coarser bins. It uses sparser
+secrets and errors, and its BCH decoder also uses the distance
+to the nearer center. A coordinate near a decision boundary is
+unreliable, so the decoder tries erasing such positions first.
+This extra decoding work lets us reduce each row ciphertext from
+1,298 to 1,104 bytes despite the longer codeword.
+
+\Needspace{14\baselineskip}
+\subsection{Concrete Security}\label{sec:batch-cost}
+Let \(W\) bound the joint work of the adversary and environment,
+including preprocessing and all sessions. Each public query costs at
+least one unit, so \(Q\le W\). For \(4\le W\le 2^{128}\), put
+\(x=W/2^{128}\). With exact sampling, both profiles at 128 and
+256 transfers satisfy the following bounds
+(Appendix~\ref{sec:fixed-checks}).
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Corruption & Statistical bound \(E_C(W)\) & OT advantage\\
+\midrule
+Receiver & \(x/16\) & \(d_R\le E_R(W)\)\\
+Sender & \(2^{-41}+8x^2\) & \(d_S\le E_S(W)+\eta_S/p_{\rm inv}\)\\
+Neither & \(2^{-42}+x/64\) & \(d_\varnothing\le E_\varnothing(W)+\eta_\varnothing/p_{\rm inv}\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+With both parties corrupt the gap is zero. Each \(\eta_C\) measures
+the advantage of a test of work \(T_C(W)\) on one rank-two decision
+module-LWE challenge with \(5N\) ring samples, modulus \(q\) and error
+law \(\chi\). Divide by the pivot success probability \(p_{\rm inv}\)
+(Appendix~\ref{sec:batch-lattice-game}) and add any sampling error.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=8.5pt,y=2.55pt,font=\small,
+  declare function={
+    logsum(\a,\b)=max(\a,\b)+ln(1+exp(-min(14,abs(\a-\b))*ln(2)))/ln(2);
+    loss(\z)=max(\z-132,logsum(-41,2*\z-253),logsum(-42,\z-134));
+  }]
+  \foreach \y in {-40,-30,-20,-10,0}{
+    \draw[black!18] (80,\y) -- (128,\y);
+    \node[left] at (80,\y) {\ifnum\y=0 \(1\)\else \(2^{\y}\)\fi};
+  }
+  \draw (80,0) -- (80,-46) -- (128,-46);
+  \foreach \z in {80,88,96,104,112,120,128}{
+    \draw (\z,-46) -- ++(0,-1.2) node[below] {\(2^{\z}\)};
+  }
+  \node at (104,-57) {Caller work \(W\)};
+  \node[rotate=90] at (75,-23) {Statistical bound};
+  \draw[very thick,blue!55!black] plot[domain=80:128,samples=193,variable=\z]
+       (\z,{min(0,loss(\z))});
+  \node at (85.5,-35) {Rank};
+  \node at (102,-22) {Hash comparisons};
+  \node at (117,-3.6) {Packet search};
+  \draw[thin] (121.4,-3.6) -- (124.7,-3.6);
+\end{tikzpicture}
+\caption{Statistical loss \(\min\{1,\max_C E_C(W)\}\) per batch, excluding module-LWE terms.}
+\label{fig:batch-work}
+\end{figure}
+
+The 41 extra rows set the initial \(2^{-41}\) term in
+Figure~\ref{fig:batch-work}. Over \(2^{20}\) replacements the rank
+terms alone sum to \(2^{-21}\). Near \(W=2^{91}\) the linear
+receiver bound overtakes the rank term. Near \(2^{121}\) the
+quadratic cost of Fiat--Shamir packet search takes over.
+
+\paragraph{Reduction tightness.}
+The key reduction loses no factor of \(Q\) or \(N\) in advantage.
+For ordinary module-LWE, simulating the oracle can cost quadratically
+many field operations in the number of reads. A test with its own
+programmable global oracle forwards each public query once.
+The assumptions are asymptotically equivalent, but the concrete
+costs differ (Appendix~\ref{sec:oracle-mlwe}).
+
+\paragraph{What would suffice for a full curve?}
+For \(W\le2^{124}\), \(8x^2\le x/2\). If each ordinary test has
+\(\eta_C/p_{\rm inv}\le x/2\) at work \(T_C(W)\), then
+\(d_C\le 2^{-41}+W/2^{128}\) in every case. At \(W=2^{80}\)
+this requires a key term at most \(2^{-49}\). The lowest work estimates
+in Appendix~\ref{app:lattice-work}, \(2^{146.6}\) for reference and
+\(2^{133.7}\) for compact, concern constant success on module-LWE.
+They do not establish this hypothesis or certify 128-bit OT security.
+
+Without this hypothesis, an OT gap of \(1/4\) at \(W\le2^{124}\)
+still implies a module-LWE advantage above \(1/8\) at \(T_C(W)\).
+At \(W=2^{128}\) the packet-search bound exceeds one. The six-round
+compact protocol retains this reduction at 128 transfers
+(Appendix~\ref{sec:batch-fresh-check}).

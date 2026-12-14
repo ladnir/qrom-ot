@@ -1,0 +1,22 @@
+\paragraph{Instantiation under decision LWE.}\label{sec:growing}
+The protocol \(\Pi_{\rm FS}^{\rm Regev}(\kappa)\) of
+Definition~\ref{def:fs-lwe} transfers \(n=\kappa+1\) strings of
+length \(n\). It uses \(d=\kappa\) extra rows, independent uniform
+check columns (\(M=m\)) and a uniform \(U\). Write
+\(\mathsf{DLWE}(n,q,r_{\rm LWE},\chi_n)\) for the problem of
+distinguishing \((A,Ax+e)\) from a uniform pair with the dimensions,
+modulus and error law of that definition. The matrix \(A\) and
+secret \(x\) are uniform and the \(r_{\rm LWE}\) errors have law
+\(\chi_n\). All draws are independent.
+
+Assume this problem is hard for QPT tests with polynomial-size
+quantum advice independent of the challenge. A hybrid over the
+rows reduces the public-key game to one decision-LWE challenge.
+Key generation uses a bounded error sampler, so decryption is exact.
+We charge its negligible distance from \(\chi_n\) to the key tests.
+Under a uniform key the leftover hash bound gives
+\(\tau\le k2^{-2n}\) per tail even given the head.
+Appendix~\ref{app:regev} verifies the estimates and growth conditions.
+Thus Theorem~\ref{thm:fs} gives computational
+quantum UC security for \(\mathsf{Wrap}(\mathcal F_{\rm OT}^{n,n})\)
+in the programmable global QROM under static corruptions.

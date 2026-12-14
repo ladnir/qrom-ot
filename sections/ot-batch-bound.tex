@@ -1,0 +1,128 @@
+\subsection{Security Requirements}\label{sec:row-requirements}
+
+The receiver needs a secret key on its chosen branch. On the other
+branch, a uniform public key lets us hide the label. The hiding
+estimate must account for the entire ciphertext, including the
+part shared by both branches.
+
+\begin{definition}[Row encryption for batch OT]\label{def:batch-row}
+Use the key, encryption and decryption interfaces of
+Section~\ref{sec:ot-batch-protocol}. The public keys form a finite
+additive group \(\mathcal K\). The algorithms run in polynomial time
+with fresh coins in each row and make no further oracle queries.
+Honest ciphertexts pass the format check. For every well-formed
+ciphertext, each branch secret key deterministically decodes a label.
+
+A row ciphertext \((U,V_0,V_1)\) consists of a shared head \(U\)
+and two branch-specific tails \(V_0,V_1\). The head admits efficient
+sampling. Each tail has an efficient public replacement sampler
+that uses the public parameters, keys, offsets and fresh coins
+independent of the encryption coins. With all coins fixed, the
+resulting ciphertext depends only on the labels whose tails remain.
+
+\begin{enumerate}
+\item \emph{Public-key pseudorandomness.}
+Draw \(A_*\gets\mathcal A_{\rm shared}\) and
+\((A_i)_i\gets\mathcal A_{\rm row}^N\) independently.
+Even given these parameters, the public keys from
+\((s_i,P_i)\gets\mathsf{KeyGen}_i(A_i,A_*)\) must be jointly
+computationally indistinguishable from \(N\) fresh random-oracle
+outputs in \(\mathcal K\), i.e., independent uniform keys.
+Write \(\operatorname{Adv}_{\rm pk}(\mathcal T)\) for the absolute
+difference in test \(\mathcal T\)'s acceptance probabilities.
+
+\item \emph{Hiding under a uniform key.}
+Encryption under a uniform public key statistically hides the
+corresponding label even given the rest of the ciphertext.
+
+Fix either branch \(a\), any public parameters and any key and
+offset for the other branch. For key \(P\) and offset \(D\) on
+branch \(a\), let \(d_a(P,D)\) be the maximum over all label pairs
+of the statistical distance between the full ciphertext distributions
+before and after replacing \(V_a\). For independent uniform
+\(P\gets\mathcal K\) and \(D\gets\mathcal D\), require
+\[
+       \mathbb E_{P,D}\bigl[d_a(P,D)^2\bigr]\le\tau^2.
+\]
+
+\item \emph{Correctness.}
+In an honest batch, the probability that any of the \(N\) chosen
+branches decrypts incorrectly is at most \(\epsilon_{\rm dec}\).
+The probability includes setup, key generation and encryption.
+\end{enumerate}
+
+For an asymptotic family we require negligible \(\tau\) and
+\(\epsilon_{\rm dec}\), and negligible
+\(\operatorname{Adv}_{\rm pk}(\mathcal T)\) for every QPT test with
+polynomial-size quantum advice independent of the challenge.
+For fixed parameters we retain the two statistical estimates and
+the advantages of the actual tests.
+\end{definition}
+
+The receiver may query the oracle before choosing its first packet.
+The second moment lets us use Lemma~\ref{lem:fresh-row} to bound
+the cost of changing the better hidden of the two labels.
+
+\paragraph{Linear maps.}
+The checks must separate inconsistent choices. For a fresh challenge,
+require mutually independent columns \(a_0,\ldots,a_{m-1}\). For every
+pair of nonzero \(x,y\in\mathbb F_2^N\), possibly equal, require
+\begin{equation}\label{eq:column-test}
+ \Pr[a_j^\top x=a_j^\top y=1]\ge 1/4
+ \qquad\text{for at least \(M\) columns \(j\).}
+\end{equation}
+The qualifying indices may depend on the pair. Independent uniform
+columns give \(M=m\).
+
+The output matrix must hide the receiver's choice even after the
+checks reveal which raw choices pass. With \(N=n+d\), the receiver
+draws a fresh \(B=[I_n\mid U]\) after acceptance. Require
+\(U^\top w\) to be uniform on \(\mathbb F_2^d\) for every fixed
+nonzero \(w\in\mathbb F_2^n\). Independent uniform entries suffice.
+
+\paragraph{Admissible families.}
+An \emph{admissible family} satisfies the asymptotic requirements
+of Definition~\ref{def:batch-row} and both linear map conditions.
+It admits efficient evaluation of the maps and efficient sampling
+of oracle answers up to negligible error. All dimensions and
+lengths are polynomially bounded in \(\kappa\) and satisfy
+\[
+ \min\{d,k,\nu,s_\eta,s_\zeta,s_\rho\}\ge\kappa,\qquad
+ t\ge s_\rho,\qquad M\ge6(2N+\kappa).
+\]
+
+\Needspace{18\baselineskip}
+\subsection{Main Security Theorem}\label{sec:fs-bound}
+
+\begin{theorem}[Quantum UC security of Fiat--Shamir batch OT]\label{thm:fs}
+For every admissible family, the four-round protocol \(\Pi_{\rm FS}\)
+of Section~\ref{sec:fs} realizes
+\(\mathsf{Wrap}(\mathcal F_{\rm OT}^{n,\ell})\) with computational
+quantum UC security in the programmable global QROM under static
+corruptions.
+
+For every QPT adversary there is a straight-line QPT simulator
+such that, for every QPT environment, the distinguishing advantages
+of Section~\ref{sec:ot-security} satisfy
+\begin{align*}
+ d_S &\le \operatorname{Adv}_{\rm pk}(\mathcal T_S)
+            + 2^{-d} + \operatorname{negl}(\kappa),\\
+ d_R &\le O(NQ^{3/2}\tau) + \operatorname{negl}(\kappa),\\
+ d_\varnothing &\le \operatorname{Adv}_{\rm pk}(\mathcal T_\varnothing)
+             + \epsilon_{\rm dec} + 2N\tau + \operatorname{negl}(\kappa).
+\end{align*}
+Here \(Q\ge1\) is any polynomial bound on the adversary's and
+environment's joint public oracle queries across all sessions.
+The public-key tests are QPT. The corrupt-receiver bound is
+statistical. With both parties corrupt, simulation is perfect.
+\end{theorem}
+
+The \(d\) extra rows limit the probability that the checks pass
+but the output matrix fails to hide the choice. The factor
+\(Q^{3/2}\) accounts for a corrupt receiver's ability to bias the
+row keys through oracle queries. The negligible remainders cover
+oracle comparisons, packet search and any sampling error.
+Section~\ref{sec:batch-cost} uses the explicit bounds from the
+proof to evaluate both implementation profiles.
+
+\input{sections/ot-batch-asymptotic}

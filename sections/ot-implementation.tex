@@ -1,0 +1,72 @@
+\Needspace{25\baselineskip}
+\section{Evaluation}\label{sec:evaluation}\label{sec:implementation}
+For 128 transfers the compact profile reduces communication from
+768,986 to 647,741 bytes (\(15.8\%\)) relative to the reference
+profile. Both parties spend more time on the compact protocol.
+Table~\ref{tab:impl} counts the packets in both directions, including
+the encrypted payloads. Each party derives the public matrices locally.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Bytes sent} & \multicolumn{2}{c}{Time (ms)}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+Protocol & OTs & Sender & Receiver & Total & Sender & Receiver\\
+\midrule
+Compact, Fiat--Shamir   & 128 & 192,592 & 455,149 & 647,741 & 32.9 & 31.9\\
+Reference, Fiat--Shamir & 128 & 225,450 & 543,536 & 768,986 & 14.8 & 19.3\\
+Compact, Fiat--Shamir   & 256 & 338,352 & 799,885 & 1,138,237 & 47.8 & 47.9\\
+Reference, Fiat--Shamir & 256 & 396,042 & 955,216 & 1,351,258 & 24.4 & 30.4\\
+\midrule
+Compact, interactive   & 128 & 192,342 & 455,183 & 647,525 & 31.8 & 30.6\\
+Reference, interactive & 128 & 225,200 & 543,570 & 768,770 & 14.2 & 18.4\\
+\midrule
+MR19--Kyber      & 128 & 294,912 & 327,680 & 622,592 & 10.5 & 6.9\\
+BMM--Ristretto255 & 128 & 12,288 & 12,288 & 24,576 & 26.5 & 13.3\\
+BMM--Edwards25519 & 128 & 4,128 & 8,192 & 12,320 & \multicolumn{2}{c}{---}\\
+\bottomrule
+\end{tabular}
+\caption{Communication and median time per role. We timed 128 OTs
+in standalone runs and 256 OTs in paired trials. The Edwards25519
+row reports communication only. Security guarantees differ across rows.}
+\label{tab:impl}
+\end{table}
+
+\paragraph{Where the savings come from.}
+At 128 transfers the smaller modulus and denser encoding reduce each public-key shift
+from 3,072 to 2,549 bytes, accounting for \(73\%\) of the 121,245
+bytes saved. Almost all the rest comes from the smaller ciphertexts.
+Median sender time rises from 14.8 to 32.9~ms and receiver time
+from 19.3 to 31.9~ms.
+
+\paragraph{Batch size and rounds.}
+One batch of 256 transfers uses 297 rows and 4,608 checks.
+Two batches of 128 use 338 rows and 6,400 checks. The larger batch
+saves \(12.1\%\) of the bytes in either profile. Across 80 paired
+trials, the median combined time of the two roles fell from 106.7
+to 97.1~ms for compact and from 62.2 to 54.8~ms for reference.
+At 128 transfers Fiat--Shamir removes two rounds but increases the
+check count from 1,989 to 3,200. The net cost is 216 bytes.
+
+\paragraph{Comparisons.}
+At 128 transfers the compact batch sends \(4.0\%\) more bytes than the
+MR19 implementation with rank-three Kyber in libOTe~\cite{MR,libOTe}.
+Two-message MR19 lacks quantum UC security~\cite{BJ}. The BMM
+rows use classical elliptic-curve assumptions~\cite{BMM}. Our
+Ristretto255 implementation uses fresh randomness per ciphertext,
+whereas libOTe's Edwards25519 variant shares a sender point across
+the batch. The single-transfer construction of Section~\ref{sec:echo-ot}
+is evaluated separately in Appendix~\ref{sec:echo-cost}.
+
+\paragraph{Measurements.}
+We ran the roles sequentially on one logical CPU of a Core i7-13700H
+under Linux (WSL2) with in-memory delivery. We timed all batch
+protocol calls, excluding setup of the endpoints, input generation
+and transport. We checked the selected messages after timing.
+Standalone medians use 32 trials after one warm-up. Paired trials
+use the same inputs for both layouts and fresh randomness for each
+session. The artifact includes the harnesses and trial data~\cite{QROMOTArtifact}.
+Both profiles use SIMD-enabled BLAKE3. Theorem~\ref{thm:fs} assumes
+ideal oracles and does not cover the hash instantiation or timing
+leakage from the variable-time compact decoder.

@@ -80,14 +80,18 @@ def main():
     parser.add_argument("den", help="reciprocal of the nonzero probability, e.g. 5 or 16/3")
     parser.add_argument("samples", type=int)
     parser.add_argument("--attacks", default="usvp,bdd,dual-fit")
+    parser.add_argument("--raw-rows", type=int, default=169,
+                        help="number of raw OT rows sharing the MLWE secret")
     args = parser.parse_args()
+    if args.raw_rows <= 0 or args.samples <= 0:
+        parser.error("row and sample counts must be positive")
     density = QQ(1) / QQ(args.den)
     den_label = int(1/density) if (1/density).denominator()==1 else args.den
     law = ND.NoiseDistribution(mean=RR(0), stddev=RR(density).sqrt(),
                                bounds=(-1, 1), _density=density)
     if density == QQ(1)/2:
         law = ND.CenteredBinomial(1)
-    count = 169 * (2 + args.samples)
+    count = args.raw_rows * (2 + args.samples)
     params = LWE.Parameters(n=1024, q=args.q, m=512*(count-2), Xs=law, Xe=law)
     model = ADPS16(mode="quantum")
     attacks = {"usvp": LWE.primal_usvp, "bdd": LWE.primal_bdd,
@@ -95,7 +99,8 @@ def main():
     for name in args.attacks.split(","):
         if name == "zero-screen":
             record = zero_screen(params, density, model)
-            print(json.dumps(dict(q=args.q, density_den=den_label, attack=name, **record)), flush=True)
+            print(json.dumps(dict(q=args.q, density_den=den_label, ring_samples=count,
+                                  scalar_samples=int(params.m), attack=name, **record)), flush=True)
             continue
         if name == "dual-fit":
             result = dual_sample_scan(params, model, small_error=True)

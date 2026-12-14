@@ -1,0 +1,413 @@
+\section{Estimates for the Quantum UC Bound}\label{app:estimates}
+
+\paragraph{Parameters.}
+Use the protocol of Section~\ref{sec:fs} with \(n\ge1\) transfers of
+\(\ell\)-bit strings, \(N=n+d\) rows, \(k\)-bit labels and \(\nu\)-bit
+address pads. Write \(s_\eta,s_\zeta,s_\rho\) for the bit lengths of
+the packet salt, output salt and challenge. Both digests have \(t\)
+bits. Use the indicated length in every oracle domain that contains
+one of these strings. All algorithms and encodings satisfy the
+efficiency conventions of Section~\ref{sec:quantum-uc}.
+
+\paragraph{Resources.}
+Let \(Q=Q_{\rm pub}\) bound the total public evaluations by the adversary and
+environment as in Section~\ref{sec:ot-security}. For the two key
+tests, let \(T_C\) denote the work of running the caller and simulating
+the execution, including internal oracle reads and the costs of
+Appendix~\ref{sec:batch-routing}. We use \(L\) as defined
+in~\eqref{eq:receiver-bound}.
+
+\paragraph{Packet search.}
+Fix the packet salt and the two decoded labels in each row.
+Call a challenge bad if a row has zero effective difference or if
+the checks fail to separate a pair of raw choices that require
+separation, as defined in Lemma~\ref{lem:fs-packet}. The fixed data
+occupy \(p\) bits. We can bound the bad-challenge probability by
+any \(\alpha\) satisfying
+\begin{equation}\label{eq:fs-alpha}
+ p=s_\eta+2Nk,\qquad
+ \alpha\ge N2^{1-k}+\binom{2^N}{2}(7/8)^M .
+\end{equation}
+We count bad challenges per tuple and then packet digests per challenge.
+For these counts choose integer cutoffs \(J,J'\) and moment orders
+\(1\le v\le J\), \(1\le v'\le J'\), respectively. Define
+\begin{equation}\label{eq:fs-search}
+\begin{aligned}
+ e_{\rm FS}(Q)={}&(2Q+1)^2\frac{JJ'}{2^t}\\
+ &+2^p\left(\frac{2^{s_\rho}\alpha}{J+1-v}\right)^v
+ +2^{t+s_\rho}\left(\frac{2^{t-s_\rho}}{J'+1-v'}\right)^{v'} .
+\end{aligned}
+\end{equation}
+The first term bounds a quantum search for a favorable packet.
+The last two terms bound the probabilities that the tables exceed
+the chosen cutoffs. Only the analysis uses these four integers.
+
+\subsection{From Global Queries to Session Oracles}\label{sec:batch-routing}
+Fix the target session \(s\). The simulator runs the adversary and
+relays its public queries to the actual oracle. It never sees the
+environment's direct queries. For the proof, we can run the adversary
+and environment together as one caller, retaining the authenticated
+identity on each call. This lets us account for everything the caller
+can do outside \(s\) while analyzing the OT in \(s\).
+
+\paragraph{Writes in other sessions.}
+Keep a classical dictionary indexed by \((s',x)\) with \(s'\ne s\).
+For a write from \((s',\bot)\), record the first value for each input
+in that batch, replacing any earlier value. Return success. Reject
+unauthorized requests without changing the dictionary. The caller has
+no access to \((s,\bot)\). The two parties and the simulator's OT
+code access only the target session.
+
+The dictionary must also work when a single query spans written and
+unwritten addresses. Compute a hit flag reversibly. On a hit, swap
+the answer register with a spare register in the state
+\(\lvert+\rangle^{\otimes d_Y}\). Evaluate the underlying oracle
+once, undo the swap, and on a hit XOR the stored encoding into the
+answer. Uncompute the lookup. Every XOR fixes the spare state, so
+this circuit gives exactly the prescribed answer on each basis input
+and returns all temporary registers to their initial states.
+Linearity gives equality on superpositions with an arbitrary reference.
+Induction over calls allows new writes to depend on earlier replies.
+
+\paragraph{One query across sessions.}
+Separate the initial table into the target session and an independent
+table for the other sessions. Within the target session separate
+\(H_{\rm bind},H_{\rm first},H_{\rm FS}\) from the remaining oracles,
+which together form the main table. The same swap with a spare register
+lets us apply each of these four evaluations only on its own addresses.
+On other addresses use a valid dummy input and the spare register.
+Evaluate the other sessions' table on its domain and leave invalid
+encodings unchanged. Each public query costs at most one query to
+each target table. Thus \(Q\) bounds the queries to each table
+separately, with no factor for the number of sessions. This argument
+includes queries before the first delivery and after the final output.
+
+\paragraph{Why simple forwarding suffices.}
+When one party is corrupt, the simulator advances past the write before returning
+the packet. Repeated delivery requests cannot trigger another write.
+If the execution never reaches that step, the simulator makes no write.
+Only the wrapper can write in this session. Consequently, checking
+the corruption case, the form of the assignments
+and a one-write limit inside the wrapper would accept every request
+this simulator makes. Removing those checks preserves the replies,
+the OT state and the entire oracle table after each call. In particular,
+every subsequent quantum query acts by the same unitary in both
+versions, even on registers entangled with the environment.
+This argument compares two ideal executions with the same simulator.
+Bounding the effect of its writes relative to the real execution is
+a separate step.
+
+\paragraph{Work of a key distinguisher.}
+Fixing the other sessions' table suffices for statistical bounds.
+A computational test must generate its replies efficiently. Let
+\(Q_{\rm test}\) bound the test's total reads of a simulated table,
+including private reads. For the other sessions' table we can take
+\(Q_{\rm test}=Q\). The target tables also serve internal protocol
+queries. For each table it suffices to sample a
+\(2Q_{\rm test}\)-wise independent function with the prescribed
+marginals~\cite{ZhaQRF}. Indeed, each evaluation
+increases the degree of a density-matrix entry in the table indicators
+by at most two. Summing over classical histories preserves this bound,
+including when earlier results determine later writes. Every monomial
+therefore has the same expectation as with an independent table.
+
+For binary answers, evaluate a random polynomial of degree below
+\(2Q_{\rm test}\) over a binary field large enough for the address and answer
+widths and project to the required bits. For other ranges use these
+bits as coins for the answer sampler. For example, one can sample
+independent candidate words at each address and cap rejection
+sampling. If the seed implementation changes each test's acceptance
+probability by at most \(\delta\) in each key game, add \(2\delta\)
+to the key term. The reduction pays for sampling, evaluation,
+routing and reversible scans of the write history, in addition to
+the linked machines and the target simulation. It charges the full
+encoded length of every write even when no query follows. All take polynomial
+work for polynomial widths, history and query budgets. Only the
+reduction needs the caller's budget to generate this table.
+
+\subsection{Programming and Hiding Labels}\label{app:switches}
+
+\paragraph{Programming the first packet.}
+To move the assignments of Section~\ref{sec:sim-writes} from initialization to the release of \(K\),
+consider the execution with the write delayed. Before release the
+caller has no information about the fresh pads and inner addresses.
+Each basis address specifies at most one row, branch and oracle type.
+Hitting its programmed entry requires guessing at least one independent
+\(\nu\)-bit string. Thus the expected squared query weight on the
+entire write set is at most \(2^{-\nu}\). The two evaluations differ
+in norm by at most twice the square root of this weight. Telescoping
+over the prefix costs at most \(2Q/2^{\nu/2}\). Once the write occurs
+the two tables agree, so later queries incur no further charge.
+
+\paragraph{Delaying the digest.}
+In the receiver comparison choose \(h\) uniformly. First arrange
+for the honest opening to have digest \(h\), then change the row
+plaintexts, and finally program the digest of the new opening.
+For either opening the fresh salt selects a slice of the binding
+table independent of earlier queries. Resampling that slice changes
+the prefix by at most \(2Q/2^{s_\eta/2}\) by the same query-weight
+argument. Within a fresh slice, sampling the value at the opening
+first gives exactly the distribution of a random table conditioned
+on that value. The two comparisons cost at most \(4Q/2^{s_\eta/2}\) together.
+The challenge may depend on the digest through the receiver's
+computation, using the same public tables throughout.
+
+Chung et al.~\cite[Theorem~5.30]{CFHL} obtain cubic query dependence
+for finding a collision in \(z\mapsto f(z,H(z))\). Here each inner
+answer selects an outer cell using the \emph{other} branch's pad.
+We bound a score that depends on both resulting keys.
+
+\Needspace{8\baselineskip}
+\begin{lemma}[Freshness of one of two row keys]\label{lem:fresh-row}
+Fix a row. Assign each branch \(a\) a score \(f_a\in[0,1]\) depending
+on the public row parameters and the two reconstructed keys. Suppose
+that for any fixed parameters and sibling key the mean score over
+a uniform target key is at most \(\gamma^2\). Then a receiver making
+at most \(x\) main-table queries before submitting \(K\) satisfies
+\[
+ \mathbb E\min(f_0,f_1)\le L(x)\left(\gamma+\sqrt{x/2^\nu}\right)^2.
+\]
+The expectation includes the table and the measured first packet.
+An invalid packet scores zero.
+\end{lemma}
+\begin{proof}
+Purify the main table, starting each cell in the uniform
+superposition~\cite{Zha}. Let \(E_z\) project cell \(z\) onto this
+state and \(R_z=I-E_z\) project onto its orthogonal complement.
+Call the latter subspace occupied. A query acts on one cell in each
+address component. After \(j\) queries the state \(\psi\) therefore
+has support on at most \(j\) occupied cells in each component, so
+\(\sum_z\|R_z\psi\|^2\le j\|\psi\|^2\). We keep measurements
+coherent and pad shorter paths with identity operations.
+
+\emph{One unoccupied inner cell.}
+Fix a valid pair of inner addresses \(z=(i,a,t_i,d_{i,a})\) and
+\(w=(i,1-a,t_i,d_{i,1-a})\). Together they determine both row
+keys given the table. Consider a vector \(\xi=E_z\xi\) with at most
+\(x\) occupied cells per component. We claim that
+\[
+  \|\sqrt{f_a}\,\xi\|\le\beta\|\xi\|,
+  \qquad \beta=\gamma+\sqrt{x/2^\nu},
+\]
+where the score acts diagonally in the table basis. For each value
+\(y\) at \(z\), split the vector using \(E\) and \(R\) at the outer
+cell \(v(y)\) of \(F_{i,a}\) indexed by \(d_{i,1-a}\oplus y\).
+On the \(E\) part, averaging this cell makes the target key uniform
+and leaves the sibling fixed, so the weighted norm is at most
+\(\gamma\|\xi\|\). The \(R\) part has squared norm
+\(2^{-\nu}\sum_y\|R_{v(y)}\xi\|^2\le x2^{-\nu}\|\xi\|^2\)
+since \(v\) is injective and the cell at \(z\) is uniform and
+independent. Use \(f_a\le1\) and the triangle inequality.
+
+\emph{Two addresses chosen by the receiver.}
+For each output pair split the final state using
+\(I=E_z+R_zE_w+R_zR_w\), taking branch zero first.
+The first two pieces each have an unoccupied inner cell.
+Their squared norms sum to at most one over all outputs since
+the output register is classical and the projections are orthogonal.
+For the last piece commute \(R_zR_w\) backwards through the
+computation. It vanishes on the initial state and commutes with
+all table-independent gates. For a query \(O\), let \(A_z\)
+project onto query address \(z\). Locality gives
+\[
+ [R_zR_w,O]=
+ (O E_z-E_z O)R_w A_z+(O E_w-E_w O)R_z A_w .
+\]
+This gives at most four pieces per query, each with an unoccupied
+inner cell immediately before or after that query. To bound each
+piece, keep only outputs with the specified pair and use
+\(\min(f_0,f_1)\le f_a\) for the unoccupied branch \(a\).
+We may then drop the output restriction and the remaining computation
+because the fixed pair's score commutes with every subsequent gate.
+
+Just before query \(j+1\) the squared norms to which we apply
+the bound \(\beta^2\) sum to at most
+\[
+ 2\sum_z\sum_{w\ne z}\|R_w A_z\psi\|^2
+ \le 2j\sum_z\|A_z\psi\|^2\le 2j .
+\]
+Here the ordered pairs cover both orientations and the factor two
+counts the two placements of \(E_z\). The first query contributes
+nothing. For \(x\ge1\), Cauchy--Schwarz over at most
+\(2+4(x-1)\) pieces per output gives
+\[
+ \mathbb E\min_a f_a\le
+ (4x-2)\biggl(1+\sum_{j=0}^{x-1}2j\biggr)\beta^2=L(x)\beta^2.
+\]
+For \(x=0\) the inner cells are both unoccupied and one piece suffices.
+The Lean proof treats adaptive measurements directly in
+\nolinkurl{QMachine.runState_score_le_of_outerCell}~\cite{QROMOTArtifact}.
+\end{proof}
+
+\paragraph{Comparison with two-input measure-and-reprogram.}
+Fix all tables except the two inner domains of row \(i\), viewed as
+one oracle with a branch bit. Apply Don, Fehr and Majenz~\cite[Theorem~6]{DFM}
+to the two inner addresses with acceptance probability \(\min_a f_a\).
+Each main query uses at most one inner query, giving a factor
+\((2x+1)^4\). Now average over the other tables. When the reduction
+supplies the second fresh answer, both addresses are fixed. Even
+conditioned on them, the purified outer tables have at most \(x\)
+occupied cells per component, since the reduction runs the receiver
+once. The one-cell argument bounds the expected score of this last
+branch by \(\beta^2\), giving \((2x+1)^4\beta^2\) overall.
+Bartusek and Januzelli~\cite[Section~5.1]{BJ} use the same generic
+technique for the different goal of recovering both encapsulated keys.
+
+\paragraph{Changing the plaintexts.}
+To bound the ciphertext change, let \(g_a\)
+be the mean of \(d_a(P,D)^2\) over the fresh offsets, evaluated at
+the reconstructed keys. With a fresh target key the expected
+score is at most \(\tau^2\), even for a fixed sibling.
+Cauchy--Schwarz and Lemma~\ref{lem:fresh-row} give
+\[
+ \mathbb E\min_a\sqrt{g_a}
+ \le \sqrt{\mathbb E\min_a g_a}
+ \le \sqrt{L(Q)}\left(\tau+\sqrt{Q/2^\nu}\right).
+\]
+The generic argument gives \((2Q+1)^2\) in place of \(\sqrt{L(Q)}\).
+Both estimates take a square root of the address error too.
+To avoid that loss, fix \(c>0\) and apply Lemma~\ref{lem:fresh-row}
+only to the excess above \(c\), using the score
+\(h_c(g)=(\sqrt g-c)_+\). Since \(h_c(g)\le g/(4c)\), the fresh
+component has norm at most \(\tau/(2\sqrt c)\). The occupied-address
+component still has norm at most \(\sqrt{Q/2^\nu}\). Thus
+\[
+ \mathbb E\min_a\sqrt{g_a}
+ \le c+\mathbb E\min_a h_c(g_a)
+ \le c+L(Q)\left(\frac{\tau}{2\sqrt c}+\sqrt{Q/2^\nu}\right)^2 .
+\]
+Translate the uniform base label to keep the sibling plaintext fixed.
+This translates a row base by either zero or
+\(\Delta_\rho\). Each mixed label then changes by zero or
+\(\Delta_\rho\), preserving the label in each slot. Passing through the public replacement for the target tail costs this distance twice per row.
+
+\paragraph{Hiding unused hashes.}
+For the hidden hashes the fresh output salt contributes
+\(4Q/2^{s_\zeta/2}\) and the hidden difference contributes
+\(2Q/2^{(k-1)/2}\). In the salt comparison each of the two changes
+at the fresh slice costs at most \(2Q/2^{s_\zeta/2}\), just as for
+the packet salt. For the remaining change, an address specifying
+the opposite label fixes one of the \(2^{k-1}\) possible differences
+with slot bit one. Its expected query weight is therefore at most
+\(2^{1-k}\) in the experiment with the hidden values replaced.
+The norm bound sums over queries and retains the entire state for
+later queries and polls.
+
+\paragraph{Honest parties.}
+After both tails have been replaced, the correction is uniform
+even given \(r,\Delta_\rho\), since \(Bb\) is uniform. Sample
+independent bits for the hidden tags and independent strings for
+the output pads. Initially put these values in the oracle at the
+corresponding addresses. This preserves the joint law because the
+addresses are distinct and the table entries there are uniform.
+Compare with leaving the oracle untouched. In the latter experiment
+the caller's state is independent of \(r,\Delta_\rho\).
+
+For a nonzero check column or a row of \(B\), the mixed base label
+is uniform. For fixed \(\Delta_\rho\), a given slot label has at
+most two possible base labels, so each address is affected with
+probability at most \(2^{1-k}\). For a zero check column, slot zero
+is public and unchanged. Slot one has label \(\Delta_\rho\), uniform
+among the \(2^{k-1}\) labels with slot bit one. This bounds the
+expected query weight on the affected addresses by \(2^{1-k}\)
+even for a superposition over both hash domains. Summing the norm
+differences costs \(2Q/2^{(k-1)/2}\) for all tags and pads together.
+
+\subsection{Searching for a Packet}\label{app:packet}
+
+\begin{lemma}[Checking a sender-chosen packet]\label{lem:fs-packet}
+Consider the corrupt-sender game in which the simulator samples
+both key pairs in every row and programs the first packet as in
+Section~\ref{sec:sim-writes}. Write
+\(\delta_i\) for the XOR of the two decoded labels in row \(i\) and the
+tweak \(G(\rho)\). Two raw choices \emph{require separation} if the
+\(\delta_i\) on their disagreeing rows span a nonzero element of
+\(\ker\pi\). A check \emph{separates} them if their mixed labels
+occupy the same slot and give different hash bits.
+The probability of reaching the checks with some \(\delta_i=0\) or with
+an unseparated pair requiring separation is at most \(e_{\rm FS}(Q)\)
+from~\eqref{eq:fs-search}.
+\end{lemma}
+\begin{proof}
+\emph{One challenge.}
+Fix the tuple \(z\) of the salt and the two decoded labels per row.
+A fresh tweak is uniform on \(\ker\pi\), so some \(\delta_i\) vanishes
+with probability at most \(N2^{1-k}\). Condition on the tweak.
+For a pair \(b,b'\) requiring separation put
+\(h_i=(b_i+b'_i)\delta_i\). Choose a linear bit \(\phi\) that detects
+a nonzero element of \(\ker\pi\) in the span of the \(h_i\).
+The binary vectors \(x=(\phi(h_i))_i\) and
+\(y=((\phi+\pi)(h_i))_i\) are both nonzero since the two forms
+agree on that element. If \(a_j^\top x=a_j^\top y=1\), the XOR of
+the two mixed labels has \(\phi\)-bit one and slot bit zero.
+The labels are distinct in the same slot. Their independent hash
+bits differ with probability \(1/2\), so no tag in that slot can
+then accept both choices. By~\eqref{eq:column-test} at least \(M\)
+independent checks each separate the pair with probability at least
+\(1/8\). Summing the failure probability \((7/8)^M\) over pairs
+gives~\eqref{eq:fs-alpha}, uniformly over the sender's tags.
+
+\emph{All tuples and first digests.}
+For a sum \(X\) of independent indicators of total mean at most
+\(\mu\), expanding the falling factorial \((X)_v\) over distinct
+indices gives \(\mathbb E(X)_v\le\mu^v\). Hence for \(1\le v\le J\),
+\[
+ \Pr[X\ge J]\le \frac{\mathbb E(X)_v}{(J)_v}
+              \le\left(\frac{\mu}{J+1-v}\right)^v .
+\]
+Apply this estimate twice.
+\begin{enumerate}
+\item For each \(z\), count the bad seeds \(\rho\). Distinct seeds
+use independent tweak, column and tag domains. The mean is at most
+\(2^{s_\rho}\alpha\). Use \(J,v\) and sum over \(2^p\) tuples.
+\item For each first digest \(d_1\) and seed \(\rho\), count the
+digests \(h\) with \(H_{\rm FS}(d_1,h)=\rho\). These indicators are
+independent with total mean \(2^{t-s_\rho}\). Use \(J',v'\) and sum
+over \(2^{t+s_\rho}\) pairs.
+\end{enumerate}
+The two exceptions give the last two terms of~\eqref{eq:fs-search}.
+Outside them, at most \(JJ'\) digests lead to a bad challenge for
+any tuple and first digest, even if the sender chooses its packet
+after querying these tables.
+
+\emph{Searching for an opening.}
+Fix the simulator's coins, the first-packet hash and the tables
+just bounded. These choices fix \(d_1\) and the tuple for every
+candidate opening, leaving \(H_{\rm bind}\) random. For each \(L\),
+mark the digests \(h\) for which \(H_{\rm FS}(d_1,h)\) is bad for
+that tuple. If the marked fraction per
+input is at most \(\delta\), a \(Q\)-query quantum algorithm outputs an
+input with a marked hash with probability at most \((2Q+1)^2\delta\).
+For \(\delta\ge1\) the bound is trivial. Otherwise couple the hash
+to one sampling only
+unmarked outputs. Each query changes the state by at most
+\(2\sqrt\delta\) in root-mean-square norm under this coupling, and
+testing the final output contributes \(\sqrt\delta\). Squaring gives
+the claim. Take \(\delta=JJ'/2^t\) to obtain the first term
+of~\eqref{eq:fs-search}. The artifact proves the query inequality
+with the environment's quantum reference retained
+(\nolinkurl{NativeFS.sparseSearchDevice})~\cite{QROMOTArtifact}.
+\end{proof}
+
+\subsection{Packet Search for Admissible Families}\label{app:tails}
+
+Under the growth conditions of Section~\ref{sec:row-requirements},
+take \(\alpha\) equal to the right side of~\eqref{eq:fs-alpha}.
+It is negligible since \((7/8)^6<1/2\), \(M\ge6(2N+\kappa)\)
+and \(k\ge\kappa\). Choose
+\[
+\begin{aligned}
+ v&=p+\kappa, & J&=\lceil 2^{s_\rho+1}\alpha\rceil+v,\\
+ v'&=t+s_\rho+\kappa, & J'&=2^{t-s_\rho+1}+v'.
+\end{aligned}
+\]
+The ratios in~\eqref{eq:fs-search} are at most \(1/2\). Each
+table exception therefore costs at most \(2^{-\kappa}\). Since
+\(t\ge s_\rho\),
+\[
+ \frac{JJ'}{2^t}\le
+ \bigl(2\alpha+(v+1)2^{-s_\rho}\bigr)(2+v').
+\]
+This makes \(e_{\rm FS}(Q)\) negligible. Only the analysis counts
+table entries up to \(J,J'\). The simulator and the key tests
+never enumerate them.

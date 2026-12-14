@@ -2,9 +2,12 @@
 \usepackage[letterpaper,margin=0.9in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,amsmath,amssymb,mathtools,microtype,booktabs,amsthm}
-\usepackage[hidelinks]{hyperref}
 \usepackage{array}
 \usepackage{float}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[hidelinks]{hyperref}
 \newenvironment{rounds}{\begin{center}\setlength{\fboxsep}{7pt}%
   \begin{lrbox}{\protocolroundbox}\begin{minipage}{0.90\linewidth}\small\centering}%
   {\end{minipage}\end{lrbox}\fbox{\usebox{\protocolroundbox}}\end{center}}
@@ -13,8 +16,10 @@
 \setlength{\parskip}{2pt}
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
-\title{Batched Oblivious Transfer in the QROM}
-\author{Peter Rindal\thanks{Drafted with Astra 6.2.}}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\title{Batched Oblivious Transfer in a Programmable Global QROM}
+\author{Peter Rindal\thanks{Drafted and formalized with Astra 6.2.}}
 \date{}
 
 \begin{document}
@@ -22,176 +27,102 @@
 \vspace{-2em}
 \begin{abstract}
 Oblivious transfer (OT) extension starts with a small batch of base OTs.
-We study the concrete efficiency of generating this batch with classical
-messages. We count each one-way message as one round, so a request and
-its reply take two rounds. We prove a concrete quantum UC realization bound for batched
-OT in the programmable, session-local quantum random-oracle model
-(QROM). Our protocol builds on
-the public-key encodings of Masny and Rindal (CCS~2019) and of
-Badrinarayanan, Masny and Mukherjee (ACNS~2022). The sender encrypts pairs of
-correlated labels. After checking random linear combinations of its
-labels, the receiver sends one correction that encodes all its choices.
-In simulation this correction identifies the choices without rewinding.
-The checks act on binary labels. The encryption scheme must have
-pseudorandom public keys. Even when the receiver sees the encryptions of
-both labels, at least one label must remain hidden. We analyze a compact
-module-lattice instantiation that
-delivers 128 chosen 128-bit strings in six rounds totaling 647,525
-bytes, without a zero-knowledge proof. The computational loss reduces
-to one rank-two decisional module-LWE challenge. A simpler four-round
-construction illustrates the extraction idea for one OT using plain
-LWE and a generic zero-knowledge argument.
+We give a four-round protocol for batch OT and prove its security
+in Lean. We extend CSLib's universal composability (UC) framework
+with quantum machines, polynomial-time execution and a programmable
+global quantum random oracle. The environment can query the oracle
+in superposition across sessions, even before the OT begins.
+Under static corruptions, the Regev instantiation realizes ideal
+batch OT with a wrapper that forwards programming requests for
+its session. The proof reduces security to decision LWE with
+discrete Gaussian errors against quantum polynomial-time tests
+with polynomial-size classical and quantum advice.
+
+We build on the public-key encodings of Masny and Rindal (CCS~2019)
+and Badrinarayanan, Masny and Mukherjee (ACNS~2022). The sender
+encrypts pairs of correlated labels. The receiver checks random linear
+combinations of its labels and sends one correction encoding all its
+choices. The simulator recovers the choices from this correction
+without rewinding. The batch needs no zero-knowledge proof.
+For \(Q\ge1\) public quantum queries, the per-row hiding loss is
+\(O(Q^{3/2}\tau+Q^4/2^\nu)\), where \(\tau\) is the encryption
+scheme's hiding error and \(\nu\) is the address pad length.
+
+We also analyze and implement two module-lattice instantiations.
+The compact variant transfers 128 chosen 128-bit strings in 647,741
+bytes. Its reduction uses one rank-two decision module-LWE challenge
+and incurs a rank error of at most \(2^{-41}\) per batch.
 \end{abstract}
 
 \section{Introduction}
-Oblivious transfer (OT) is a basic building block for secure computation.
-In one-out-of-two OT, a sender holds two strings. The receiver learns
-only the string it chooses, and the sender learns nothing about the choice.
-This operation suffices for general secure two-party computation~\cite{Kilian}.
-In practice, OT extension supplies the many transfers that a computation
-may need. Starting from a small batch of \emph{base OTs}, the parties
-generate further transfers using symmetric-key operations~\cite{IKNP}.
-An extension that uses 128 base OTs pays for that batch before it can
-deliver its first extended transfer.
+In one-out-of-two oblivious transfer (OT), a receiver learns only one of
+the sender's two strings and keeps its choice private. OT suffices
+for general secure two-party computation~\cite{Kilian}. In practice,
+OT extension uses symmetric-key operations to generate many transfers
+from a small batch of \emph{base OTs}~\cite{IKNP}. An extension that
+starts from 128 base OTs pays for all 128 before delivering its first
+extended transfer.
 
-McQuoid, Rosulek and Roy studied this batch of base OTs directly~\cite{MRR}.
-Sharing a protocol message across transfers can save public-key work and
-communication. It can also let a malicious receiver correlate outputs
-that the extension expects to be independent. They show how to justify
-message reuse for several two-message protocols in the classical
-random-oracle model. We study this batching problem when the parties
-exchange classical messages and a malicious party can query the random
-oracle in quantum superposition. For the Masny--Rindal family of base
-OTs, the challenge already arises in a single transfer.
+Sharing a message across transfers can save public-key work and communication
+but can let a malicious receiver correlate outputs that the extension
+expects to be independent. McQuoid, Rosulek and Roy justify message
+reuse for several two-message protocols in the classical random-oracle
+model~\cite{MRR}. We study batching when the parties exchange classical
+messages but a malicious party can query the oracle in quantum superposition.
 
-\paragraph{Post-quantum base OT.}
-There are several ways to build OT from lattice assumptions. Peikert,
-Vaikuntanathan and Waters give a construction in the common reference
-string model~\cite{PVW}. Practical implementations include the ring-LWE
-protocol ROTed, whose security analysis uses a classical random
-oracle~\cite{ROTed}. An attractive route to base OT is the construction
-of Masny and Rindal (MR19)~\cite{MR}. Its receiver sends an encoding of
-two public keys and knows the secret key for its chosen branch. The
-random oracle determines the other key. This design accommodates
-several public-key assumptions. In particular, Masny and Rindal
-implemented it with Kyber.
+Lattice-based OT constructions range from the common reference string
+protocol of Peikert, Vaikuntanathan and Waters~\cite{PVW} to the
+ring-LWE protocol ROTed, analyzed with a classical random oracle~\cite{ROTed}.
+We start from the two-message protocol of Masny and Rindal (MR19),
+implemented with Kyber~\cite{MR}. The receiver encodes two public keys in its first message. It knows
+the secret key for its chosen branch, and the random oracle determines
+the other public key.
 
-Badrinarayanan, Masny and Mukherjee (BMM) improved the concrete
-security of this approach~\cite{BMM}. In the earlier reduction, guessing
-which of the receiver's oracle queries to use can cost a factor equal
-to its query budget. BMM derive the two keys in two stages. An inner
-hash determines an address, and an outer hash at that address supplies
-an offset for a public key. This lets their classical reduction use
-the multi-user security of the encryption scheme without paying the
-query-guessing factor. We use this two-level encoding for each row
-of our batch.
+The difficulty in the quantum random-oracle model (QROM) arises
+even for one transfer. Bartusek and Januzelli~\cite{BJ} show that,
+given both MR19 encapsulations, a receiver asked to recover the key
+on a random branch succeeds with probability at most
+\(1/2+\operatorname{negl}(\lambda)\) under their assumptions.
+Yet two-message MR19 fails quantum universal composability (UC).
+The receiver has already sent its last message when the simulator
+must choose which string to request from ideal OT. Measuring a query
+to identify the branch can disturb the receiver's subsequent computation.
 
-The remaining difficulty concerns the receiver's choice. To simulate
-a malicious receiver, a simulator must decide which string to request
-from ideal OT and then let the receiver continue computing. In the
-quantum random-oracle model (QROM), reading a query address can change
-that subsequent computation. Bartusek and Januzelli show that the
-original two-message MR19 protocol fails this UC simulation requirement
-even with a post-quantum key encapsulation mechanism~\cite{BJ}.
+We give the receiver one more message. Before the sender releases
+either payload, the receiver uses the branch it can decrypt to form
+a reply that hides its choice from the sender. The simulator prepares
+the ciphertexts so that it can read an entire batch of choices from
+this reply without rewinding or a zero-knowledge proof.
 
-\paragraph{Our results.}
-We keep the MR19 approach to encoding the keys and add a classical
-reply before the sender encrypts its payloads. This reply hides the
-choice in the real protocol. The simulator can prepare
-the preceding ciphertexts so that the same reply identifies the
-choice, without rewinding the receiver. For base OT the concrete
-question is what this extra interaction costs for a whole batch.
-Our main construction delivers 128 chosen 128-bit strings in six
-rounds totaling 647,525 bytes. It checks many encrypted labels
-together. We first illustrate the extraction idea for one transfer,
-where a zero-knowledge argument suffices.
+\paragraph{Machine-checked quantum UC security.}
+We prove in Lean that our four-round protocol with Regev encryption
+realizes ideal batch OT with the programming wrapper of
+Section~\ref{sec:programming-wrapper} in the programmable global QROM.
+For every quantum polynomial-time (QPT) adversary, one straight-line
+QPT simulator works for every QPT environment and every static
+corruption set. The only computational assumption is decision LWE
+with discrete Gaussian errors against QPT tests with polynomial-size
+classical and quantum advice.
 
-\paragraph{Security and formalization.}
-For each real adversary we construct a straight-line simulator that
-works for every quantum environment within the stated budgets. We bound
-the environment's distinguishing advantage for one batch under static
-corruption, with a programmable oracle local to the session. Our Lean
-proof for the 768,770-byte reference instantiation uses the quantum extension of the UC execution
-model in \texttt{cslib-frontier}, part of the Lean Computer Science
-Library (CSLib) project~\cite{CSLib}.
-It checks the simulator, the reductions for all four corruption cases,
-the oracle and activation budgets, and the resulting advantage bounds.
-The accompanying artifact includes the Lean proofs and instructions
-for reproducing these checks~\cite{QROMOTArtifact}.
-For the smaller instantiation we give a paper proof of the revised
-hiding and decoding bounds in Section~\ref{sec:batch-compact}.
-We give a conventional running-time argument for the batch in
-Section~\ref{sec:formal}. Formalizing that argument would also require
-constructing reversible circuits for the sparse oracle and proving their
-costs for the concrete encodings. We defer that circuit-level
-formalization. For the single-transfer construction, Lean checks a
-separate real/ideal bound under the stated zero-knowledge assumptions.
+\paragraph{Quantum UC in CSLib.}
+We extend CSLib's classical UC framework~\cite{CSLib,CSLibExec} to
+support quantum machines and programmable global random oracles.
+A single environment query can span several sessions. The execution
+authenticates the caller of each programming request, so the ideal
+functionality can change answers only in its own session.
+Our extension also lets us prove worst-case polynomial bounds on
+the work of the parties, the simulator and the LWE reductions,
+including the cost of answering quantum queries
+(Section~\ref{sec:formal})~\cite{CSLibGlobalQPT,QROMOTArtifact}.
 
-\paragraph{One transfer.}
-In the classical random-oracle model, MR19 and BMM prevent a corrupt
-receiver from learning both sender messages~\cite{MR,BMM}. Bartusek and
-Januzelli prove a related guarantee for MR19 in the QROM~\cite{BJ}.
-Under their assumptions, a receiver asked for a uniformly chosen one
-of the two output keys succeeds with
-probability at most \(1/2+\operatorname{negl}(\lambda)\), where
-\(\lambda\) is the security parameter. The remaining problem
-is to extract a choice. Our observation is that we can ask the receiver
-to use the branch it can decrypt before we send either payload.
-
-The sender encrypts a fresh random challenge \(r\) under each public
-key and proves in zero knowledge that the two ciphertexts encrypt the
-same value. The receiver verifies the proof, decrypts its branch, and
-returns \(r\). Either choice gives the sender the same reply. In
-simulation, the two branches instead carry independent challenges
-\(r_0,r_1\), and the simulator supplies a simulated proof. If the reply
-matches exactly one \(r_b\), the simulator requests message \(b\) from
-ideal OT. To justify this change and the subsequent payload delivery,
-we use a property of Regev encryption with a larger plaintext
-alphabet~\cite{Regev,BDOZ}. Except for
-a bounded two-address search event, one key statistically hides its
-plaintext even given the other ciphertext.
-
-\paragraph{A batch of transfers.}
-For a batch, we want one reply from which the simulator can extract
-all the choices, without requiring the sender to prove equality of
-plaintexts in zero knowledge. We amortize the challenge-and-reply
-idea across transfers by encrypting correlated labels. The receiver
-checks linear combinations of the labels it obtained and then sends
-a single correction for the batch.
-Each raw row uses the BMM encoding to transfer one of two labels.
-On row \(i\) the protocol
-gives the receiver a label \(c_i=r_i+b_i\Delta\), where \(b_i\) is a
-fresh private bit and the sender knows \(r_i,\Delta\). Fix a public linear
-bit \(\pi\) with \(\pi(\Delta)=1\). For a public binary matrix \(B\),
-the receiver can turn its labels into chosen transfers by sending
-\(u=\sigma+\pi(Bc)\), where \(\sigma\) is its intended choice vector.
-In the real execution the private bits mask \(\sigma\). In simulation
-the sender can arrange for both branches of row \(i\) to give the same
-effective label \(r_i\). It then reads the choices as \(u+\pi(Br)\)
-from a single classical message.
-
-A separate check protects the receiver.
-A dishonest sender can encrypt inconsistent labels in different rows
-and make the receiver's decision to continue depend on \(b\).
-Before revealing \(u\), the receiver checks random linear combinations
-of its labels. We bound the joint probability of two events: the
-receiver passes the checks, and its surviving choices provide too
-little randomness to mask \(\sigma\). This accounts for the extra
-41 raw rows in the concrete batch.
-
-\paragraph{Choice of encryption.}
-The linear checks use only the decrypted labels. This leaves room to
-choose how to encrypt a row, provided that honest public keys look
-uniform to a quantum distinguisher, honest labels decrypt reliably,
-and one branch hides its label even given the rest of the ciphertext.
-The last condition matters for communication. Encrypting the two labels
-separately allows fresh coins on each branch. Our instantiation saves
-bytes by sending a common ciphertext component for both branches, so
-its hiding proof must account for exactly what that component reveals.
-Section~\ref{sec:batch-security} identifies the estimates another
-encryption scheme would need. We work them out for one module-lattice
-scheme to give a wire size and a concrete reduction for the same
-parameters.
+\paragraph{Concrete efficiency.}
+Section~\ref{sec:batch-security} gives a general security bound
+that lets us vary the encryption scheme. We analyze and implement
+two module-lattice profiles at 128 and 256 transfers.
+For 128 transfers of 128-bit strings, the compact profile sends
+647,741 bytes in four rounds (Table~\ref{tab:overview}). MR19--Kyber
+in libOTe sends 622,592 bytes in two rounds~\cite{MR,libOTe}.
+The compact batch adds 25,149 bytes (\(4.0\%\)) and two rounds.
 
 \begin{table}[ht]
 \centering
@@ -199,9 +130,10 @@ parameters.
 \toprule
 Construction & Transfers & Rounds & Total bytes for 128-bit strings\\
 \midrule
+
+Fiat--Shamir batch, compact & 128 & 4 & \(647{,}741\)\\
+Fiat--Shamir batch, reference & 128 & 4 & \(768{,}986\)\\
 Common-challenge echo & 1 & 4 & \(443{,}401+|\pi_{\rm ZK}|\)\\
-Batch, reference decoder & 128 & 6 & \(768{,}770\) (6,006.02 per OT)\\
-Batch, soft decoder & 128 & 6 & \(647{,}525\) (5,058.79 per OT)\\
 \bottomrule
 \end{tabular}
 \caption{Communication in both directions, counting each protocol packet
@@ -209,204 +141,804 @@ once. The public parameters are available locally. Transport framing
 is excluded. The single-OT example leaves the proof length symbolic.}
 \label{tab:overview}
 \end{table}
-For scale, repeating the single-transfer wire format 128 times costs
-\(56{,}755{,}328\) bytes before proofs. The batch amortizes the
-consistency checks and uses a lattice ciphertext with one shared head
-per row. Its six rounds trade two additional message delays for this
-reduction in bytes. This comparison counts independently encoded
-transcripts and assumes no proof aggregation.
 
-\section{Transfer, Scheduling, and Security}\label{sec:model}
-In a batch of \(k\) transfers, the sender supplies \(k\) pairs of
-\(\ell\)-bit strings. The receiver chooses one string from each pair,
-and the parties may supply their inputs in either order.
-Figure~\ref{fig:ideal-ot} defines one session of ideal OT. The scheduler
-models network delay by deciding when to release the result.
-For a single transfer, set \(k=1\). With sender input \((M_0,M_1)\)
-and receiver choice \(b\), successful delivery gives the receiver \(M_b\).
+\subsection{Extracting the Receiver's Choices}
+
+For one transfer, the reply can be as simple as an echo
+(Section~\ref{sec:echo-ot}). The sender encrypts the same fresh
+challenge \(r\) under both public keys and proves in zero knowledge
+that the plaintexts agree. The receiver checks the proof, decrypts
+its branch and returns \(r\). The sender sees the same reply for
+either choice. The simulator encrypts independent challenges
+\(r_0,r_1\) and simulates the proof. If the reply matches exactly
+one \(r_b\), the simulator requests message \(b\) from ideal OT.
+Our analysis uses Regev encryption with a larger plaintext
+alphabet~\cite{Regev,BDOZ}. Outside a bounded two-address search
+event, one branch statistically hides its plaintext even given the
+other ciphertext. Appendix~\ref{sec:echo-cost} derives the cost of
+this example.
+
+How can one reply serve the entire batch without a proof of
+equality? In each row the sender encrypts two random labels whose
+difference is common to all rows. The receiver chooses a fresh
+private bit per row and decrypts the corresponding label. A public
+challenge determines a tweak to the labels and a family of linear
+checks. Let \(c\) be the vector of
+labels the receiver holds after the tweak. Once the checks pass,
+the receiver samples a public binary matrix \(B\). To request the
+messages indexed by its choice vector \(\sigma\), it sends the
+correction
+\[
+                         u=\sigma+\pi(Bc).
+\]
+Here each row of \(B\) selects labels to XOR, and \(\pi\) extracts
+one bit from each sum by a public linear map. With honestly generated labels,
+the receiver's private branch bits mask its choices. In simulation
+both branches of each pair give the same effective label. The
+simulator therefore knows \(c\) and recovers \(\sigma\) from \(u\).
+
+A dishonest sender could vary the label difference across rows,
+making the receiver's decision to continue depend on its private
+bits. The receiver therefore checks random linear combinations of
+its labels \emph{before} sending \(u\). We bound the probability
+that the checks pass but too little randomness remains to mask
+\(\sigma\). The concrete batch uses 41 extra rows for this purpose.
+Deriving the challenge from the transcript via Fiat--Shamir saves
+two rounds (Section~\ref{sec:fs}).
+
+The checks use only decrypted labels, so we can choose the row
+encryption scheme. Honest keys must look uniform to quantum tests,
+honest labels must decrypt reliably, and one branch must hide its
+label even given the rest of the ciphertext. Regev encryption uses
+fresh coins per branch. The module-lattice profiles save bytes by
+sharing a ciphertext component. Their hiding bounds account for
+what this component reveals together with the other branch.
+Sections~\ref{sec:concrete} and~\ref{sec:evaluation} give the concrete
+parameters, security bounds and measurements.
+
+\subsection{Security in the Global QROM}
+
+Agarwal et al.~\cite{ABKK} asked how to model UC security for OT
+when all sessions share a quantum random oracle. In our model
+(Section~\ref{sec:global-qrom}), a single quantum query can span
+several sessions. Each session's functionality can change answers
+in its own session without learning which inputs anyone queried.
+A wrapper around ideal OT forwards the simulator's programming
+requests to the oracle. Our batch simulator makes at most one such
+request per session. The environment may already have queried the
+affected entries before the OT began and retained the resulting
+quantum state.
+
+We bound the effect of the write on the environment's final output
+bit without inspecting its queries.
+
+How much can the receiver weaken hiding by querying the oracle?
+In each row we use the encoding of Badrinarayanan, Masny and
+Mukherjee (BMM)~\cite{BMM}. An inner hash selects an address and
+an outer hash there supplies a public-key offset. Sund studied BMM
+in the QROM and left security against a malicious receiver open~\cite{Sund}.
+
+Our bound against a corrupt receiver is entirely statistical.
+Let \(\tau\) bound the root mean square hiding error under a uniform
+key and offset, even given the rest of the ciphertext
+(Definition~\ref{def:batch-row}). For \(Q\ge1\) public quantum
+queries and \(\nu\)-bit address pads, the per-row hiding loss is at most
+\[
+                  6Q^{3/2}\tau + 16Q^4/2^\nu .
+\]
+We reduce \(\tau\) by tuning the encryption parameters and halve
+the second term with each extra bit per pad. Neither term requires
+a stronger lattice hardness assumption.
+
+In MR19--Kyber the classical query budget \(Q\) multiplies the
+module-LWE advantage~\cite[Corollary~D.7]{MR}. BMM avoid this
+factor under tight multi-user security. Their classical simulation
+pays \(O(Q^4/2^\nu)\) for collisions among \(\nu\)-bit outer
+addresses.\footnote{Lemma~5 of the BMM ePrint~\cite{BMM} displays
+  \(Q^2/2^\nu\) in our notation. The cubic estimate \(O(Q^3/2^\nu)\)
+  compares up to \(Q^2\) candidates with \(Q\) prior queries. The
+  corrected \(O(Q^4/2^\nu)\) bound also accounts for up to \(Q^2\)
+  previously programmed addresses (personal correspondence).}
+
+In the QROM, Bartusek and Januzelli~\cite[Section~5.1]{BJ} use
+two-input measure-and-reprogram to bound the probability of recovering
+\emph{both} MR19 keys. This step costs a factor \((2Q+1)^4\) for
+\(Q\) queries before the first message.
+
+For the better hidden branch, generic two-input measure-and-reprogram
+gives a quartic loss on the expected squared error~\cite{DFM}.
+We obtain a cubic loss since each query adds at most one entry to
+the compressed oracle's record (Lemma~\ref{lem:fresh-row}). Taking
+square roots gives \(Q^{3/2}\tau\) in place of \(Q^2\tau\).
+At \(Q=2^{128}\) this relaxes the hiding requirement by 64 bits,
+up to constant factors.
+
+\section{Preliminaries}\label{sec:preliminaries}
+
+\paragraph{Notation.}
+For integers \(a\le b\), write \([a,b]=\{a,\ldots,b\}\).
+We write \(x\gets D\) for a fresh sample from the distribution \(D\)
+and \(x:=y\) for deterministic assignment. A finite set in place of
+\(D\) denotes the uniform distribution on that set. We identify bits
+with \(\mathbb F_2\) and write \(\oplus\) for bitwise XOR.
+Tuples have canonical, uniquely decodable encodings.
+
+\paragraph{Quantum registers.}
+For a finite set \(D\), write \(\mathsf Q(D)\) for the quantum register
+type with Hilbert space \(\mathbb C^D\) and computational basis
+\(\{\lvert x\rangle:x\in D\}\). We specify a unitary by its action on
+the computational basis and extend it linearly. The registers may be
+entangled with an arbitrary reference register, on which the operation
+acts as the identity.
+
+\paragraph{Functionality syntax.}
+A \emph{port} specifies the requests one machine can make of another
+and the type of reply to each request. For example, consider the method
+\[
+ \mathsf{Method}(\mathsf{caller}:r,\,x:T,\,A:\mathsf Q(D))\to U.
+\]
+The caller supplies the classical input \(x\) and lends register \(A\)
+for the duration of the call. The method acts on \(A\) in place and
+returns a classical reply of type \(U\), with \(\mathbf 1\) denoting
+an empty reply. The role \(r\) specifies who may call the method,
+with \(\mathsf{any}\) permitting everyone. On authenticated ports the
+execution supplies the caller's identity. We omit this field when
+writing a call inside a method.
+
+\section{Security Model}\label{sec:model}
+
+\subsection{Quantum Universal Composability}\label{sec:quantum-uc}
+Our security statements use the execution model of CSLib's universal
+composability (UC) framework written in Lean 4~\cite{CSLib,CSLibExec}. We follow
+Canetti's real/ideal approach~\cite{CanettiUC,Canetti2020} and adapt
+Unruh's quantum UC model~\cite{UnruhUC} to CSLib's machines and
+ports~\cite{CSLibQuantumUC}.
+
+\paragraph{Machines and ports.}
+A CSLib machine maintains private state. When it receives a call, it
+may sample randomness, update its state, and call other machines before
+returning a reply. For example, a protocol exposes a party port for
+submitting inputs and collecting outputs, and a network port through
+which the adversary can request delivery of a pending message.
+Our quantum extension gives each machine a private quantum register.
+A port can also specify which registers the caller lends to the
+machine for the duration of a call.
+
+\paragraph{Caller identity.}
+In Canetti's machine model, a write can reveal the sending machine's
+code and identity to the recipient~\cite{Canetti2020}. An ordinary
+CSLib port supplies no such identity by default. For example, a
+session identifier in a request tells the recipient which session the
+caller named. By itself it gives no evidence that the caller may act
+for that session. We added authenticated ports to CSLib to let a
+shared functionality make this distinction~\cite{CSLibAuth}.
+
+\paragraph{Execution.}
+An execution consists of a protocol \(\Pi\), an adversary \(\mathcal A\),
+and an environment \(\mathcal Z\). The environment receives a classical
+auxiliary input \(z\). Its register may start in an arbitrary quantum
+state depending on \(z\) and the security parameter. This initial state
+models quantum advice. All other machines initialize their private
+quantum registers to \(\lvert 0\rangle\)~\cite{CSLibQuantumUC}.
+The environment drives the execution by supplying inputs to parties,
+collecting their outputs, and interacting with the adversary. The
+adversary controls message delivery through the protocol's network
+interface. The execution ends when the environment outputs a bit.
+
+\paragraph{Efficiency.}
+We use uniform machines with a worst-case polynomial time bound.
+The classical controller must generate its quantum operations in
+polynomial time. We count elementary gates, classical work and the
+cost of reading and writing messages. Throughout the paper, machines
+can encode and decode port requests, replies and session identifiers
+in polynomial time. Their bit lengths, the length of the auxiliary
+input and the number of qubits in each advice or borrowed register
+are polynomially bounded in the security parameter.
+An evaluation of the shared oracle counts as one query.
+A reduction that implements this oracle for another machine must
+pay for the implementation. In a linked execution we also bound
+the total work across activations.
+
+\paragraph{Static corruption.}
+Throughout this work the set \(C\) of corrupted parties is fixed before
+execution. The environment supplies inputs to honest parties. Only
+the adversary may submit inputs on behalf of corrupted parties.
+
+\begin{samepage}
+\paragraph{Ideal execution.}
+An ideal functionality replaces the protocol and a simulator
+\(\mathcal S\) replaces the adversary. The functionality specifies
+the computation, what \(\mathcal S\) learns, and which actions it may
+request. The environment keeps the same interfaces in both executions.
+\par\end{samepage}
+
+\paragraph{Global setup.}
+Canetti, Dodis, Pass, and Walfish introduced generalized UC (GUC) and
+externalized UC (EUC) to study protocols that share setup with other
+protocols~\cite{CDPW}. Badertscher et al.~\cite{BCHTZ} model such
+setup within UC using a subroutine accessible from outside the protocol.
+We use CSLib's global setup, which follows the EUC
+approach~\cite{CSLibGlobal}. In each execution the protocol, adversary,
+and environment can all call the same instance of \(\mathcal G\).
+The environment can therefore run other protocols that use
+\(\mathcal G\), even before the first OT message. Its calls go directly
+to \(\mathcal G\), so the simulator cannot intercept them.
+
+Canetti and Rabin's joint-state framework~\cite{CanettiRabin} lets
+several protocol instances share a subroutine implementation. CSLib
+formalizes the routing of calls from a fixed set of sessions to such
+a subroutine~\cite{CSLibJoint}. Sharing state among those sessions
+alone would give the environment no independent way to query the oracle.
+We need this access because anyone can evaluate the hash functions used
+by OT.
+
+\subsection{Authenticated Global Functionalities}\label{sec:authenticated}
+Consider two OT sessions that share a random oracle. To simulate the
+transcript of one session, the simulator may need to program the oracle,
+that is, to assign values to selected entries. If it could also change
+entries used by the other session, it could compromise that session's
+security. How can the oracle tell which entries a caller may change?
+
+\paragraph{Authenticated ports.}
+Before execution, the deployment assigns each
+component a set of positions from which it may call \(\mathcal G\).
+The component chooses among its assigned positions, and the execution
+attaches the chosen position to the call. The global functionality
+decides which requests to honor at each position.
+
+\paragraph{Session identifiers.}
+At each security parameter, let \(\mathsf{SID}\) be a finite set of
+publicly encoded session identifiers. For a protocol with party set
+\(\mathcal P\), we use the position space
+\[
+  \mathcal I=\mathsf{SID}\times(\mathcal P\cup\{\bot\}).
+\]
+In session \(s\), position \((s,i)\) identifies party \(i\), and
+\((s,\bot)\) identifies the session's functionality. An OT session
+reserves the same three positions in both executions,
+\[
+  D_s=\{(s,S),(s,R),(s,\bot)\}.
+\]
+The real protocol uses only the two party positions. The ideal
+protocol can also call \(\mathcal G\) from \((s,\bot)\). Anyone can
+include \(s\) in a query. Only the authenticated port establishes
+the caller's position.
+
+\paragraph{Corruption.}
+The adversary and simulator have identical direct access to
+\(\mathcal G\). Each may call it under the adversarial identity or
+from any position \((s,i)\) with \(i\in C\). Corruption never grants
+access to \((s,\bot)\), even when \(C=\{S,R\}\).
+
+\paragraph{The surrounding computation.}
+The environment may represent other protocols that share \(\mathcal G\).
+In addition to its own identity, it may use every position outside
+\(D_s\) and every identity available to the adversary. In particular,
+it can exercise the privileges of the functionality at \((s',\bot)\)
+for any \(s'\ne s\).
+
+\paragraph{Composition.}
+In quantum UC, a protocol that realizes an ideal functionality can
+replace that functionality inside a larger protocol~\cite{UnruhUC}.
+The larger protocol may run many instances concurrently. In our
+global model every instance continues to use the same \(\mathcal G\).
+When we consider one replacement, the environment can run the rest
+of the computation, retain its quantum state and exercise the other
+instances' authenticated rights. This is why the environment has
+access to the controller positions outside \(D_s\).
+
+The outer protocol and its subroutines must have disjoint reservations,
+as in the classical authenticated model~\cite{CSLibAuth}. For the
+reservations above, distinct session identifiers suffice. A protocol can establish
+this property hierarchically by appending a distinct label \(j\) to
+its session path \(s\) for each child. Descendants of different
+children then occupy disjoint subtrees. With an injective encoding
+of paths, it suffices to ensure that independent protocol trees have
+distinct roots.
+
+\subsection{The Programmable Global QROM}\label{sec:global-qrom}
+In our four-round OT simulation, the simulator chooses a digest \(h\)
+before constructing the packet \(L\) that must hash to \(h\).
+The environment can check the digest directly. It may even have
+queried the oracle on a superposition containing \(L\) and kept the
+answer register. Who may set the answer at \(L\), and what can the
+environment learn from the change?
+
+\paragraph{Classical global oracles.}
+Canetti, Jain, and Scafuro~\cite{CJS} study an observable global
+oracle that records queries made from outside the session named in
+the input. Camenisch et al.~\cite{CDGLN} separate the ability to
+observe queries from the ability to program answers. Their programmable
+oracle lets the adversary choose the answer to a fresh input.
+A restricted variant lets parties check whether an entry in their
+session was programmed. Lysyanskaya and Rosenbloom~\cite{LR} use
+this check in their treatment of UC \(\Sigma\)-protocols.
+
+Canetti and Chen~\cite[Fig.~2]{CanettiChen} instead give each session's
+functionality control over its own inputs. The controller receives
+the session's query history when it takes control and learns of each
+subsequent query. It may choose the answer to a fresh query. Once
+assigned, an answer cannot change.
+
+\paragraph{Quantum queries.}
+In the QROM~\cite{BDFLSZ}, a single query may span several sessions.
+Measuring the address to decide which controller to notify can destroy
+interference between those sessions. Even recording a classical flag
+for whether a given input was queried can have this effect.
+Zhandry's compressed oracle~\cite{Zha} lets a reduction keep a quantum
+record of queries. Measure-and-reprogram techniques~\cite{DFM} and
+adaptive reprogramming bounds~\cite{GHHM} quantify the cost of
+particular interventions. These proof techniques leave open which
+operations a simulator may request from a shared oracle in a UC
+execution~\cite{ABKK}.
+
+\paragraph{Our model.}
+We retain Canetti and Chen's restriction on who can program each
+session. We separate public quantum evaluation from authenticated
+classical writes (Figure~\ref{fig:global-ro}). Anyone may evaluate
+\(\mathcal G_{\mathrm{QRO}}\) in superposition, even before a session
+starts or after it ends. The controller at \((s,\bot)\) may overwrite
+entries in session \(s\). The oracle neither reports queries to the
+controller nor tests whether a write touches a previously queried
+input. The protocol proof must bound the effect of the write on the
+environment's final output, including any use of earlier query answers.
+
+\paragraph{Inputs and answers.}
+Let \(\mathcal X\) be a finite input space. Each \(x\in\mathcal X\)
+has a finite nonempty answer space \(\mathcal Y_x\).
+For example, a protocol with several hash functions uses
+\(x=(p,u)\), where \(p\) identifies the function and \(u\) is its
+input. In session \(s\) we write \(H_p(u)\) for \(H[s,(p,u)]\).
+To query the table on binary registers, fix public injective encodings
+\[
+\begin{aligned}
+ \mathsf{addr}&:\mathsf{SID}\times\mathcal X\hookrightarrow
+      \mathsf{Addr}:=\{0,1\}^{d_A},\\
+ \mathsf{enc}_x&:\mathcal Y_x\hookrightarrow
+      \mathsf{Ans}:=\{0,1\}^{d_Y}.
+\end{aligned}
+\]
+The oracle samples each answer in its own space \(\mathcal Y_x\)
+and XORs its encoding into the answer register.
+Let \(\mathsf{Writes}\) denote the set of finite lists of pairs
+\((x,y)\) with \(x\in\mathcal X\) and \(y\in\mathcal Y_x\).
 
 \begin{figure}[H]
 \centering
 \fbox{\begin{minipage}{0.92\linewidth}\small
 \centering
-\textbf{Ideal batch OT \(\mathcal F_{\mathrm{OT}}^{k,\ell}\) for session \(\mathsf{sid}\)}\par
+\textbf{Programmable global quantum random oracle \(\mathcal G_{\mathrm{QRO}}\)}\par
 \raggedright\medskip
-Let \(D=\{0,1\}^{\ell}\). Initially \(M:=\bot\), \(\sigma:=\bot\), and
+\textbf{Initialize.} For each \((s,x)\in\mathsf{SID}\times\mathcal X\),
+sample \(H[s,x]\gets\mathcal Y_x\). The entries are mutually
+independent and independent of the callers' quantum advice.
+\par\medskip\hrule\medskip
+\(\mathsf{Eval}(\mathsf{caller}:\mathsf{any},\,
+ A:\mathsf Q(\mathsf{Addr}),\,Y:\mathsf Q(\mathsf{Ans}))\to\mathbf 1\)\par
+\quad Apply the unitary defined on \(a\in\mathsf{Addr}\), \(y\in\mathsf{Ans}\) by
+\[
+ |a,y\rangle\longmapsto |a,y\oplus v(a)\rangle,\qquad
+ v(a)=
+ \begin{cases}
+ \mathsf{enc}_x(H[s,x]) & a=\mathsf{addr}(s,x),\\
+ 0^{d_Y} & \text{otherwise}.
+ \end{cases}
+\]
+\hrule\medskip
+\(\mathsf{Program}(\mathsf{caller}:\mathsf{any},\,W:\mathsf{Writes})\to\{0,1\}\)\par
+\quad \textbf{match} \(\mathsf{caller}\) \textbf{with}\par
+\qquad \((s,\bot)\):\par
+\qquad\quad \textbf{atomically} for each distinct \(x\) in \(W\)\par
+\qquad\qquad \(H[s,x]:=y\) where \((x,y)\) is the first pair in \(W\) with input \(x\)\par
+\qquad\quad \textbf{return} \(1\)\par
+\qquad \textbf{otherwise return} \(0\)
+\end{minipage}}
+\caption{Public quantum evaluation and authenticated classical programming.
+The caller's position determines the session of a write.}
+\label{fig:global-ro}
+\end{figure}
+
+The programming rule follows CSLib's classical global
+oracle~\cite{CSLibRO}. A controller may issue any number of writes.
+Each new write replaces the previous answers at the listed inputs.
+Each call takes effect in one step, so a query sees either the entire
+update or none of it. The oracle sends no notification of a write,
+but a caller may detect it by comparing answers.
+
+\paragraph{Querying every input.}
+Suppose the environment queries a uniform superposition of all
+\(N=|\mathcal X|\) inputs in session \(s\). For this example take
+\(\mathcal Y_x=\mathsf{Ans}\) with the identity encoding and write
+\(|s,x,y\rangle\) for \(|\mathsf{addr}(s,x),y\rangle\). The environment
+keeps the state
+\[
+ |\psi_H\rangle=\frac{1}{\sqrt N}\sum_{x\in\mathcal X}|s,x,H[s,x]\rangle .
+\]
+The controller now changes one entry, \(H[s,x^*]=h\), to \(y^*\ne h\).
+The write leaves the environment's saved registers untouched. If the
+environment calls \(\mathsf{Eval}\) again on those registers, it obtains
+\[
+ \frac{1}{\sqrt N}\left(
+   \sum_{x\ne x^*}|s,x,0\rangle
+   + |s,x^*,h\oplus y^*\rangle
+ \right).
+\]
+Without the write, every answer would cancel. Measuring the answer
+register therefore detects the change with probability \(1/N\).
+
+Other measurements can exploit interference. For fixed \(H\) and
+\(y^*\), the final states with and without the write agree on
+\(N-1\) inputs and have orthogonal answers at \(x^*\). Their inner
+product is \(1-1/N\), so their trace distance is
+\[
+ \sqrt{1-(1-1/N)^2}\le \sqrt{2/N}.
+\]
+This bounds the difference in acceptance probabilities of any
+measurement on these registers. The query included every input, yet
+only a small fraction of its squared amplitude lay on the changed entry.
+
+\paragraph{Queries across sessions.}
+The same calculation applies when the first query spans sessions.
+Suppose the environment starts with
+\[
+ \sum_{s,x}|s,x,0\rangle\,|\phi_{s,x}\rangle,
+ \qquad \sum_{s,x}\|\phi_{s,x}\|^2=1,
+\]
+where the vectors \(|\phi_{s,x}\rangle\) describe a private reference
+register. If only \((s^*,x^*)\) changes between the two queries, the
+answers cancel on every other address, including all addresses in
+other sessions. Writing \(p=\|\phi_{s^*,x^*}\|^2\), the answer
+measurement detects the change with probability \(p\), and the trace
+distance is at most \(\sqrt{2p}\).
+
+The session restriction determines which entries can change. It does
+not force \(p\) to be small. An environment that knows the address in
+advance can concentrate its entire query there. Conversely, if \(x^*\)
+is uniform and independent of the first query, then for fixed \(s^*\)
+\[
+ \mathbb E_{x^*}[p]=\frac{1}{N}\sum_x\|\phi_{s^*,x}\|^2\le\frac{1}{N}.
+\]
+The bound holds regardless of how many other sessions the query spans.
+
+In the OT proof we compare two executions that differ in how one
+session is implemented. The environment can keep other sessions
+running and use their outputs in later queries. A fresh salt makes
+the packet address hard to predict. The proof must bound the effect
+of programming it on the environment's entire view after many
+adaptive queries.
+
+\subsection{The Programming Wrapper}\label{sec:programming-wrapper}
+When we say that the simulator programs the digest of \(L\) to be \(h\),
+we abbreviate two calls (Figure~\ref{fig:wrapper-calls}). The simulator
+privately sends the assignment to the ideal functionality. The
+functionality forwards it to the oracle from \((s,\bot)\). A direct
+call from the simulator would fail because it has the same access to
+the oracle as the real adversary.
+
+Following Canetti and Chen~\cite[Figs.~2 and~5]{CanettiChen}, we route
+programming requests through the functionality that controls the
+session. We factor this routing into a wrapper
+\(\mathsf{Wrap}(\mathcal F)\) around any ideal functionality
+\(\mathcal F\) that does not itself program the oracle. The wrapper
+forwards every list \(W\) of assignments unchanged. The oracle obtains
+the session identifier from the wrapper's authenticated position.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  component/.style={draw,fill=white,rounded corners=2pt,
+    minimum width=3.8cm,minimum height=8mm},
+  call/.style={-{Stealth[length=1.9mm]},semithick},
+  query/.style={call,densely dashed},
+  write/.style={call,line width=1.1pt},
+  note/.style={font=\footnotesize,inner sep=2.5pt}]
+  \node[component] (env) at (-4,5.2) {Environment \(\mathcal Z\)};
+  \node[component] (sim) at ( 4,5.2) {Simulator \(\mathcal S\)};
+  \draw[call] (env) -- node[note,above] {interaction} (sim);
+  \draw[rounded corners=4pt,fill=black!4] (-5.1,1.6) rectangle (5.1,3.55);
+  \node at (0,3.16) {\(\mathsf{Wrap}(\mathcal F)\)};
+  \node[component] (func) at (-2.65,2.3) {Functionality \(\mathcal F\)};
+  \node[component,minimum width=14.8cm] (ro) at (0,0)
+    {Global quantum random oracle \(\mathcal G_{\mathrm{QRO}}\)};
+  \draw[call] (env.south) -- (env.south |- func.north);
+  \node[note,left] at (-4,4.15) {honest party calls};
+  \draw[call,rounded corners=2pt] (2.65,4.8) -- (2.65,4.12)
+    -- node[note,above] {ordinary adversarial calls} (-1.6,4.12)
+    -- (-1.6,2.7);
+  \draw[write] (sim.south) -- (4,3.55)
+    node[midway,right,note] {\(\mathsf{Program}(W)\)};
+  \draw[line width=1.1pt] (4,3.55) -- (4,1.6)
+    node[midway,left,note] {forward \(W\)};
+  \draw[write] (4,1.6) -- (4,0.4)
+    node[midway,left,note] {\(\mathsf{Program}(W)\)}
+    node[midway,right,note] {from \((s,\bot)\)};
+  \draw[query,rounded corners=3pt] (env.west) -- (-7.1,5.2)
+    -- node[note,right] {\(\mathsf{Eval}\)} (-7.1,0.4);
+  \draw[query,rounded corners=3pt] (sim.east) -- (7.1,5.2)
+    -- node[note,left] {\(\mathsf{Eval}\)} (7.1,0.4);
+\end{tikzpicture}
+\caption{Calls in the ideal execution for session \(s\). The heavy
+arrows trace the same classical write through the wrapper. Dashed
+arrows show public quantum queries and thin arrows show ordinary calls.
+Replies are omitted.}
+\label{fig:wrapper-calls}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\fbox{\begin{minipage}{0.92\linewidth}\small
+\centering
+\textbf{Programming wrapper \(\mathsf{Wrap}(\mathcal F)\)
+for session \(s\)}\par
+\raggedright\medskip
+\textbf{Ordinary calls.} Forward each call to \(\mathcal F\) with its
+original caller and arguments. Return its reply.
+\par\medskip\hrule\medskip
+\(\mathsf{Program}(\mathsf{caller}:\mathsf{adversary},\,W:\mathsf{Writes})\to\{0,1\}\)\par
+\quad \textbf{return} \(\mathcal G_{\mathrm{QRO}}.\mathsf{Program}(W)\)
+\end{minipage}}
+\caption{The wrapper keeps no state of its own. A programming call
+leaves the state of \(\mathcal F\) unchanged.}
+\label{fig:programming-wrapper}
+\end{figure}
+
+\subsection{Ideal Oblivious Transfer}\label{sec:ideal-ot}
+In a batch of \(n\) transfers, the sender \(S\) supplies \(n\) pairs of
+\(\ell\)-bit strings and the receiver \(R\) chooses one string from each
+pair. Either party may submit its input first. On delivery, \(R\)
+receives all \(n\) selected strings at once. For \(n=1\), sender input
+\((M_0,M_1)\) and receiver choice \(b\) give \(R\) the string \(M_b\).
+
+In Figure~\ref{fig:ideal-ot}, \(\mathsf{adversary}\) denotes the role
+the simulator occupies in the ideal execution. Only the simulator can
+call \(\mathsf{Status}\), \(\mathsf{Deliver}\), and \(\mathsf{Abort}\).
+It learns which inputs have arrived and whether the batch has been
+delivered or aborted. It may abort a pending batch, delay delivery
+indefinitely, or release the output once both inputs arrive.
+
+\begin{figure}[H]
+\centering
+\fbox{\begin{minipage}{0.92\linewidth}\small
+\centering
+\textbf{Ideal batch OT \(\mathcal F_{\mathrm{OT}}^{n,\ell}\) for session \(s\)}\par
+\raggedright\medskip
+Let \(D=\{0,1\}^{\ell}\) and \(O=D^n\cup\{\mathsf{pending},\mathsf{aborted}\}\).
+Initially \(M:=\bot\), \(\sigma:=\bot\), and
 \(\mathit{state}:=\mathsf{pending}\).
 \par\medskip
 \begin{tabular}{@{}l@{\quad}l@{}}
-\(\mathsf{Offer}(S:X\in D^{k\times2})\) &
+\(\mathsf{Offer}(\mathsf{caller}:S,\,X:D^{n\times2})\to\mathbf{1}\) &
   \textbf{if} \(M=\bot\) \textbf{then} \(M:=X\)\\
-\(\mathsf{Choose}(R:b\in\{0,1\}^k)\) &
+\(\mathsf{Choose}(\mathsf{caller}:R,\,b:\{0,1\}^n)\to\mathbf{1}\) &
   \textbf{if} \(\sigma=\bot\) \textbf{then} \(\sigma:=b\)\\[4pt]
-\(\mathsf{Status}(\mathsf{scheduler})\) &
-  \textbf{return} \((M\ne\bot,\ \sigma\ne\bot,\ \mathit{state}=\mathsf{delivered},\
-       \mathit{state}=\mathsf{aborted})\)\\
-\(\mathsf{Deliver}(\mathsf{scheduler})\) &
+\(\mathsf{Status}(\mathsf{caller}:\mathsf{adversary})\to\{0,1\}^4\) &
+  \textbf{return} \((M\ne\bot,\ \sigma\ne\bot,\)\\
+ & \qquad\(\mathit{state}=\mathsf{delivered},\ \mathit{state}=\mathsf{aborted})\)\\
+\(\mathsf{Deliver}(\mathsf{caller}:\mathsf{adversary})\to\{\mathsf{ack}\}\) &
   \textbf{if} \(M\ne\bot\land\sigma\ne\bot\land\mathit{state}=\mathsf{pending}\)\\
  & \quad\textbf{then} \(\mathit{state}:=\mathsf{delivered}\)\\
  & \textbf{return} \(\mathsf{ack}\)\\
-\(\mathsf{Abort}(\mathsf{scheduler})\) &
+\(\mathsf{Abort}(\mathsf{caller}:\mathsf{adversary})\to\{\mathsf{ack}\}\) &
   \textbf{if} \(\mathit{state}=\mathsf{pending}\) \textbf{then} \(\mathit{state}:=\mathsf{aborted}\)\\
  & \textbf{return} \(\mathsf{ack}\)\\[4pt]
-\(\mathsf{Poll}(R)\) &
-  \textbf{if} \(\mathit{state}=\mathsf{delivered}\) \textbf{return} \((M_{j,\sigma_j})_{0\le j<k}\)\\
+\(\mathsf{Poll}(\mathsf{caller}:R)\to O\) &
+  \textbf{if} \(\mathit{state}=\mathsf{delivered}\) \textbf{return} \((M_{j,\sigma_j})_{0\le j<n}\)\\
  & \textbf{return} \(\mathit{state}\)
 \end{tabular}
 \end{minipage}}
-\caption{Ideal OT with private inputs and delivery of the whole batch.}
+\caption{Ideal batch OT with a single delivery decision for all \(n\) transfers.}
 \label{fig:ideal-ot}
 \end{figure}
 
-\paragraph{The quantum UC experiment.}
-We follow Unruh's real/ideal definition of computational quantum
-UC emulation~\cite{UnruhUC}. For the batch proof, the quantum extension
-of \texttt{cslib-frontier} expresses this comparison with a concrete
-advantage bound through its \texttt{QRealizesUpTo} relation~\cite{CSLibQuantumUC}.
-Fix the set \(C\subseteq\{S,R\}\) of corrupt parties before the session
-starts. The environment \(\mathcal Z\) supplies inputs, schedules
-activations, and outputs a bit. Write
-\(\mathsf{Real}_{\Pi,\mathcal A,\mathcal Z}^{C}\) for its output when
-the honest parties run protocol \(\Pi\) and adversary \(\mathcal A\)
-controls the parties in \(C\). Write
-\(\mathsf{Ideal}_{\mathcal F,\mathcal S,\mathcal Z}^{C}\) for its output
-when simulator \(\mathcal S\) interacts with the same environment and
-the ideal transfer \(\mathcal F\).
+\subsection{Quantum UC Security with Global Setup}\label{sec:ot-security}
+We compare the two executions of Section~\ref{sec:quantum-uc} with
+the same global setup \(\mathcal G=\mathcal G_{\mathrm{QRO}}\)
+(Figure~\ref{fig:global-ro}). In the real execution the adversary
+\(\mathcal A\) controls delivery of the authenticated classical packets
+of the batch protocol \(\Pi\). In the ideal execution the simulator
+\(\mathcal S\) interacts with
+\[
+ \mathcal F=\mathsf{Wrap}(\mathcal F_{\rm OT}^{n,\ell})
+ \qquad\text{(Figures~\ref{fig:programming-wrapper} and~\ref{fig:ideal-ot}).}
+\]
+The environment \(\mathcal Z\) can query \(\mathcal G\) directly
+throughout either execution.
 
-For quantum polynomial-time (QPT) machines, the simulation requirement is
+Write \(\mathsf{Real}\) and \(\mathsf{Ideal}\) for the environment's
+output bits in the respective executions. For the same security
+parameter, auxiliary input, initial quantum advice and static
+corruption set \(C\), define the distinguishing advantage
+\[
+ d_C=\left|\Pr[\mathsf{Real}^{\mathcal G,C}_{\Pi,\mathcal A,\mathcal Z}=1]
+          -\Pr[\mathsf{Ideal}^{\mathcal G,C}_{\mathcal F,\mathcal S,\mathcal Z}=1]\right|.
+\]
+We use computational quantum UC emulation~\cite{UnruhUC} with the
+global access of Section~\ref{sec:authenticated}. A \emph{concrete
+quantum UC bound} for \(\Pi\) realizing \(\mathcal F\) specifies
+errors \((\varepsilon_C)_C\) such that, uniformly over the allowed
+auxiliary inputs and advice states,
 \[
  \forall\,\mathcal A\in\mathsf{QPT}\quad
  \exists\,\mathcal S\in\mathsf{QPT}\quad
- \forall\,\mathcal Z\in\mathsf{QPT}\colon\qquad
- d_C :=
- \left|\Pr[\mathsf{Real}_{\Pi,\mathcal A,\mathcal Z}^{C}=1]
-       -\Pr[\mathsf{Ideal}_{\mathcal F,\mathcal S,\mathcal Z}^{C}=1]\right|
- \le \varepsilon_C .
+ \forall\,\mathcal Z\in\mathsf{QPT}\quad
+ \forall\,C\subseteq\{S,R\}\colon\qquad d_C\le\varepsilon_C .
 \]
-Thus one simulator for \(\mathcal A\) must work for every environment.
-Each theorem gives a concrete bound \(\varepsilon_C\) for its stated
-resources and assumptions.
+The simulator learns \(C\) at the start of the execution. Its code
+may depend on \(\mathcal A\) and is independent of \(\mathcal Z\),
+its advice and its resource bounds.
+For a family indexed by \(\kappa\), we say that \(\Pi\) realizes
+\(\mathcal F\) with \emph{computational quantum UC security} if, with
+these quantifiers, \(d_C(\kappa)\) is negligible for every QPT
+environment and admissible \(C\). For each polynomial size bound,
+the error is uniform over the allowed inputs and initial states.
+These states may depend on the input and \(\kappa\) and are
+independent of fresh oracle and challenge samples.
 
-\paragraph{The session oracle.}
-The quantum random-oracle model (QROM)~\cite{BDFLSZ} gives the parties, adversary,
-and environment access to a random function that they can query in
-superposition. For each session and each purpose, the real experiment
-samples an independent random function \(H:\mathcal X\to\mathcal Y\).
-The protocol specifies the input set \(\mathcal X\), the finite output
-set \(\mathcal Y\), and a bit encoding \(\mathrm{enc}\) of its elements.
-Each \(H(x)\) is uniform in \(\mathcal Y\), independently for distinct
-inputs \(x\). A quantum query acts on basis states by
-\[
-  \lvert x,y\rangle \longmapsto
-  \lvert x,\,y\oplus\mathrm{enc}(H(x))\rangle
-\]
-and extends linearly to superpositions. The initial quantum advice is
-independent of the fresh setup and oracles. The environment can query
-the session oracle before the first packet, between messages, and after
-an abort. In the ideal experiment, the simulator answers these queries
-and may program the session oracle at the inputs specified in the proof.
+\paragraph{Concrete bounds under composition.}
+For a QPT outer protocol using \(b\) instances with the reservations
+of Section~\ref{sec:authenticated}, replacing them one at a time
+adds at most \(\sum_{i=1}^b\varepsilon_i\) to its distinguishing gap.
+Here \(\varepsilon_i\) bounds the gap for the corruption set and
+resources of the entire surrounding computation in replacement \(i\).
+In particular \(Q\) counts all public oracle evaluations by
+\(\mathcal A\) and \(\mathcal Z\) together, including those of other
+instances run by \(\mathcal Z\). A reduction pays its full running
+time \(T\), including internal oracle evaluations and local computation.
+For polynomially many replacements a common negligible bound gives
+negligible total error.
 
-All protocol packets are authenticated
-classical messages. A claimed packet is processed only in its specified
-phase. The proofs work on typed messages; the stated byte costs use
-canonical encodings. We write \(x\gets D\) for a sample from \(D\);
-sampling from a finite set is uniform.
+We give concrete bounds for the prescribed sampling laws. If a
+bounded implementation approximates a sampler, we add its statistical
+error for each use in the comparison. In particular a key test used
+in two games can incur this cost in both games.
+
+\paragraph{Interpreting the guarantee.}
+The ideal execution allows the simulator to overwrite any entries in
+the OT session, repeatedly and for any corruption set. This gives it
+no additional access to the private OT inputs. A programming call
+cannot change the selected strings, alter delivery, or write in another
+session. An application that needs oracle values fixed independently
+of the OT simulator should use a separate session identifier for them.
+
+The environment can still detect a poorly chosen write. Suppose it
+queries the digest of a fixed packet and saves a nonzero answer.
+If the simulator overwrites that digest with zero, a second query
+reveals the change with certainty. In the real execution the two
+answers always agree.
+
+The bound on \(d_C\) concerns the particular simulator we construct.
+It must hold even when the environment retains earlier quantum query
+results. Section~\ref{sec:sim-writes} describes how this simulator
+uses its programming access.
 
 \input{sections/ot-echo-protocol}
 \input{sections/ot-batch-protocol}
 
-\subsection{Four Rounds via Fiat--Shamir}
-Our implementation derives the check seed from the transcript. Write
-\(K\) for the receiver's first packet and \(L\) for the sender's encrypted-label
-body. Using separate session-local oracle domains, both parties compute
+\subsection{Fiat--Shamir Batch OT}\label{sec:fs}
+In interactive batch OT, the sender sends \(h\) and waits for \(\rho\)
+before it can compute the tags \(T\). We replace these two messages
+by a challenge that both parties derive from \(K\) and \(L\).
+We use two additional oracle domains in the same session,
 \[
- d=H_{\rm first}(K),\qquad h=H_{\rm bind}(L),\qquad
- \rho=H_{\rm FS}(d,h).
+ H_{\rm first}:(\mathcal K\times V^2)^N\longrightarrow\{0,1\}^t,\qquad
+ H_{\rm FS}:\{0,1\}^t\times\{0,1\}^t\longrightarrow\{0,1\}^s .
 \]
-The sender sends \(L\) and its check tags together in round two.
-The receiver recomputes \(\rho\) before checking the tags. The correction
-and masked payloads occupy rounds three and four. With the compact codec
-and 3,200 checks, the four packets total 647,741 bytes for 128 transfers.
-The security theorem below uses an independent receiver challenge. Extending
-it to this transcript-derived challenge requires accounting for a corrupt
-sender's choice among candidate bodies and for the simulator's quantum
-oracle queries.
+The receiver sends \(K\) as before. The sender constructs \(L\) and computes
+\[
+ d_1=H_{\rm first}(K),\qquad h=H_{\rm bind}(L),\qquad
+ \rho=H_{\rm FS}(d_1,h).
+\]
+With this \(\rho\), the sender computes the check columns, tweak and
+tags as in interactive batch OT. It sends \((L,T)\) in round two.
+The receiver checks the packet format and computes \(h\) directly
+from \(L\). There is no separate digest to verify. It derives the same
+\(\rho\) from \(K\) and \(h\), applies the tweak to its decrypted labels,
+and verifies the selected tags. The last two rounds are unchanged.
+\begin{rounds}
+\textbf{Fiat--Shamir batch OT}\quad \(S:M\in(\{0,1\}^\ell)^{n\times2},
+                  \quad R:\sigma\in\mathbb F_2^n\)
+\[
+\begin{array}{rcll}
+ R&\longrightarrow&S &K\\
+ S&\longrightarrow&R &L,\ T\\
+ R&\longrightarrow&S &\theta,\ u=\sigma+\pi(Bc)\quad[\text{all checks pass}]\\
+ S&\longrightarrow&R &\zeta,\ Y
+\end{array}
+\]
+\end{rounds}
+The first two packets can precede both private inputs. The receiver
+waits for \(\sigma\) before processing \((L,T)\) and sending the
+correction. The sender waits for \(M\) before answering the correction.
 
+After seeing \(K\), a dishonest sender can search over packets \(L\)
+for a favorable challenge before sending \((L,T)\).
+Section~\ref{sec:batch-security} bounds the effect of this search
+in terms of the check columns and the oracle lengths.
 \input{sections/ot-batch-security}
-\input{sections/ot-batch-compact}
 
-\section{Formalization and Scope}\label{sec:formal}
-The versioned artifact~\cite{QROMOTArtifact} gives the Lean declarations
-for both constructions. For the single transfer, Lean proves the real/ideal acceptance bound in
-\nolinkurl{EchoOT.Interactive.Packed.real_ideal}. Its single simulator
-dispatches on the static corruption set and retains the observer's joint
-quantum state. The endpoint uses the single-OT development's own
-execution semantics. The classical port steps agree with cslib's
-corruption router. A correspondence for whole quantum executions and a
-uniform polynomial-time implementation of the controllers remain open.
+\input{sections/ot-batch-lattice}
 
-For the batch, \texttt{batchOT\_realizes\_batch169\_compact\_mlwe}
-uses cslib's quantum-machine execution and its concrete
-\texttt{QRealizesUpTo} relation. The per-case corollaries in
-\nolinkurl{Final.Batch169.CompactConcrete} use the query counts in
-Theorem~\ref{thm:batch}. The simulator and reduction use compressed
-oracles to answer the same queries as the full random tables. The
-equivalence is exact for adaptive callers with a finite reference
-entangled with their input. The formal register layout allocates a block
-per address, and the support theorem bounds the number of occupied cells
-in each basis state. Lean counts calls to these operations. We account
-for their implementation below.
+\input{sections/ot-implementation}
 
-\paragraph{Running time of the batch simulation and reductions.}
-Let \(T\) bound the total number of oracle operations and activations,
-including those made by the reduction itself. Let \(w\) bound the bit
-lengths of the encoded addresses, answers, and packets. The online
-machines run the adversary and environment forward. Their additional
-classical work consists of sampling coins, encoding packets, performing
-ring arithmetic, and solving binary linear systems. In particular, the
-corrupt-sender simulator tests its own raw choice and so already has a
-passing representative whenever the checks accept. It tries the at most
-169 distinct row differences. For each difference it evaluates the two
-possible labels per check and uses Gaussian elimination on the resulting
-parity equations. The lattice distinguisher computes each pivot inverse
-by arithmetic modulo the defining polynomial. These procedures take
-polynomial time in the packet length and the numbers of rows and checks,
-including on abort paths.
+\section{Machine-Checked Security}\label{sec:formal}
 
-For the oracle simulation, store the occupied address--value pairs in
-sorted order in a quantum register. After \(t\) queries and reads the
-support bound permits \(t\) slots. A query reversibly looks up its
-address, applies the compressed-oracle operation to one value register,
-and restores the sorted representation~\cite{Zha,DFMS}. For the typed
-oracle, the address tag selects the answer format. Bit strings and
-tuples of field coefficients admit efficient uniform-state preparation
-using their binary or mixed-radix indices. Programmed points are tested
-by address comparison, and the fresh check-seed slice is routed by
-comparing the seed. The packet extractor scans the occupied slots
-coherently for the requested digest, computes the prescribed extraction
-outcome, and uncomputes its scratch space before reading that
-outcome~\cite[Theorem~4.3 and Appendix~B]{DFMS}. Each operation thus takes time
-polynomial in \(T\) and \(w\). With a fixed universal gate set, choosing
-the precision of each state preparation or gate approximation to give
-total error at most \(\delta\) adds \(\delta\) to the distinguishing bound
-and costs polynomial time in \(\log(1/\delta)\). Uniform classical draws
-from nonbinary intervals can likewise use capped rejection sampling
-with the probability of reaching a cap included in this error budget.
-This argument bounds the overhead for efficient callers. The concrete
-lattice advantage is evaluated at the running time of the resulting
-distinguisher.
+\subsection{The Formal Theorem}
+Fix a finite, publicly encoded set of session identifiers across
+all security parameters. Fix any session \(s\) in this set. All
+sessions share the oracle of Figure~\ref{fig:global-ro}.
 
-Our conclusions concern one session. Applying them inside an OT extension
-with many simultaneous sessions requires an appropriate composition
-theorem. Comparing the wire sizes in Table~\ref{tab:overview} at a
-common security level requires a concrete equality argument for the
-single OT and estimates of the plain-LWE and module-LWE advantages at
-the running times of the respective reductions.
+\begin{theorem}[Machine-checked security of Regev batch OT]\label{thm:lean}
+Let \(n=\kappa+1\). Assume decision LWE with the parameters and
+discrete Gaussian errors of Definition~\ref{def:fs-lwe} is hard
+for QPT tests with polynomial-size classical and quantum advice
+independent of the challenge. Then \(\Pi_{\rm FS}^{\rm Regev}(\kappa)\)
+is QPT and realizes \(\mathsf{Wrap}(\mathcal F_{\rm OT}^{n,n})\)
+with computational quantum UC security in the programmable global QROM.
+For every QPT adversary there exists one QPT simulator such that
+\(d_C(\kappa)\) is negligible for every QPT environment and every
+static corruption set \(C\subseteq\{S,R\}\).
+\end{theorem}
 
+The Lean theorem \nolinkurl{EchoOT.BatchOT.Global.M7.global_ot}
+uses CSLib's definition of global emulation,
+\nolinkurl{Computational.Global.EmulatesOn}. Both executions admit
+all QPT participants on the specified ports. The environment can
+start with quantum advice. Each call to the adversary sends a
+classical word, lends \(n\) qubits and returns \(n\) bits.
+\nolinkurl{M7.gaussian_global_ot} allows general control ports with
+polynomially bounded replies.
+
+\subsection{Quantum UC in CSLib}
+We added private quantum registers to CSLib's UC machines.
+A caller may lend registers during a call. With classical participants,
+the distribution of the environment's output bit agrees with
+classical UC~\cite{CSLibQuantumUC}. Our global oracle supports
+coherent queries and authenticated writes~\cite{CSLibGlobalQPT}.
+Lean checks that the wrapper forwards writes under the functionality's
+identity and leaves the OT state unchanged.
+
+We also formalized polynomial-time execution. The LWE test receives
+one matrix challenge and must answer quantum queries spanning sessions
+with different write histories. Lean bounds the work of generating
+the quantum operations, evaluating the simulated oracle and applying
+the recorded writes. It also proves that the bounded error sampler
+approximates the untruncated Gaussian modulo \(q\) to negligible
+statistical distance.
+
+\subsection{Scope and Reproduction}
+\begin{center}
+\small
+\begin{tabular}{@{}l l@{}}
+\toprule
+Result & Scope of verification\\
+\midrule
+Regev batch OT & Global quantum UC security and QPT bounds in Lean.\\
+General row encryption & Paper proof for all admissible families (Theorem~\ref{thm:fs}).\\
+Module-LWE profiles & Lean reductions for 128 OTs. Paper bounds for 128 and 256 OTs.\\
+Single-transfer echo & Lean simulation bound in a separate model. Global proof sketch in \S\ref{sec:echo-security}.\\
+\bottomrule
+\end{tabular}
+\end{center}
+Theorem~\ref{thm:lean} establishes emulation. A general quantum
+composition theorem for authenticated global setup remains open in CSLib.
+The benchmark timings and estimates of lattice attack costs lie outside
+the formal theorem.
+
+We used Lean 4.37.0-rc2 with revisions \texttt{c915cb0af4da} of
+the OT artifact~\cite{QROMOTArtifact} and \texttt{26a8d4351c8e}
+of our CSLib extension~\cite{CSLibGlobalQPT}.
+\nolinkurl{lean-uc/VerifyM07.lean} checks the theorem and audits
+the axioms of imported OT and CSLib declarations.
+
+\clearpage
 \begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\bibitem{ZhaQRF} M.~Zhandry. How to construct quantum random functions.
+In \emph{FOCS}, 2012.
 \bibitem{QROMOTArtifact} P.~Rindal. Batched oblivious transfer in the QROM:
 Lean proofs and C++ implementation. GitHub repository
-\texttt{ladnir/qrom-ot}, version~0.1.0, 2026.
+\texttt{ladnir/qrom-ot}, 2026.
 \bibitem{ForneyGMD} G.~D.~Forney, Jr. Generalized minimum distance decoding.
 \emph{IEEE Transactions on Information Theory} 12(2), 125--131, 1966.
 \bibitem{Finner} H.~Finner. A generalization of H\"older's inequality and some
@@ -423,11 +955,20 @@ A framework for efficient and composable oblivious transfer. CRYPTO, 2008.
 P.~Mateus, and L.~Sousa. ROTed: Random oblivious transfer for embedded
 devices. IACR Transactions on Cryptographic Hardware and Embedded
 Systems, 2021(4).
+\bibitem{ABKK} A.~Agarwal, J.~Bartusek, D.~Khurana, and N.~Kumar.
+A new framework for quantum oblivious transfer. EUROCRYPT, 2023.
+IACR ePrint 2022/1191.
+\bibitem{libOTe} P.~Rindal and contributors. libOTe: an efficient,
+portable and cross-platform oblivious transfer library. Software,
+revisions \texttt{d26929c9} (KyberOT) and \texttt{63d7b5f4} (BadMasMuk).
 \bibitem{MR} D.~Masny and P.~Rindal. Endemic oblivious transfer.
 ACM CCS, 2019. IACR ePrint 2019/706.
 \bibitem{BMM} S.~Badrinarayanan, D.~Masny, and P.~Mukherjee.
 Efficient and tight oblivious transfer from PKE with tight multi-user
 security. ACNS, 2022. IACR ePrint 2022/415.
+\bibitem{Sund} E.~Sund. Towards oblivious transfer in the quantum random
+oracle model. Master's thesis, Norwegian University of Science and
+Technology, 2024.
 \bibitem{BJ} J.~Bartusek and J.~Januzelli. Natural barriers to quantum
 extraction: on the post-quantum (in)security of (O)EKE and Masny--Rindal OT.
 arXiv:2609.39844, 2026.
@@ -446,18 +987,80 @@ Post-quantum key exchange---a new hope. USENIX Security, 2016.
 \bibitem{DFM} J.~Don, S.~Fehr, and C.~Majenz.
 The measure-and-reprogram technique 2.0: multi-round Fiat--Shamir and more.
 CRYPTO, 2020.
+\bibitem{GHHM} A.~B.~Grilo, K.~H\"ovelmanns, A.~H\"ulsing, and
+C.~Majenz. Tight adaptive reprogramming in the QROM. ASIACRYPT, 2021.
 \bibitem{DFMS} J.~Don, S.~Fehr, C.~Majenz, and C.~Schaffner.
 Online-extractability in the quantum random-oracle model. EUROCRYPT, 2022.
 \bibitem{Zha} M.~Zhandry. How to record quantum queries, and applications
 to quantum indifferentiability. CRYPTO, 2019.
+\bibitem{CFHL} K.-M.~Chung, S.~Fehr, Y.-H.~Huang, and T.-N.~Liao.
+On the compressed-oracle technique, and post-quantum security of proofs
+of sequential work. EUROCRYPT, 2021. Full version, arXiv:2010.11658.
 \bibitem{BDFLSZ} D.~Boneh, \"O.~Dagdelen, M.~Fischlin, A.~Lehmann,
 C.~Schaffner, and M.~Zhandry. Random oracles in a quantum world.
 ASIACRYPT, 2011.
+\bibitem{CanettiUC} R.~Canetti. Universally composable security: A new
+paradigm for cryptographic protocols. FOCS, 2001.
+\bibitem{Canetti2020} R.~Canetti. Universally composable security.
+Journal of the ACM, 67(5), Article 28, 2020.
+\bibitem{CDPW} R.~Canetti, Y.~Dodis, R.~Pass, and S.~Walfish.
+Universally composable security with global setup. TCC, 2007.
+\bibitem{BCHTZ} C.~Badertscher, R.~Canetti, J.~Hesse, B.~Tackmann,
+and V.~Zikas. Universal composition with global subroutines:
+Capturing global setup within plain UC. TCC, 2020.
+\bibitem{CanettiRabin} R.~Canetti and T.~Rabin.
+Universal composition with joint state. CRYPTO, 2003.
 \bibitem{UnruhUC} D.~Unruh. Universally composable quantum multi-party
 computation. EUROCRYPT, 2010.
-\bibitem{CSLibQuantumUC} P.~Rindal. Quantum machines, quantum ports and
-the quantum UC security game. \texttt{cslib-frontier}, pull request
-10474, revision \texttt{e44fb9f2}, 2026.
-Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.Reduction}.
+\bibitem{CSLibExec} K.~Seth. UC execution with static corruptions.
+\texttt{cslib-frontier}, revision \texttt{c0db57f067}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Execution}.
+\bibitem{CSLibGlobal} S.~Schlesinger and P.~Schoppmann.
+UC with global setup.
+\texttt{cslib-frontier}, revision \texttt{c0db57f067}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.GlobalSetup}.
+\bibitem{CSLibJoint} K.~Seth. Universal composition with joint state.
+\texttt{cslib-frontier}, revision \texttt{c0db57f067}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.JointState}.
+\bibitem{CSLibQuantumUC} P.~Rindal. Quantum machine execution.
+\texttt{cslib-frontier}, pull request 13347, revision \texttt{02a7c317a5}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.Execution}.
+\bibitem{CSLibAuth} P.~Rindal. Authenticated access to global setups
+under composition. \texttt{cslib-frontier}, pull requests 16486 and
+16493, revision \texttt{b01dc0525e}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.GlobalSetup.Authenticated}.
+\bibitem{CSLibGlobalQPT} P.~Rindal. Computational quantum UC and
+programmable global quantum random oracles.
+\texttt{ladnir/cslib-frontier}, revision \texttt{26a8d4351c8e}, 2026.
+Modules \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.ComputationalGlobal},
+\nolinkurl{Quantum.ProgrammableRO} and \nolinkurl{Quantum.ProgrammingWrapper}.
+\bibitem{CJS} R.~Canetti, A.~Jain, and A.~Scafuro.
+Practical UC security with a global random oracle. ACM CCS, 2014.
+\bibitem{CDGLN} J.~Camenisch, M.~Drijvers, T.~Gagliardoni,
+A.~Lehmann, and G.~Neven. The wonderful world of global random
+oracles. EUROCRYPT, 2018.
+\bibitem{LR} A.~Lysyanskaya and L.~N.~Rosenbloom.
+Universally composable \(\Sigma\)-protocols in the global
+random-oracle model. TCC, 2022.
+\bibitem{CanettiChen} R.~Canetti and M.~Chen. Universally composable
+succinct vector commitments and applications. Cryptology ePrint
+Archive, Paper 2025/1103, 2025.
+\bibitem{CSLibRO} P.~Rindal. Authenticated programming of a shared
+classical random oracle. \texttt{cslib-frontier}, pull request 16500,
+revision \texttt{c0db57f067}, 2026.
+Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Constructions.UCGlobalSetup.ProgrammableRO}.
 \end{thebibliography}
+
+\appendix
+\input{sections/ot-batch-estimates}
+
+\clearpage
+\input{sections/ot-batch-regev}
+\input{sections/ot-batch-growing-proof}
+
+\clearpage
+\input{sections/ot-batch-profile-bounds}
+
+\Needspace{26\baselineskip}
+\input{sections/ot-echo-cost}
 \end{document}

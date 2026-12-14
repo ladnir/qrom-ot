@@ -1,0 +1,88 @@
+\section{The Regev Instantiation}\label{sec:batch-regev}\label{app:regev}
+
+For the asymptotic result we encrypt each label one bit at a time
+using Regev encryption~\cite{Regev}. We use independent binary checks
+and let the number of extra rows grow with the security parameter.
+The four packets are the same as in Section~\ref{sec:fs}.
+
+\begin{center}
+\setlength{\fboxsep}{8pt}%
+\noindent\fbox{\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+\setlength{\parskip}{4pt}
+\begin{definition}[Fiat--Shamir batch OT with Regev encryption]\label{def:fs-lwe}
+For \(\kappa\ge1\), define \(\Pi_{\rm FS}^{\rm Regev}(\kappa)\) by
+instantiating the protocol of Section~\ref{sec:fs} as follows.
+
+\textbf{Batch dimensions.}
+Transfer \(n=\kappa+1\) strings of length \(\ell=n\). The number of
+rows \(N\), label length \(k\) and number of checks \(m\) are
+\[
+ N=n+\kappa,\qquad k=\kappa+6+N,\qquad m=6(\kappa+5+2N).
+\]
+
+\textbf{Checks and output matrix.}
+Let \(\pi\) return the first label bit. Take
+\(\mathcal W=(\mathbb F_2^N)^m\) and \(\mathsf{Cols}\) to be the
+identity, so \(H_{\rm checks}(\rho)\) gives \(m\) independent uniform
+columns for each fresh challenge. The receiver samples the seed
+\(\theta\) uniformly in \(\mathbb F_2^{n\times\kappa}\) and sets
+\(B_\theta=[I_n\mid\theta]\).
+
+\textbf{Oracle lengths.}
+Use \(\nu=n\) bits per address pad. In place of the common length
+\(s\) in Section~\ref{sec:ot-batch-protocol}, use \(2\kappa\) bits
+for the packet salt \(\eta\), \(n\) bits for the output salt \(\zeta\)
+and \(t\) bits for the challenge \(\rho\). Both digests \(d_1,h\) have
+\(t\) bits, where
+\[
+ p=2\kappa+2Nk,\qquad t=2\kappa+p+4.
+\]
+
+\textbf{LWE parameters.}
+Use dimension \(n\), modulus \(q\) and sample count \(r_{\rm LWE}\) with
+\[
+ w=10+4\lceil\log_2(n+1)\rceil,\qquad q=2^w,\qquad
+ r_{\rm LWE}=(n+1)w+4n .
+\]
+Let \(\chi_n\) be the law modulo \(q\) of an integer \(z\) drawn with
+probability proportional to \(\exp(-\pi z^2/(4n)^2)\).
+Fix a strict polynomial-time sampler returning integers of magnitude
+at most \(4n^2+3\) whose law modulo \(q\) has negligible statistical
+distance from \(\chi_n\).
+
+\textbf{Row keys.}
+In row \(i\), let \(A=H_{\rm row}(i)\) be uniform in
+\(\mathbb Z_q^{r_{\rm LWE}\times n}\). Draw \(x\gets\mathbb Z_q^n\)
+and sample the \(r_{\rm LWE}\) entries of \(e\) independently with
+the fixed sampler. Compute \(P=Ax+e\) over \(\mathbb Z_q\) and return
+\(P\) and the secret key \(x\). The shared parameter and offsets are empty.
+
+For the BMM encoding in round one, represent each coordinate of \(P\)
+by \(w\) bits and use the group \(\mathcal K=\mathbb F_2^{w r_{\rm LWE}}\).
+Thus the parties apply and remove the public-key offset by XOR.
+Encryption interprets the recovered key as a vector over \(\mathbb Z_q\).
+
+\textbf{Encryption.}
+For each bit \(\mu\) of each branch label, draw a fresh uniform
+\(v\in\{0,1\}^{r_{\rm LWE}}\). Using that branch's key \(P\), compute
+\[
+ (\alpha,\beta)=(A^\top v,\ P^\top v+\mu q/2).
+\]
+The head contains the vectors \(\alpha\) for branch zero followed by those
+for branch one. Each branch tail contains its scalars \(\beta\) in the
+same bit order. Every tuple of these dimensions over \(\mathbb Z_q\)
+passes the format check.
+
+\textbf{Decryption.}
+For each pair \((\alpha,\beta)\) on the chosen branch, output one if the
+residue of \(\beta-x^\top\alpha\) modulo \(q\) lies in \([q/4,3q/4)\) and
+zero otherwise. Concatenate the bits in label order.
+\end{definition}
+\end{minipage}}
+\end{center}
+
+\paragraph{Correctness.}
+For an honest ciphertext, \(\beta-x^\top\alpha=\mu q/2+e^\top v\bmod q\).
+Since \(v\) is binary, \(\lvert e^\top v\rvert\le
+r_{\rm LWE}(4n^2+3)<q/4\). Thus every selected label decrypts
+correctly.

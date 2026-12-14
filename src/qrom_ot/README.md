@@ -1,10 +1,10 @@
 # Base OT implementations
 
-The four-round Fiat-Shamir implementation transfers 128 chosen 16-byte strings per session. The library has separate sender and receiver objects. Only byte packets cross the boundary. The caller supplies a fresh shared session identifier and an authenticated transport with message boundaries.
+The four-round Fiat-Shamir implementation transfers 128 or 256 chosen 16-byte strings per session. The library has separate sender and receiver objects. Only byte packets cross the boundary. The caller supplies a fresh shared session identifier and an authenticated transport with message boundaries.
 
 | Implementation | Transfer | Setup and proof scope |
 |---|---|---|
-| [Fiat-Shamir compact batch](batch.hpp) | 128 chosen strings, 4 messages, 647,741 bytes | Default compact benchmark. Both parties derive the 3,200 checks from the first packet and the encrypted-label body. The QROM reduction for this variant remains open. |
+| [Fiat–Shamir correlated-label batch](batch.hpp) | 128 or 256 chosen strings, 4 messages | Both lattice profiles implement the [session-local QROM construction](../../lean-uc/EchoOT/BatchOT/General/Certified.lean). The parties derive 3,200 or 4,608 checks from the first packet and the encrypted-label body. |
 | [Interactive correlated-label batch](batch.hpp) | 128 chosen strings, 6 messages, 768,770 bytes | Implements the concrete rank-two module-LWE protocol. BLAKE3 XOF instantiates all session-local oracle domains by default. |
 | [Correlated-label batch, soft decoder](compact_rows.hpp) | 128 chosen strings, 6 messages, 647,525 bytes | Rank two over the degree-512 ring with modulus 9,901. Uses the shorter ciphertext and BCH decoder of the compact-batch theorem. |
 | [Common-challenge echo](echo.hpp) | 1 chosen string, 4 messages, 68,073 bytes plus the proof | Packed plain-LWE encryption and the full protocol around a required external common-plaintext NIZK. The library supplies the statement and witness relation. The test uses a private ideal-proof registry. |
@@ -42,9 +42,11 @@ Outputs out = r.finish(payload);
 
 Choice bit `j` is bit `j % 8` of byte `j / 8`. Receiver output `out[j]` equals `messages[j][choice_bit_j]`. Instances are single-use. A protocol error ends the session. The four compact FS packets occupy 455,117, 188,462, 32 and 4,130 bytes. Run `qrom_ot_bench batch-compact 25` for FS or `qrom_ot_bench batch-compact-interactive 25` for the six-round experiment. The interactive call order is `start, commit, challenge, open, correct, deliver, finish`. The reference codec is the constructor default. Its six interactive packet sizes in order are 543,504, 52, 34, 221,018, 32, and 4,130 bytes. For the smaller profile, pass `Profile::compact` as the second argument to **both** constructors. Its packet sizes are 455,117, 52, 34, 188,160, 32 and 4,130 bytes. Setup matrices are derived locally. Transport framing, session identifiers and authentication are external.
 
+For 256 transfers, use `Sender256`, `Receiver256`, `Messages256` and `Choices256`. Both endpoints use the same four-round call sequence as FS-128. The new domain prefixes are `qrom-ot/batch297/v1` (reference) and `qrom-ot/batch297/v2` (compact).
+
 ### Encoding the local oracle
 
-Each reference batch oracle input begins with the ASCII string `qrom-ot/batch169/v1` including its terminating NUL, the 32 session bytes, and the NUL-terminated domain. The following fields have fixed lengths within each domain. Row and check indices are unsigned 16-bit little endian, a branch or slot is one byte, and field coefficients are 16-bit little endian. All bit vectors are least-significant-bit first.
+Each 128-transfer reference batch oracle input begins with the ASCII string `qrom-ot/batch169/v1` including its terminating NUL, the 32 session bytes, and the NUL-terminated domain. The following fields have fixed lengths within each domain. Row and check indices are unsigned 16-bit little endian, a branch or slot is one byte, and field coefficients are 16-bit little endian. All bit vectors are least-significant-bit first.
 
 | Domain | Remaining input fields, in order |
 |---|---|
@@ -53,7 +55,7 @@ Each reference batch oracle input begins with the ASCII string `qrom-ot/batch169
 | `A`, `DU`, `F` | row index for `A`; no index for `DU`; row, branch, 72-byte address for `F`. Append a 32-bit little-endian block counter starting at zero. Read 2,048 XOF bytes per counter and reject 16-bit words ≥65,437. |
 | `H` | row, branch, encoded key offset, 72-byte pad |
 | `bind` | complete opening packet body (excluding check bits) |
-| `checks`, `tweak` | the 34-byte receiver challenge. For `checks`, read 1,989 little-endian 64-bit words and replace each zero by one. For `tweak`, clear the low bit. |
+| `checks`, `tweak` | the 34-byte receiver challenge. For `checks`, read one little-endian 64-bit word per check (1,989 interactive, 3,200 at FS-128, or 4,608 at FS-256) and replace each zero by one. For `tweak`, clear the low bit. |
 | `bit` | 34-byte opening salt, receiver challenge, check index, slot, 34-byte mixed label. Use the low bit of the first output byte. |
 | `out` | fresh 34-byte output salt, output index, slot, 34-byte mixed label. Read 16 bytes. |
 
@@ -135,3 +137,49 @@ The packed input magnitudes are bounded by $\sqrt{2}\cdot32718$ and $\sqrt{2}\cd
 $$3\cdot256^2\cdot2\cdot32718\cdot66\,\big((1+32u)^{32}-1\big)<0.194.$$
 
 The native differential test compares every coefficient to signed 64-bit integer convolution under all four IEEE rounding directions. It covers dense random inputs, maximal coefficients, negacyclic wraparound, and both output lengths.
+
+### Reproducing the manuscript comparison
+
+The four batch modes, MR19 and the fresh-exponent curve baseline each use 33 fresh sessions on logical CPU 2 of the i7-13700H. Discard the first session. The two role times are separate medians. Run these commands consecutively from the repository root on Linux. The MR19 harness reads the historical KyberOT sources from a local libOTe clone. The Ristretto255 harness uses libsodium 1.0.18. All three harnesses check the 128 selected messages on every trial.
+
+```sh
+mkdir -p measurements
+bash tools/bench-profiles.sh 2 build measurements
+bash tools/bench-mr19-kyber.sh ../libOTe 2 measurements/mr19.csv
+cc -std=gnu11 -O3 -march=native tools/bench-bmm-ristretto.c -lsodium -o build/bmm-ristretto
+taskset -c 2 build/bmm-ristretto > measurements/bmm.csv
+```
+
+The manuscript data are in `output/impl-*-i7-13700h.csv`, `output/mr19-kyber-i7-13700h.csv` and `output/bmm-ristretto-i7-13700h.csv`. The Edwards25519 shared-key entry is a wire count from libOTe.
+
+## One 256-transfer batch or two 128-transfer batches
+
+Each layout transfers 256 chosen 16-byte strings. One FS-256 session generates 297 encrypted rows and 4,608 checks. Two independent FS-128 sessions generate 338 rows and 6,400 checks. The table counts application packet bodies in both directions. The timing columns give separate medians across two runs of 40 paired trials on logical CPU 2 of the i7-13700H, using native Release code, BLAKE3, and in-memory delivery. Each trial runs both layouts sequentially on the same input messages and choices with fresh protocol randomness. The harness varies the execution order, discards two warmups per layout, and verifies every output after timing. Timing starts at the receiver's first protocol call and ends when it recovers the payloads. Network latency, endpoint construction, and application input generation are excluded.
+
+| Profile | Layout | Sender bytes | Receiver bytes | Sender ms | Receiver ms | Total ms |
+|---|---|---:|---:|---:|---:|---:|
+| Compact | 2 × 128 | 385,184 | 910,298 | 53.40 | 53.13 | 106.70 |
+| Compact | 1 × 256 | 338,352 | 799,885 | 47.80 | 47.91 | 97.10 |
+| Reference | 2 × 128 | 450,900 | 1,087,072 | 27.25 | 34.85 | 62.17 |
+| Reference | 1 × 256 | 396,042 | 955,216 | 24.37 | 30.37 | 54.81 |
+
+Reproduce with `taskset -c 2 build/qrom_ot_bench compare-fs 40`. All timings use a single thread. [First run](../../output/fs256-compare-i7-13700h.csv) · [Second run](../../output/fs256-compare-i7-13700h-repeat.csv)
+
+### Lattice estimate at 297 rows
+
+The native reductions use a single rank-two MLWE challenge with five ring samples per row. The estimator models rotations as generic scalar equations. Rank two and degree 512 give dimension 1,024. Reserving two of the 1,485 ring samples for normal form leaves 759,296 scalar samples. With Sage 10.6, lattice-estimator revision `1d5c3f5c2365ea41c536805626d3f937c4412e55`, and the ADPS16 quantum cost model, the base-two work estimates were:
+
+| Profile | Primal uSVP | Primal BDD | Optimized dual | Clean-equation screen, ignoring polynomial overhead |
+|---|---:|---:|---:|---:|
+| Compact, q = 9,901 | 165.89 | 166.63 | 150.65 | 133.69 |
+| Reference, q = 65,437 | 153.44 | 154.44 | 146.62 | 153.44 |
+
+The last column repeats the paper's additional scalar sensitivity check. For compact it attains its minimum on the tested grid at 840 guessed error-free equations, down from 134.16 bits with 169 rows. For reference the minimizing grid point guesses zero equations. These work estimates are heuristic and do not establish a lower bound on MLWE advantage. [All estimator results](../../output/batch-256-lwe.jsonl)
+
+With the pinned estimator on `PYTHONPATH`, run the two jobs serially from the repository root:
+
+```sh
+attacks=usvp,bdd,dual-fit,zero-screen,gb,bkw,dual-hybrid,dual
+sage -python tools/estimate_batch_retune.py 9901 11/2 3 --raw-rows 297 --attacks "$attacks"
+sage -python tools/estimate_batch_retune.py 65437 2 3 --raw-rows 297 --attacks "$attacks"
+```

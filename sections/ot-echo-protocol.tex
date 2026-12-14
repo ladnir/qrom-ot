@@ -1,202 +1,278 @@
 \section{One Transfer by a Common-Challenge Echo}
 \label{sec:echo-ot}
 
-The receiver chooses \(b\in\{0,1\}\). The sender holds
-\(M_0,M_1\in\{0,1\}^{\ell}\). Before sending either payload, the
-sender encrypts one random challenge on both branches and proves
-that the plaintexts agree. The receiver decrypts its branch and
-returns the challenge. In the security proof, sending a different
-challenge on each branch lets the simulator read the receiver's
-effective choice directly from its reply.
+Consider a single OT. The sender holds two strings \(M_0,M_1\), and
+the receiver wants \(M_b\) for a private bit \(b\). In MR19~\cite{MR} the
+receiver sends an encoding of two public keys \(p_0,p_1\) and keeps
+the secret key for \(p_b\). The sender can immediately encrypt each
+\(M_i\) under \(p_i\). A simulator facing a corrupt receiver has a
+problem at precisely this point. It must choose which string to
+request from ideal OT, and the receiver has already sent its last
+message.
 
-\paragraph{Encryption.}
-We use Regev's random-subset encryption~\cite{Regev} with a larger
-plaintext alphabet, as in Bendlin et al.~\cite{BDOZ}. Each ciphertext
-column encrypts one \(g\)-bit symbol with an independent binary subset.
-Let \(q\) be prime, \(F=\mathbb F_q\), and \(A\) a uniform
-matrix in \(F^{N\times n}\) from a reserved public setup domain.
-Let \(\chi\) be efficiently samplable with integer support in
-\([-B,B]\), and let \(g\ge1\) be the number of bits per symbol.
-For security parameter \(\lambda\), take \(m\ge\lambda\) and
-\[
-   D=\lfloor q/2^g\rfloor,\qquad 2NB<D,\qquad
-   N\ge(n+1)\log_2 q+6\lambda.
-\]
-For \(x\in\{0,1\}^u\), put \(c_u=\lceil u/g\rceil\). Form the
-column vector \(z_u(x)\in\{0,\ldots,2^g-1\}^{c_u}\) by packing
-successive groups of \(g\) bits little-endian, appending high zero
-bits to the last group. For \(p\in F^N\) and
-\(Y\in\{0,1\}^{N\times c_u}\), define
-\[
-   \mathsf{Enc}_p^u(x;Y)=(A^\top Y,\ p^\top Y+D z_u(x)^\top).
-\]
-On a correctly shaped \((U,V)\), the decoder
-\(\mathsf{Dec}_s^u\) computes \(V-s^\top U\), rounds each entry
-to the nearest of \(0,D,\ldots,(2^g-1)D\) in cyclic distance
-modulo \(q\), and breaks ties toward the smaller index. It unpacks
-the indices and returns the first \(u\) bits. If \(p=As+e\) and
-\(\|e\|_\infty\le B\), each error coordinate of \(e^\top Y\)
-has magnitude at most \(NB<D/2\). Thus decryption succeeds for
-every binary choice of encryption coins, including coins chosen
-by a malicious prover.
+Our protocol \(\Pi_{\rm echo}\) gives the receiver one more message.
+Before sending either string, the sender encrypts a fresh challenge
+\(r\) under both keys. The receiver decrypts its ciphertext and
+echoes the result. Either choice gives the sender the same reply,
+\(r\). A dishonest sender could instead encrypt a different challenge
+on each branch and learn the choice from the echo. We therefore
+require the sender to prove in zero knowledge that the two ciphertexts
+encrypt the same challenge.
 
-\subsection{The Four-Round Protocol}
-Use an independent session-tagged random oracle \(H:F^N\to F^N\)
-with quantum access. A draw from a finite set written \(\gets\)
-is independent and uniform, and \(\chi^N\) is the product error
-distribution. Both parties check types, canonical encodings and
-message order. A failed verification stops the receiver. A withheld packet suspends progress.
+The very strategy that the proof rules out for a dishonest sender
+lets the simulator extract the choice. It encrypts independent
+challenges \(r_0,r_1\) and simulates the proof. If the echo matches
+only \(r_i\), the simulator requests \(M_i\) and can finish the
+transfer without rewinding. The key to the argument is that one
+branch hides its plaintext well enough to change both the challenge
+and the eventual payload on that branch.
+
+\subsection{The Four-Round Protocol}\label{sec:echo-protocol}
+We write the protocol in terms of the encryption algorithms
+\(\mathsf{KeyGen},\mathsf{Enc},\mathsf{Dec}\) with public parameters
+\(\mathsf{pp}\). Public keys lie in an additive group \(\mathcal K\).
+For a \(u\)-bit plaintext, \(\mathsf{Enc}_p^u\) takes coins from
+\(\mathcal Y_u\). The challenge has \(m\) bits and each message has
+\(\ell\) bits. Section~\ref{sec:echo-security} instantiates these
+algorithms from LWE.
+
+Let \(H:\mathcal K\to\mathcal K\) denote the MR19 domain of
+\(\mathcal G_{\rm QRO}\) in this session. Both parties check types,
+canonical encodings and message order. A rejected packet ends the
+exchange. A withheld packet leaves it pending.
+
 \begin{enumerate}
-\item The receiver forms the two MR19 addresses so that its chosen
-branch reconstructs a public key with a known secret. Both parties
-can reconstruct the two public keys from the addresses.
+\item \emph{Encode the keys.}
+On input \(b\), the receiver generates one key pair and chooses the
+addresses \(t_0,t_1\) so that the reconstructed key \(p_b\) equals
+its public key \(p\).
 \[
 \begin{aligned}
- R:\quad &s\gets F^n,\quad e\gets\chi^N,\quad
- t_{1-b}\gets F^N,\quad t_b=As+e-H(t_{1-b}),\\
+ R:\quad &(p,\mathbf s)\gets\mathsf{KeyGen}(\mathsf{pp}),\quad
+ t_{1-b}\gets\mathcal K,\quad t_b:=p-H(t_{1-b}),\\
  R\to S:\quad &(t_0,t_1)\quad\text{if }t_0\ne t_1,\quad\text{else abort},\\
- S,R:\quad &p_i=t_i+H(t_{1-i})\quad(i=0,1).
+ S,R:\quad &p_i:=t_i+H(t_{1-i})\quad(i=0,1).
 \end{aligned}
 \]
 The sender rejects equal addresses.
 
-\item The sender encrypts the same fresh challenge twice with
-independent coins and supplies a proof for those exact ciphertexts.
-Let \(I\) bind the protocol version, session identifier, public
-parameters and lengths, \(A,(t_i,p_i,C_i)_{i=0,1}\). For
-\(C_i=(U_i,V_i)\) the verifier derives the relation
+\item \emph{Send a common challenge.}
+The sender encrypts \(r\) twice with independent coins, obtaining
+\(C_0,C_1\). The public
+statement \(I\) contains the protocol version, session identifier,
+\(\mathsf{pp}\), \(m,\ell\) and \((t_i,p_i,C_i)_{i=0,1}\).
+The proof binds both ciphertexts to the same \(r\) through the relation
 \[
-\begin{aligned}
  \mathcal R(I;r,Y_0,Y_1)=1
- \quad\Longleftrightarrow\quad
- &r\in\{0,1\}^m,\quad Y_0,Y_1\in\{0,1\}^{N\times c_m},\\
- &U_i=A^\top Y_i,\quad
- V_i=p_i^\top Y_i+D z_m(r)^\top\quad(i=0,1).
-\end{aligned}
+ \iff
+ \begin{cases}
+ r\in\{0,1\}^m,\quad Y_0,Y_1\in\mathcal Y_m,\\
+ C_i=\mathsf{Enc}_{p_i}^m(r;Y_i)\quad(i=0,1).
+ \end{cases}
 \]
 \[
 \begin{aligned}
  S:\quad &r\gets\{0,1\}^m,\quad
- Y_i\gets\{0,1\}^{N\times c_m},\quad C_i=\mathsf{Enc}_{p_i}^m(r;Y_i),\\
+ Y_i\gets\mathcal Y_m,\quad C_i:=\mathsf{Enc}_{p_i}^m(r;Y_i)
+ \quad(i=0,1),\\
  &\pi\gets\mathsf{Prove}(I;r,Y_0,Y_1),\\
  S\to R:\quad &(C_0,C_1,\pi).
 \end{aligned}
 \]
 
-\item The receiver verifies the common-plaintext proof and returns
-the decryption on its chosen branch.
+\item \emph{Echo the challenge.}
+The receiver reconstructs \(I\) from the transcript and verifies the
+proof before returning any decryption.
 \[
  R:\quad \mathsf{Verify}(I,\pi)=1\ \text{or abort},\qquad
- v=\mathsf{Dec}_{s}^{m}(C_b),\qquad R\to S:\quad v .
+ v:=\mathsf{Dec}_{\mathbf s}^{m}(C_b),\qquad R\to S:\quad v .
 \]
 
-\item A correct echo authorizes payload delivery. The sender encrypts
-its two inputs with fresh coins, and the receiver decrypts its branch.
+\item \emph{Transfer the strings.}
+The sender checks the echo before encrypting its inputs. It needs
+\(M_0,M_1\) only at this step.
 \[
 \begin{aligned}
  S:\quad &v=r\ \text{or abort},\quad
- Z_i\gets\{0,1\}^{N\times c_\ell},\quad
- T_i=\mathsf{Enc}_{p_i}^{\ell}(M_i;Z_i)\quad(i=0,1),\\
+ Z_i\gets\mathcal Y_\ell,\quad
+ T_i:=\mathsf{Enc}_{p_i}^{\ell}(M_i;Z_i)\quad(i=0,1),\\
  S\to R:\quad &(T_0,T_1),\qquad
- R:\quad \mathsf{output}\ \mathsf{Dec}_s^\ell(T_b).
+ R:\quad \mathsf{output}\ \mathsf{Dec}_{\mathbf s}^\ell(T_b).
 \end{aligned}
 \]
-The protocol ends at this output.
 \end{enumerate}
 
 \begin{rounds}
-\textbf{Single OT}\quad \(S:(M_0,M_1)\in(\{0,1\}^{\ell})^2,\quad R:b\in\{0,1\}\)
+\textbf{Single OT \(\Pi_{\rm echo}\)}\quad \(S:(M_0,M_1)\in(\{0,1\}^{\ell})^2,\quad R:b\in\{0,1\}\)
 \[
 \begin{array}{rcll}
  R&\longrightarrow&S &(t_0,t_1)\\
  S&\longrightarrow&R &(C_0,C_1,\pi)\\
- R&\longrightarrow&S &v=\mathsf{Dec}_{s}^{m}(C_b)\quad[\mathsf{Verify}=1]\\
+ R&\longrightarrow&S &v=\mathsf{Dec}_{\mathbf s}^{m}(C_b)\quad[\mathsf{Verify}=1]\\
  S&\longrightarrow&R &(T_0,T_1)\quad[v=r]\\
- &&R &: \mathsf{Dec}_{s}^{\ell}(T_b)
+ &&R &: \mathsf{Dec}_{\mathbf s}^{\ell}(T_b)
 \end{array}
 \]
 \end{rounds}
 
-\subsection{The Equality Argument}
-Use a noninteractive argument for the relation \(\mathcal R\) in the
-second message. Write \(L_{\mathcal R}=\{I:\exists w,\ \mathcal R(I;w)=1\}\)
-with \(w=(r,Y_0,Y_1)\). The prover and verifier are efficient. They
-use a proof domain of the session-local quantum random oracle independent
-of the MR19 domain. The following requirements concern one proof.
+\subsection{Security of the Echo}\label{sec:echo-security}
+The two corruption cases ask different things of encryption.
+Against a corrupt sender, the proof must guarantee that either
+choice gives the same echo, even when the sender chooses the
+encryption coins. Against a corrupt receiver, at least one key must
+hide its plaintext, even when the receiver chooses both addresses
+after querying the global oracle.
+
+\subsubsection{Encryption from LWE}\label{sec:echo-lwe}
+We use Regev's random-subset encryption~\cite{Regev} with a larger
+plaintext alphabet, as in Bendlin et al.~\cite{BDOZ}. Each ciphertext
+column encrypts one \(g\)-bit symbol with an independent binary subset.
+
+\begin{definition}[Admissible echo parameters]\label{def:echo-parameters}
+For security parameter \(\lambda\), let \(n,N,\ell,g,m\) be positive
+integers and \(q\) a prime, with \(n,N,\ell,g,m,\log q\) polynomially
+bounded in \(\lambda\). Here \(n\) is the LWE dimension, \(N\)
+the number of samples, and \(m\) the challenge length in bits.
+Let \(\chi\) be an efficiently samplable integer distribution
+supported on \([-B,B]\). Put \(F=\mathbb F_q\) and
+\(D=\lfloor q/2^g\rfloor\). We require
+\[
+   m\ge\lambda,\qquad 2NB<D,\qquad
+   N\ge(n+1)\log_2 q+6\lambda.
+\]
+\end{definition}
+
+Both parties obtain the uniform matrix \(A:=H_{\rm mat}(0)\in F^{N\times n}\)
+from \(\mathcal G_{\rm QRO}\) in the OT session. The public parameters
+\(\mathsf{pp}\) consist of \(A\) and the parameters of
+Definition~\ref{def:echo-parameters}. We use separate purpose tags for
+the matrix, the MR19 encoding and the equality proof.
+Set \(\mathcal K:=F^N\). Key generation samples
+\(\mathbf s\gets F^n\) and \(e\gets\chi^N\), then returns
+\((p,\mathbf s)\) with \(p:=A\mathbf s+e\).
+
+For \(x\in\{0,1\}^u\), put \(c_u=\lceil u/g\rceil\). Form the
+column vector \(z_u(x)\in\{0,\ldots,2^g-1\}^{c_u}\) by packing
+successive groups of \(g\) bits little-endian, appending high zero
+bits to the last group. Set
+\(\mathcal Y_u:=\{0,1\}^{N\times c_u}\). For \(p\in\mathcal K\)
+and \(Y\in\mathcal Y_u\), define
+\[
+   \mathsf{Enc}_p^u(x;Y)=(A^\top Y,\ p^\top Y+D z_u(x)^\top).
+\]
+For secret key \(\mathbf s\in F^n\) and a correctly shaped \((U,V)\),
+the decoder \(\mathsf{Dec}_{\mathbf s}^u\) computes
+\(V-\mathbf s^\top U\), rounds each entry
+to the nearest of \(0,D,\ldots,(2^g-1)D\) in cyclic distance
+modulo \(q\), and breaks ties toward the smaller index. It unpacks
+the indices and returns the first \(u\) bits. If \(p=A\mathbf s+e\) and
+\(\|e\|_\infty\le B\), each error coordinate of \(e^\top Y\)
+has magnitude at most \(NB<D/2\). Thus decryption succeeds for
+every binary choice of encryption coins, including coins chosen
+by a malicious prover.
+
+\subsubsection{The Equality Argument}
+Suppose the simulator convinces a corrupt receiver to accept two
+encryptions of different challenges. The receiver can send the proof
+to the environment, which can verify it without involving the simulator.
+The proof simulator must therefore work with the same oracle that the
+environment has been querying since the start of the execution.
+
+\begin{definition}[Equality argument for \(\Pi_{\rm echo}\)]\label{def:echo-argument}
+Let \((\mathsf{Prove},\mathsf{Verify})\) be an efficient noninteractive
+argument for the round-two relation \(\mathcal R\) of
+Section~\ref{sec:echo-protocol}. Write
+\(L_{\mathcal R}=\{I:\exists w,\ \mathcal R(I;w)=1\}\), where
+\(w=(r,Y_0,Y_1)\). The algorithms use a dedicated proof domain of
+\(\mathcal G_{\rm QRO}\). We require the following properties for one
+proof against QPT observers with the access of Section~\ref{sec:authenticated}.
 \begin{enumerate}
-\item \emph{Completeness.} On an honest statement and witness, the
+\item \emph{Completeness.} On a valid statement and witness, the
 verifier accepts the honest proof except with probability
 \(\epsilon_{\rm cmp}\).
-\item \emph{Adaptive soundness.} Give an efficient quantum prover access
-to the real proof oracle. It may choose \((I,\pi)\) after its queries
-and the preceding OT messages. The probability that
+\item \emph{Adaptive soundness.} A prover may choose \((I,\pi)\)
+after its oracle queries and the first OT packet. With the proof
+domain unmodified, the probability that
 \(\mathsf{Verify}(I,\pi)=1\) and \(I\notin L_{\mathcal R}\) is at most
-\(\epsilon_{\rm snd}\). The corrupt-sender simulator obtains its echo
-by decryption with a known key.
-\item \emph{Online zero knowledge.} Fix one polynomial-time simulator
-that receives only the public statement and access to its programmable
-local proof oracle. It returns a proof string for every well-formed
-\(I\), including a pair of encryptions of different challenges.
-For every efficient quantum observer, compare two executions with the
-same prefix. The prefix may query the oracles and select a valid
-\((I,w)\) adaptively. In the first execution the observer receives
-\(\mathsf{Prove}(I;w)\). In the second it receives the simulator's output
-on \(I\). The observer retains its quantum workspace, continues the OT
-interaction, and can query the current oracles and run public verification.
-The absolute difference in its final acceptance probabilities is at most
-\(\epsilon_{\rm zk}\). The simulator runs forward from the live prefix
-and may program only the proof domain. For a split pair the reduction
-uses the same total simulator on both sides of its ciphertext comparison.
-The indistinguishability requirement applies on true statements.
+\(\epsilon_{\rm snd}\). This must hold also when the OT simulator
+programs the MR19 entries used to generate the first packet.
+\item \emph{Online zero knowledge.} There is one straight-line QPT
+simulator \(\mathsf{Sim}_{\rm eq}\) that takes only \(I\) as input.
+It may program the proof domain of this session through the wrapper
+of Section~\ref{sec:programming-wrapper}. It returns a proof string
+on every well-formed \(I\), including encryptions of different challenges.
+
+The observer may query the global oracle before choosing a valid
+\((I,w)\). It receives either \(\mathsf{Prove}(I;w)\) or
+\(\mathsf{Sim}_{\rm eq}(I)\), retains its quantum state, and continues
+with access to the resulting global oracle. Its final acceptance
+probabilities differ by at most \(\epsilon_{\rm zk}\).
 \end{enumerate}
+\end{definition}
 
+Zero knowledge compares the two proofs only on true statements.
+The OT reduction first simulates the proof of a true statement.
+It then changes one ciphertext, running the same \(\mathsf{Sim}_{\rm eq}\)
+on both sides of that change.
 
-\subsection{Security of the Echo}\label{sec:echo-security}
-Write \(K=q^N\) for the size of the address space and
-\(\delta=2^{-\lambda}\). Let \(Q_1\) bound the number of query layers
-in the receiver's first-round prefix. For scheduled controllers with
-at most \(e\) environment activations, \(a\) adversary activations and
-\(J\) instructions per activation, the formal bound uses
-\(Q_1=(2e+a+1)(J+4)\) and \(Q_*=(2e+a+2)(J+4)\).
-Put \(f(Q)=2Q\sqrt{2/K}+1/K\). We use standard decisional
-LWE~\cite{Regev} with a uniform secret in \(F^n\) and \(N\) samples
-with error law \(\chi\). Let \(\eta_S\) and \(\eta_P\) be the
-distinguishing advantages of the corrupt-sender and passive reductions,
-respectively, on one such instance.
-The proof-system errors refer to the tests in the corresponding
-hybrids, including their oracle queries and continuations.
-Let \(c_{\rm fail}\) be the sum of the honest proof failure
-probabilities for the two possible choice orientations.
+\subsubsection{Security Bound}
+Let \(Q_1\) bound the number of global queries through a corrupt
+receiver's submission of the first packet. Let \(Q_*\) bound the
+queries before the simulator programs the first packet for a corrupt
+sender. Both counts include the adversary and environment, starting
+before the OT inputs arrive. A query spanning several sessions counts
+once. Write \(K=q^N\), \(\delta=2^{-\lambda}\) and
+\(f(Q)=2Q\sqrt{2/K}+1/K\).
 
-\paragraph{Delivery in the Lean theorem.}
-The echo formalization uses the \(k=1\) selection rule of
-Figure~\ref{fig:ideal-ot} with a different delivery interface.
-The scheduler sees when the receiver starts and when delivery is ready.
-A sender input alone leaves the status at \(\mathsf{waiting}\).
-Only a corrupt sender can abort before release. Once the receiver has
-chosen and the sender has supplied its strings or aborted, the scheduler
-can release the result, which the receiver can collect once.
+Let \(\eta_S,\eta_P\) be the distinguishing advantages of the
+corrupt-sender and passive reductions, respectively, on one decisional
+LWE instance~\cite{Regev}. Each test distinguishes \((A,A\mathbf s+e)\)
+from \((A,u)\) for \(\mathbf s\gets F^n\), \(e\gets\chi^N\), \(u\gets F^N\).
+The test supplies the challenge matrix as \(H_{\rm mat}(0)\) from
+initialization. Its running time includes the entire simulation.
 
-\begin{theorem}[Single-session echo]\label{thm:echo}
-Under the spacing and dimension conditions above, the four-round
-protocol admits one straight-line simulator with the following
-acceptance gaps under the delivery rules above:
+\begin{theorem}[Quantum UC bound for \(\Pi_{\rm echo}\)]\label{thm:echo}
+With the LWE encryption of Section~\ref{sec:echo-lwe} and
+under Definitions~\ref{def:echo-parameters} and~\ref{def:echo-argument},
+\(\Pi_{\rm echo}\) realizes \(\mathsf{Wrap}(\mathcal F_{\rm OT}^{1,\ell})\)
+in the programmable global QROM with at most one static corruption.
+For each QPT adversary, one straight-line QPT simulator achieves the
+following concrete quantum UC bounds for every QPT environment.
 \begin{align*}
  d_R &\le \epsilon_{\rm zk}+(2Q_1+1)^4\,2^{-(4\lambda+2)}
                       +2(c_m+c_\ell)\delta+2^{1-m},\\
  d_S &\le \eta_S+\epsilon_{\rm snd}+2 f(Q_*),\\
- d_\varnothing &\le \eta_P+c_{\rm fail}+K^{-1}
+ d_\varnothing &\le \eta_P+2\epsilon_{\rm cmp}+K^{-1}
                               +2c_\ell\delta+2^{-2\lambda}.
 \end{align*}
 \end{theorem}
 
-\paragraph{Extracting a corrupt receiver's choice.}
+\begin{proof}[Proof sketch]
+The simulator runs the adversary and supplies the packets of the
+honest parties. It uses \(\mathsf{Status}\) to learn when inputs arrive.
+It waits for an honest sender's inputs before producing the last
+packet, even if the echo has already arrived. It releases an honest
+receiver's output only upon delivery of a valid final packet. A withheld
+packet leaves the output pending, and a rejection causes an abort.
+
+In each hybrid a public query acts on the whole address register.
+The projection onto the MR19 domain commutes with evaluation, since
+evaluation preserves the address. Thus a query applies the MR19
+oracle on that subspace and the remaining oracle on its orthogonal
+complement. We count the entire query even if only a small part of its
+amplitude lies in the MR19 domain. Writes by other sessions can change
+the complementary action but never the MR19 entries of this session.
+
+\smallskip\noindent\emph{Corrupt receiver.}
 In the real protocol both ciphertexts carry the same \(r\), so a
 correct echo alone tells the simulator nothing about the choice. The simulator
 instead encrypts independent challenges \(r_0,r_1\gets\{0,1\}^m\).
-It simulates the equality proof. If the reply matches exactly one
-\(r_i\), it requests \(M_i\) from ideal OT and encrypts \(M_i\) on
-branch \(i\) and \(0^\ell\) on the other branch. Otherwise it aborts.
+It runs \(\mathsf{Sim}_{\rm eq}\) on the resulting statement. If
+the reply matches exactly one \(r_i\), it submits \(\mathsf{Choose}(i)\).
+Once both inputs are present, it calls \(\mathsf{Deliver}\) and
+\(\mathsf{Poll}\) to obtain \(M_i\). It encrypts \(M_i\) on branch
+\(i\) and \(0^\ell\) on the other branch. An ambiguous or incorrect
+echo causes an abort.
 For this change to preserve the receiver's view, it suffices that one
 branch hide both the change of challenge and the change of payload.
 
@@ -234,73 +310,57 @@ echo \(r_{1-h}\) and deliver the same visible payload on that branch.
 These two events together cost at most \(2^{1-m}\). The simulator
 learns the branch from the echo without measuring an oracle query.
 
-\paragraph{Corrupt sender.}
-Upon learning that the receiver has started, the simulator prepares two
-distinct random addresses and programs their cross-address oracle entries.
-First embed one normal public key and one uniform key. Fresh-address
-reprogramming and the address-collision event cost \(f(Q_*)\).
-Replace the uniform key by a second normal key under the same matrix at
-cost \(\eta_S\). In the resulting experiment the simulator generates both
-secrets. If a proof verifies, soundness ensures a common challenge
-except with probability \(\epsilon_{\rm snd}\). The worst-case decoding
-inequality then makes the branch-zero decryption a valid echo for
-either choice. The simulator decrypts both final ciphertexts and
-submits the resulting pair to the ideal sender port. Total decryption
-gives an effective message even for adversarial payloads of valid shape.
-There is a second timing cost: the environment may query between the
-honest choice and the next activation of the simulator. Moving the
-two private writes to that activation costs at most another \(f(Q_*)\).
+\smallskip\noindent\emph{Corrupt sender.}
+The simulator learns that the receiver has started, but learns
+nothing about \(b\). It samples distinct uniform \(t_0,t_1\) and
+generates two key pairs \(p_i=A\mathbf s_i+e_i\). Before releasing
+\((t_0,t_1)\), it sends one write through the wrapper,
+\[
+ H(t_1):=p_0-t_0,\qquad H(t_0):=p_1-t_1.
+\]
+The sender now reconstructs exactly the two generated keys.
 
-\paragraph{Neither party corrupt.}
+To justify the write, first retain the honest key \(p_b\) and use a
+uniform key for \(p_{1-b}\). The receiver's first packet remains
+private until release, so we may defer its generation to that point.
+Resample the oracle answer at the fresh uniform address \(t_{1-b}\).
+Then \(t_b=p_b-H(t_{1-b})\) is uniform. Discard the collision
+\(t_b=t_{1-b}\) and resample the answer at \(t_b\) as well.
+This gives precisely the write above with one uniform key.
+
+For each resampling, exchange the old and fresh answers in the
+analysis. We can then keep the final table fixed and change only
+the answers used in the earlier queries. The first address is uniform
+on \(K\) points and the second on the remaining \(K-1\), independently
+of those queries. Each earlier query therefore has expected squared
+amplitude at most \(1/(K-1)\) on the changed address. Changing its
+answer perturbs the state vector by at most twice the norm on that
+address. Summing over queries and charging the collision costs at most
+\(4Q_*/\sqrt{K-1}+1/K\le 2f(Q_*)\), including queries
+between the receiver's input and the simulator's next activation.
+
+Replace \(p_{1-b}\) by another LWE key at cost \(\eta_S\). The
+reduction still uses \(\mathbf s_b\) for decryption, so it needs no secret
+for its challenge key. Except with probability \(\epsilon_{\rm snd}\),
+an accepting proof implies that both decryptions give the same
+challenge by Definition~\ref{def:echo-parameters}. The simulator may
+therefore echo the decryption under \(\mathbf s_0\). On delivery of the final
+packet it submits
+\(\mathsf{Offer}(\mathsf{Dec}_{\mathbf s_0}^{\ell}(T_0),
+                 \mathsf{Dec}_{\mathbf s_1}^{\ell}(T_1))\)
+and calls \(\mathsf{Deliver}\). The decoder returns a string for every
+correctly shaped ciphertext, even one chosen by a malicious sender.
+
+\smallskip\noindent\emph{Neither party corrupt.}
 Couple the delivered message to the ideal selection using worst-case
-correctness. Charge an initial address collision and failure of the
-honest proof. Substitute a uniform key for the selected normal key at
+correctness. Charge \(K^{-1}\) for an initial address collision and
+at most \(\epsilon_{\rm cmp}\) for proof failure in each of the real
+and simulated transcripts. Substitute a uniform key for the selected LWE key at
 cost \(\eta_P\). The address distribution now hides the choice. Sample
 the common challenge and its proof honestly. Replacing both payload
 ciphertexts by uniform arrays costs at most \(2c_\ell\delta\) on
 hiding keys, plus the probability of an exceptional key on either
-branch. The second-moment estimate above implies the looser bound
-\(2^{-2\lambda}\) used here for that event. The simulated public
-transcript can now be generated before learning either payload.
-
-\paragraph{Parameters for one OT.}
-For Table~\ref{tab:overview} we use \(m=\ell=\lambda=128\), a uniform
-secret in \(\mathbb F_q^{1152}\), and independent errors uniform on
-\(\{-1,0,1\}\). At the prime \(q=1567931\), the statistical hiding
-bound gives \(N=24498\). The small errors let us pack five bits per
-symbol with a 21-bit modulus: \(2NB=48996<\lfloor q/32\rfloor=48997\).
-
-We evaluated the finite-sample plain-LWE instance with
-\texttt{lattice-estimator} (revision \texttt{1d5c3f5c}) and the ADPS16
-quantum sieving cost model~\cite{APS,ADPS}. The estimated base-two
-work exponents are \(137.3\) for primal uSVP, \(138.0\) for primal
-BDD, and \(133.1\) for a dual
-hybrid attack with an optimized sample count. These estimates price
-attacks at constant success probability. Theorem~\ref{thm:echo} retains
-the LWE distinguishing advantage at the reduction's actual running time.
-The prototype uses an earlier parameter set with \(n=128\), for which
-the primal attack reaches the estimator's minimum block size of 40.
-
-\paragraph{Communication for one OT.}
-At \(n=1152\) we have \(g=5\) and \(c_m=c_\ell=26\).
-Encode each field element in 21 bits and round each packet up to whole
-bytes. Let \(|\pi|\) be the encoded proof length in bytes.
-\begin{center}
-\begin{tabular}{@{}lr@{}}
-\toprule
-Packet & Bytes\\
-\midrule
-Two addresses & 128{,}615\\
-Two challenge ciphertexts and the proof & \(157{,}385+|\pi|\)\\
-Echo & 16\\
-Two payload ciphertexts & 157{,}385\\
-\midrule
-Total & \(443{,}401+|\pi|\)\\
-\bottomrule
-\end{tabular}
-\end{center}
-The addresses contain \(2N\) field elements. Each ciphertext pair
-contains \(2(n+1)\cdot26\) field elements. These figures assume the
-public matrix and oracle setup are already available and exclude framing. At these dimensions, with a first-round query bound
-\(Q_1=2^{80}\), the receiver-case loss beyond \(\epsilon_{\rm zk}\) is at
-most \(107\cdot 2^{-128}\).
+branch. The second-moment estimate implies the looser bound
+\(2^{-2\lambda}\) for that event. The simulator can now generate
+the public transcript without knowing either payload or the choice.
+\end{proof}

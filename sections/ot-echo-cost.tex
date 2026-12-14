@@ -1,0 +1,40 @@
+\section{Cost of the Single-Transfer Echo Protocol}\label{sec:echo-cost}
+For the echo protocol of Section~\ref{sec:echo-ot} we return to
+the notation of Definition~\ref{def:echo-parameters}. Here \(n\)
+is the LWE dimension and \(N\) counts samples. Take
+\(n=1152\), \(m=\ell=\lambda=128\), a uniform secret in \(\mathbb F_q^n\)
+and independent errors uniform on \(\{-1,0,1\}\). With \(q=1567931\)
+and \(N=24498\), we can pack five bits per symbol since
+\(2NB=48996<\lfloor q/32\rfloor=48997\). At \(Q_1=2^{80}\), the
+receiver bound in Theorem~\ref{thm:echo} is at most
+\(\epsilon_{\rm zk}+107\cdot 2^{-128}\).
+
+For this plain-LWE instance the estimated work exponents are
+\(137.3\) for primal uSVP, \(138.0\) for primal BDD and \(133.1\)
+for a dual hybrid attack. The communication figures in Table~\ref{tab:overview}
+are analytical for this construction.
+
+\paragraph{Communication.}
+Each field element occupies 21 bits. The two addresses contain \(2N\)
+elements. Each ciphertext pair contains \(2(n+1)c_m\) elements since
+\(c_m=c_\ell=26\). Rounding each packet up to whole bytes gives
+the following costs, with \(|\pi_{\rm ZK}|\) denoting the length of
+the common-plaintext proof in bytes.
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Packet & Bytes\\
+\midrule
+Two addresses & 128{,}615\\
+Two challenge ciphertexts and the proof & \(157{,}385+|\pi_{\rm ZK}|\)\\
+Echo & 16\\
+Two payload ciphertexts & 157{,}385\\
+\midrule
+Total & \(443{,}401+|\pi_{\rm ZK}|\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+Repeating the echo protocol 128 times costs 56,755,328 bytes even
+before adding the proofs. Most of that cost comes from the plain-LWE
+addresses and ciphertexts. The batch protocols change the encryption
+scheme and replace the 128 equality proofs with one set of checks.

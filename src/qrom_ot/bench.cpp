@@ -65,6 +65,79 @@ void batch_trial(unsigned trial,batch::Profile profile,bool fs) {
     std::cout << '\n';
 }
 
+struct BatchTiming {
+    std::size_t sender_bytes = 0, receiver_bytes = 0;
+    double sender_ms = 0, receiver_ms = 0;
+
+    void add(const BatchTiming& other) {
+        sender_bytes += other.sender_bytes;
+        receiver_bytes += other.receiver_bytes;
+        sender_ms += other.sender_ms;
+        receiver_ms += other.receiver_ms;
+    }
+};
+
+// Match batch_trial's timing boundaries. Each endpoint pair has a fresh
+// session and fresh protocol coins. Check every selected payload after timing.
+template<class Sender, class Receiver, class Choices, class Messages>
+BatchTiming time_fs(batch::Profile profile, const Choices& choice, const Messages& messages) {
+    batch::Session sid;
+    randomize(sid);
+    Sender sender(sid,profile);
+    Receiver receiver(sid,profile);
+    const auto t0=Clock::now();
+    auto keys=receiver.start_fs();
+    const auto t1=Clock::now();
+    auto response=sender.respond(keys);
+    const auto t2=Clock::now();
+    auto correction=receiver.correct(response,choice);
+    const auto t3=Clock::now();
+    auto payload=sender.deliver(correction,messages);
+    const auto t4=Clock::now();
+    auto outputs=receiver.finish(payload);
+    const auto t5=Clock::now();
+    for (unsigned i=0;i<outputs.size();++i)
+        if (outputs[i]!=messages[i][(choice[i/8]>>(i%8))&1])
+            throw std::runtime_error("FS batch comparison produced incorrect output");
+    return {response.size()+payload.size(),keys.size()+correction.size(),
+            elapsed(t1,t2)+elapsed(t3,t4),elapsed(t0,t1)+elapsed(t2,t3)+elapsed(t4,t5)};
+}
+
+void compare_fs(unsigned trials) {
+    std::cout << "trial,profile,layout,sender_bytes,receiver_bytes,sender_ms,receiver_ms,total_ms\n";
+    for (std::uint64_t run=0;run<std::uint64_t(trials)+2;++run) {
+        batch::Messages256 messages;
+        batch::Choices256 choices;
+        randomize(messages);
+        randomize(choices);
+        std::array<batch::Messages,2> split_messages;
+        std::array<batch::Choices,2> split_choices;
+        for (unsigned h=0;h<2;++h) {
+            std::copy_n(messages.begin()+h*128,128,split_messages[h].begin());
+            std::copy_n(choices.begin()+h*16,16,split_choices[h].begin());
+        }
+        for (unsigned p=0;p<2;++p) {
+            const bool compact=(p^(run&1))==0;
+            const auto profile=compact ? batch::Profile::compact : batch::Profile::reference;
+            for (unsigned order=0;order<2;++order) {
+                const bool large=((order+(run/2)+unsigned(compact))%2)==0;
+                BatchTiming v;
+                if (large) {
+                    v=time_fs<batch::Sender256,batch::Receiver256>(profile,choices,messages);
+                } else {
+                    for (unsigned h=0;h<2;++h)
+                        v.add(time_fs<batch::Sender,batch::Receiver>(profile,split_choices[h],split_messages[h]));
+                }
+                if (run>=2)
+                    std::cout << run-2 << ',' << (compact ? "compact" : "reference") << ','
+                              << (large ? "1x256" : "2x128") << ',' << v.sender_bytes << ','
+                              << v.receiver_bytes << ',' << v.sender_ms << ',' << v.receiver_ms
+                              << ',' << v.sender_ms+v.receiver_ms << '\n';
+            }
+        }
+    }
+}
+
 void pvw_trial(unsigned trial) {
     batch::Block m0,m1;
     randomize(m0);
@@ -91,7 +164,7 @@ void pvw_trial(unsigned trial) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc!=3) throw std::invalid_argument("usage: qrom_ot_bench batch[-compact][-interactive]|pvw TRIALS");
+        if (argc!=3) throw std::invalid_argument("usage: qrom_ot_bench batch[-compact][-interactive]|compare-fs|pvw TRIALS");
         unsigned trials;
         std::string_view arg(argv[2]);
         auto [end,error]=std::from_chars(arg.begin(),arg.end(),trials);
@@ -108,6 +181,8 @@ int main(int argc, char** argv) {
 #endif
             std::cout << '\n';
             for (unsigned i=0;i<trials;++i) batch_trial(i,scheme=="batch" ? batch::Profile::reference : batch::Profile::compact,!interactive);
+        } else if (scheme=="compare-fs" && !interactive) {
+            compare_fs(trials);
         } else if (scheme=="pvw" && !interactive) {
             std::cout << "trial,crs_bytes,sender_bytes,receiver_bytes,crs_ms,sender_ms,receiver_ms\n";
             for (unsigned i=0;i<trials;++i) pvw_trial(i);

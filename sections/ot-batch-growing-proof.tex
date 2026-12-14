@@ -1,0 +1,68 @@
+\subsection{Applying the General Bound}\label{sec:growing-proof}
+Definition~\ref{def:fs-lwe} gives the following parameters for
+Theorem~\ref{thm:fs}.
+\[
+ d=\kappa,\quad \nu=s_\zeta=n,\quad s_\eta=2\kappa,\quad
+ s_\rho=t=2\kappa+p+4,\quad p=2\kappa+2Nk .
+\]
+Honest decryption is exact, so \(\epsilon_{\rm dec}=0\).
+
+\paragraph{Linear maps.}
+For any two nonzero vectors, their inner products with a uniform
+binary column are either identical uniform bits or independent
+uniform bits. Thus~\eqref{eq:column-test} holds with \(M=m\).
+The independent uniform entries of \(U=\theta\) give the required
+law of \(U^\top w\) for each nonzero \(w\).
+
+\paragraph{Packet search.}
+Since \((7/8)^6<1/2\), the choices of \(k,m\) give
+\[
+ N2^{1-k}+\binom{2^N}{2}(7/8)^m\le 2^{-\kappa-4}=:\alpha.
+\]
+The two means in~\eqref{eq:fs-search} are bounded by
+\(\mu=2^t\alpha=2^{p+\kappa}\) and \(1\). Take
+\[
+ v=p+\kappa,\qquad J=2\mu+v,\qquad
+ v'=2t+\kappa,\qquad J'=2+v'.
+\]
+Both ratios in~\eqref{eq:fs-search} are at most \(1/2\), so each
+exception costs at most \(2^{-\kappa}\). Since \(v\le\mu\),
+\[
+ e_{\rm FS}(Q)\le 3\alpha(2+v')(2Q+1)^2+2^{1-\kappa}.
+\]
+This is negligible for polynomial \(Q\). The exponentially large
+cutoff \(J\) only counts table entries in the analysis.
+
+\paragraph{Hiding a row.}
+Fix \(A\) and the sibling key. For a uniform target key \(P\), the
+maps \(v\mapsto P^\top v\) are universal on binary vectors. Two distinct
+vectors differ by a unit in some coordinate, even over \(\mathbb Z_{2^w}\).
+The leakage \(A^\top v\) takes at most \(q^n\) values.
+The leftover hash bound with this leakage gives mean squared distance
+at most \(q^{n+1}2^{-r_{\rm LWE}}=2^{-4n}\) from replacing the second
+component by a uniform scalar. Indeed, condition on each head value
+and bound squared variation by \(q\) times the excess collision
+probability. Averaging the conditional collision probability of \(v\)
+counts at most \(q^n\) nonempty fibers, each contributing
+\(2^{-r_{\rm LWE}}\). Translation by \(\mu q/2\) preserves the bound.
+The sibling uses independent coins. Summing the distances for the
+\(k\) bits before squaring gives \(\tau\le k2^{-2n}\) for a whole tail.
+
+\paragraph{Public keys.}
+In each public-key comparison, replace one row at a time. Embed the
+decision-LWE matrix as that row's public parameter from the beginning
+of the execution, so even the earliest public queries use it.
+The test generates the other rows itself. A uniformly chosen hybrid index loses
+a factor \(N\). If \(\delta_n\) bounds the statistical error of
+one scalar sample and \(\eta_C^{\rm LWE}\) is the advantage of the
+resulting decision-LWE test, we may take
+\[
+ \epsilon_{\mathrm{pk},C}\le
+ N\bigl(\eta_C^{\rm LWE}+r_{\rm LWE}\delta_n\bigr)
+\]
+with exact hybrid-index sampling. A capped sampler for the index
+adds only negligible error. The decision-LWE assumption in Section~\ref{sec:fs-bound}
+makes both key terms negligible.
+
+These estimates verify admissibility, so Theorem~\ref{thm:fs}
+applies to \(\Pi_{\rm FS}^{\rm Regev}(\kappa)\).

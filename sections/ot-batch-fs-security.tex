@@ -1,0 +1,185 @@
+\emph{Corrupt receiver.}
+To read the choice from the correction, the simulator arranges
+for both branches of row \(i\) to encode the same uniform label
+\(r_i\) after the tweak. It needs the challenge before encrypting.
+On receiving \(K\), it draws a uniform digest \(h\), computes
+\(\rho=H_{\rm FS}(H_{\rm first}(K),h)\) and encrypts
+\(r_i+aG(\rho)\) on branch \(a\). It includes a fresh salt in \(L\)
+and sets \(H_{\rm bind}(L):=h\) before sending \((L,T)\).
+For each check it hashes the known mixed label for its slot and
+chooses an independent uniform bit for the other slot.
+
+Given a well-formed correction \((\theta,u)\), the simulator computes
+\[
+            \hat\sigma=u+\pi(Br).
+\]
+It submits \(\hat\sigma\) to ideal OT and masks the returned messages
+at the known labels. It samples the other ciphertexts uniformly.
+Extraction works even if the receiver never decrypts a label.
+
+To compare with the real execution, first run the receiver inside
+the interactive protocol. Derive the challenge internally from the
+digest using the caller's hash tables and expose only \((L,T)\).
+This reproduces the four-round transcript exactly.
+
+Now draw \(h\) first and assign it to the honest salted opening.
+With the challenge fixed, change the encrypted labels one row at
+a time. Lemma~\ref{lem:fresh-row} bounds how well the receiver can
+bias both reconstructed keys. In the analysis choose the cheaper
+branch to change. Translate the uniform base label to keep the other
+plaintext fixed, then pass through the public replacement of
+Definition~\ref{def:batch-row}. This costs two comparisons per row.
+Program \(h\) at the new opening just before sending it. Finally
+replace the unused tags and masks by independent uniform values.
+
+Combining the digest, hash and row estimates of
+Appendix~\ref{app:switches} gives, for every \(c>0\),
+\begin{equation}\label{eq:receiver-bound}
+ d_R \le \frac{4Q}{2^{s_\eta/2}}
+       + \frac{4Q}{2^{s_\zeta/2}} + \frac{2Q}{2^{(k-1)/2}}
+       + 2N\left[c+L(Q)\left(\frac{\tau}{2\sqrt c}
+                         +\sqrt{\frac{Q}{2^\nu}}\right)^2\right],
+\end{equation}
+where \(L(0)=1\) and \(L(Q)=(4Q-2)(1+Q(Q-1))\) for \(Q\ge1\).
+Only the analysis uses \(c\). For \(Q\ge1\), use \(L(Q)\le4Q^3\)
+and \((a+b)^2\le2a^2+2b^2\). The cost per row, twice the bracket
+in~\eqref{eq:receiver-bound}, is at most
+\[
+ 2c+4Q^3\tau^2/c+16Q^4/2^\nu
+ \;=\;6Q^{3/2}\tau+16Q^4/2^\nu
+ \qquad(c=Q^{3/2}\tau).
+\]
+For \(\tau=0\) take the limit as \(c\) decreases to zero.
+The cutoff lets us charge the probability of hitting an occupied
+address directly, while taking a square root of the cubic loss on
+the squared hiding error.
+
+\emph{Corrupt sender.}
+The simulator needs both secret keys in each row to decrypt the
+sender's response. It generates both key pairs and samples \(K\)
+and all inner addresses \(z_{i,a}\) independently and uniformly.
+To make the sender reconstruct the generated keys \(P_{i,a}\),
+it solves the first-round equations for the oracle answers,
+\[
+ H_{i,a}(t_i,d_{i,a}) := z_{i,a}\oplus d_{i,1-a},
+ \qquad F_{i,a}(z_{i,a}) := P_{i,a}-t_i .
+\]
+It submits all \(4N\) assignments in one atomic write before releasing \(K\).
+
+First prescribe these answers at initialization with an honest
+key on the selected branch and a uniform key on the other. This
+preserves the real joint law. On the selected branch the uniform
+\(F\)- and \(H\)-answers make \(t_i\) and the opposite pad uniform.
+Solving for the answers reverses this sampling. On the other branch
+the uniform inner address and key supply independent uniform answers.
+
+The test \(\mathcal T_S\) generates the selected keys and places
+its challenge on the unselected branches. Only the selected secrets
+are needed to run the receiver. Switching the unselected keys to
+honest keys costs \(\epsilon_{\mathrm{pk},S}\). Now we can generate
+both key pairs and retain both secrets. The packet and table are
+independent of \(b\). Delaying the write until release of \(K\)
+costs at most \(2Q/2^{\nu/2}\), since an earlier hit requires
+guessing a fresh pad or inner address (Appendix~\ref{app:switches}).
+
+How much of \(b\) does acceptance reveal? Write \(c(b)\) for the
+tweaked labels and \(\delta_i\) for the XOR of the two decrypted
+labels in row \(i\) and \(G(\rho)\). Even after the sender searches
+over openings, Lemma~\ref{lem:fs-packet} bounds the following event
+by \(e_{\rm FS}(Q)\). Either some \(\delta_i=0\), or two passing
+choices disagree on rows whose differences span a nonzero element
+of \(\ker\pi\).
+
+Outside this event, the passing choices form an affine space
+whenever any choice passes. Fix a passing \(b_*\) and group rows
+by their difference \(\delta_i\). Any other passing choice can
+differ from \(b_*\) only within one group with common difference
+\(\delta\) satisfying \(\pi(\delta)=1\). Indeed, a difference with
+slot bit zero or the sum of two distinct differences with slot bit
+one would give a nonzero element of \(\ker\pi\). If two choices
+changed different groups, comparing them to each other would give
+the same contradiction.
+
+For a shift \(\xi\) supported on that group, the mixed label in
+check \(j\) changes from \(x_j=a_j^\top c(b_*)\) to
+\[
+           a_j^\top c(b_*+\xi)=x_j+(a_j^\top\xi)\delta.
+\]
+If \(x_j+\delta\) fails the opposite tag, the check imposes
+\(a_j^\top\xi=0\). Otherwise it imposes no constraint.
+These homogeneous equations define a subspace
+\(W_0\) of shifts, and the passing set is \(b_*+W_0\).
+For a singleton take \(W_0=\{0\}\).
+
+If \(W_0\) has codimension \(h_0\), a uniform raw choice passes with
+probability \(2^{-h_0}\). The fresh output matrix fails to have full
+rank on \(W_0\) only if \(B^\top w=(w,U^\top w)\in W_0^\perp\) for
+some \(w\ne0\). For each of the at most \(2^{h_0}-1\) candidate vectors
+the first \(n\) bits specify \(w\), and \(U^\top w\) is uniform on \(d\)
+bits. The joint probability of passing and rank failure is at most
+\(2^{-h_0}(2^{h_0}-1)2^{-d}\le2^{-d}\).
+
+The simulator samples \(b\) uniformly and runs the receiver's checks,
+so a selective abort has the correct probability. On acceptance it
+uses \(b\) as \(b_*\). For each group with \(\pi(\delta)=1\), it
+uses Gaussian elimination to find a nonzero solution to the check
+equations. Only one group can supply such a shift, and full rank
+guarantees one exists since \(n\ge1\). If the search fails, the
+simulator may abort. The packet and rank terms cover this event.
+
+Draw \(B\) as in the protocol. For a uniform \(\xi\in W_0\),
+\(\pi(Bc(b_*+\xi))=\pi(Bc(b_*))+B\xi\). Full rank makes \(B\xi\) uniform,
+so the correction is uniform for every ideal choice.
+With \(z_j=(Bc(b))_j\), every passing choice
+gives the same label \(z_j+(v+\pi(z_j))\delta\) whenever its output slot
+is \(v\). Thus the simulator can send uniform \(u\), unmask both
+messages using slots \(a+u_j\) for \(a=0,1\), and offer the pairs to
+ideal OT. This reproduces the selected output even when the sender
+chooses its last packet as a function of \(u\). The simulator
+preserves pending deliveries and aborts on malformed packets.
+
+Adding the key switch, the delayed write, the packet search
+and the rank failure gives
+\begin{equation}\label{eq:sender-bound}
+ d_S \le \epsilon_{\mathrm{pk},S}
+       + \frac{2Q}{2^{\nu/2}} + e_{\rm FS}(Q) + 2^{-d}.
+\end{equation}
+The search bound~\eqref{eq:fs-search} holds for every choice of
+cutoffs and moment orders in Appendix~\ref{app:estimates}.
+
+\emph{Honest parties.}
+Replacing the selected decryptions by their intended
+labels costs \(\epsilon_{\rm dec}\). The test \(\mathcal T_\varnothing\) needs no
+secret keys and places its challenge on the selected branches.
+Switching those keys to uniform costs
+\(\epsilon_{\mathrm{pk},\varnothing}\). Cauchy--Schwarz bounds the
+expected cost of replacing either tail by \(\tau\). Replacing one
+tail cannot increase the distance for the other, by data processing.
+Thus removing both labels costs at most \(2N\tau\).
+The correction is now uniform since
+\(B\) has full row rank and the raw choices are uniform. The simulator
+samples independent check bits and masked messages, except that a
+zero check column has a public slot-zero label and the simulator
+hashes it honestly. The simulator uses \(\mathsf{Status}\) to match
+input arrival and calls \(\mathsf{Deliver}\) when the last packet
+reaches the receiver. Bounding the hidden tags and masks jointly
+as in Appendix~\ref{app:switches} gives
+\begin{equation}\label{eq:honest-bound}
+ d_\varnothing \le \epsilon_{\mathrm{pk},\varnothing}
+                  +\epsilon_{\rm dec}+2N\tau+\frac{2Q}{2^{(k-1)/2}}.
+\end{equation}
+With both parties corrupt the simulator relays the execution exactly.
+
+\emph{Admissible families.}
+The simulator makes at most one write and solves at most \(N\)
+linear systems without knowing the environment's budget.
+Each key test installs the row parameters before the first query
+and uses one copy of the advice. Appendix~\ref{sec:batch-routing}
+gives a polynomial-time implementation with negligible sampling
+error. For polynomial \(Q\), the length conditions make the oracle
+comparisons negligible. Appendix~\ref{app:tails} gives the same
+conclusion for packet search. Substitution in
+\eqref{eq:receiver-bound}--\eqref{eq:honest-bound} gives the bounds
+in Theorem~\ref{thm:fs}. Since \(d\ge\kappa\) and the row errors
+and key advantages are negligible, so is each distinguishing advantage.
+\end{proof}

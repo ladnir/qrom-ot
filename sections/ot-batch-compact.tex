@@ -1,29 +1,12 @@
-\subsection{A Smaller Batch with Reliability-Based Decoding}
-\label{sec:batch-compact}
-
-We give a second instantiation of the six-round protocol. It sends
-647,525 bytes for 128 transfers. Rounding a coefficient to a bit also
-gives the receiver its distance from the decision boundary. Using that
-distance when decoding allows coarser ciphertext bins.
-
-\paragraph{Parameters and encoding.}
-Use \(q=9901\), and draw each secret and key-error coefficient
-independently from \(\chi\), where
-\(\Pr[\chi=-1]=\Pr[\chi=1]=1/11\) and \(\Pr[\chi=0]=9/11\).
-Draw each encryption-tape coefficient uniformly from \([-32,32]\cap\mathbb Z\).
-In the row encryption and decryption equations use 130 head bins,
-six tail bins, a codeword shift of three tail bins, and the first
-\(l=317\) coefficients for each tail. Keep the 272-bit labels, the
-169 rows, the oracle domains and the linear checks of
-Section~\ref{sec:ot-batch-protocol}.
-
-Use a shortened binary BCH code of designed distance \(d=11\).
+\subsection{Row Estimates for the Compact Profile}\label{sec:batch-compact}
+\paragraph{Compact code and decoder.}
+Use a shortened binary BCH code of designed distance 11.
 For a fixed representation, take \(\alpha=X\bmod (X^9+X^4+1)\)
 in \(\mathbb F_{512}\). The generator \(G\) has roots
 \(\alpha^j\) for the binary cyclotomic cosets modulo 511 meeting
-\([1,10]\). These cosets contain 45 exponents. For the label polynomial
-\(m\) of degree below 272, send the 317 coefficients of
-\(X^{45}m-(X^{45}m\bmod G)\), low coefficient first. This is a
+\([1,10]\). These cosets contain 45 exponents. Encode a label
+polynomial \(f\) of degree below 272 by the 317 coefficients of
+\(X^{45}f-(X^{45}f\bmod G)\), low coefficient first. This is a
 shortening of the length-511 code, so its minimum distance is at least 11.
 
 Let \(w_j\) be the real residue obtained by decryption before hard
@@ -32,7 +15,7 @@ rounding. Write \(\delta_q\) for distance on the circle of circumference
 toward zero, and set \(r_j=1-4\delta_q(w_j,b_jq/2)/q\).
 Run BCH errors-and-erasures decoding on the hard word with no erasures
 and with each successive least-reliable prefix erased, grouping equal
-\(r_j\). Only prefixes of size less than \(d\) are needed. Extend
+\(r_j\). Only prefixes of size less than 11 are needed. Extend
 shortened positions by known zeros and retain only valid shortened
 codewords within the trial's errors-and-erasures radius.
 Among the candidates, minimize \(\sum_j\delta_q(w_j,c_jq/2)\),
@@ -41,8 +24,8 @@ breaking ties lexicographically. Return the embedded label, or
 decoder using reliability-ordered erasures~\cite{ForneyGMD}.
 
 \begin{lemma}[A sufficient condition for soft decoding]\label{lem:batch-soft}
-Let \(c\) be the transmitted codeword and set
-\(a_j=\delta_q(w_j,c_jq/2)\). If every set of \(d\) coordinates
+Write \(d=11\) for the designed distance in this lemma. For the transmitted
+codeword \(c\), set \(a_j=\delta_q(w_j,c_jq/2)\). If every set \(I\) of \(d\) coordinates
 satisfies \(\sum_{j\in I}a_j<dq/4\), the decoder returns \(c\).
 \end{lemma}
 \begin{proof}
@@ -64,37 +47,28 @@ Averaging the hypothesis over its \(d\)-subsets gives
 are \(q/2-a_j\). Its total distance is strictly larger.
 \end{proof}
 
-\begin{theorem}[Compact batch]\label{thm:batch-small}
-The bounds of Theorem~\ref{thm:batch} hold for this protocol with
-\(2^{-228}\) replaced by \(2^{-211}\), \(2^{-69}\) by \(2^{-43}\),
-and \(Q=9901^{256}\) in \(p_{\rm inv}=[(1-Q^{-1})(1-Q^{-2})]^{338}\).
-The resulting pivot-failure bound is \(1-p_{\rm inv}<2^{-3388}\).
-Here \(\eta_C=\operatorname{Adv}^{\rm MLWE}_{9901,\chi}(\mathcal D_C)\)
-for the reduction with these parameters and the coefficient law above.
-\end{theorem}
-\begin{proof}
-\emph{Public keys.}
+\paragraph{Public keys.}
 The two pivot errors in each five-row block have exactly the law of
 the new short secret, and the three remaining errors have the key-error
-law. Thus the key switch at the end of Section~\ref{sec:batch-security}
+law. Thus the key switch of Appendix~\ref{sec:batch-lattice-game}
 costs \(\eta_C/p_{\rm inv}\). Modulo 1024, \(9901\) has order 256
 and \(1000^2=-1\bmod 9901\). The two irreducible factors are
 \(X^{256}\pm1000\), giving the stated pivot probability.
 
-\emph{Hiding with the sibling tail present.}
+\paragraph{Hiding with the sibling tail present.}
 If a difference of two tape polynomials vanishes on one factor, its
 paired low and high coefficients \(a,b\) satisfy \(a^2+b^2=0\bmod q\).
 Since \(2\cdot64^2<9901\), all such pairs are zero. Thus unequal tapes
 have a unit difference in some component. For a uniform target key
 and independent offset the two target evaluations are pairwise uniform.
-The collision calculation in the proof of Theorem~\ref{thm:batch}
+The collision calculation of Appendix~\ref{sec:batch-row-hiding}
 retains the head and sibling tail. Two identical tapes occur with
 probability \(65^{-1536}\). Counting the possible head and both tails gives
 \[
   \tau^2\le \frac{130^{1024}6^{634}}{4\cdot65^{1536}}<2^{-422}.
 \]
 
-\emph{Honest decoding.}
+\paragraph{Honest decoding.}
 By Lemma~\ref{lem:batch-soft}, failure implies that some \(k=11\)
 distinct coordinates and some choice of their signs give a signed sum of
 unwrapped errors at least \(kq/4\). Indeed each circular distance is
@@ -117,7 +91,7 @@ For independent \(Z_1,\ldots,Z_k\sim\chi\), set
  J_g(u)=\left(\mathbb E\,g\!\left(u\left|\textstyle\sum_{j=1}^k Z_j\right|\right)^k\right)^{1/k}.
 \]
 In one negacyclic product first average each ternary multiplier.
-Its factor depends on \(k\) distinct input coefficients; each input
+Its factor depends on \(k\) distinct input coefficients. Each input
 occurs in exactly \(k\) factors. Generalized H\"older on the product
 measure bounds the expectation of their product by the product of
 their \(L^k\) norms~\cite{Finner}. To bound one norm, expand its
@@ -131,49 +105,13 @@ Taking \(u=61/9901\) and summing over coordinate sets, signs and the
 169 selected branches gives
 \[
  \epsilon_{\rm dec}\le
- 169\,2^k {317\choose k}e^{-ukq/4}
+ 169\,2^k \binom{317}{k}e^{-ukq/4}
  J_{g_y}(u)^{1536}J_{g_{130}}(u)^{1024}g_6(u)^k
  <2^{-43.02}.
 \]
 For numerical verification, the mass of \(\sum_jZ_j=z\) is the
 coefficient of \(T^{k+z}\) in \((1+9T+T^2)^k/11^k\).
-Substituting these three estimates in the per-corruption hybrids
-above proves the theorem. In particular, maliciously formed ciphertexts
-use the total decoder; the correctness estimate is charged only to
-honest encryption and decryption.
-\end{proof}
-
-\paragraph{Communication and work.}
-Pack the 1536 field elements of each shift as one integer in base 9901,
-and pack the two offsets together in the same base. In the committed
-packet use 1024 radix-130 digits and 634 radix-six digits per row.
-Use the coefficient order of the reference encoding and the shortest
-fixed byte length for each entire integer, little-endian, rejecting
-out-of-range values. A shift takes 2549 bytes, a row ciphertext 1104,
-and the pair of offsets 1052. The six packet sizes are
-\[
- 455117,\quad 52,\quad 34,\quad 188160,\quad 32,\quad 4130.
-\]
-
-For \(Q_m,Q_b\le 2^{128}\), the non-lattice terms in each case sum to less than
-\(1/16\). This follows by substitution at the upper endpoints using
-\(\sqrt{L(x)}\le2x^{3/2}\) for \(x\ge1\), with \(L(0)=1\).
-An OT distinguishing gap of \(1/4\) therefore yields a module-LWE gap
-greater than \(p_{\rm inv}(1/4-1/16)>1/8\). The computational
-assumption concerns this constant gap at the actual running time of
-the reduction, including its overhead.
-
-We estimated the underlying lattice problem with the lattice estimator
-(revision \texttt{1d5c3f5c}) and the ADPS16 quantum cost model~\cite{APS,ADPS}.
-The scalar estimate treats the ring rotations as generic samples.
-After conversion to normal form the dimension is 1024 with 431,616
-scalar samples. The base-two work exponents are 165.9 for primal uSVP,
-166.6 for primal BDD, and 150.6 for a dual estimate optimized over the
-sample count. Sparse errors warrant a separate check. We priced guessing
-a subset of error-free equations by quantum search, eliminating the
-corresponding variables and solving the residual scalar instance by uSVP.
-With a pool of 215,552 equations and its 99th-percentile error count,
-the lowest exponent on the tested grid was 134.2 at 840 guessed equations,
-ignoring polynomial costs. These heuristic estimates inform the choice
-of the module-LWE assumption. They give neither a lower bound on attack
-cost nor an advantage curve for all work budgets.
+Scaling the union bound to \(N\) selected branches gives
+\(\epsilon_{\rm dec}\le(N/169)2^{-43}\). We only charge this
+error to honest decryption. The decoder also returns a label
+for malformed codewords inside well-formed ciphertexts.

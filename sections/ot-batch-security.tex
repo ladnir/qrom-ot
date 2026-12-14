@@ -1,343 +1,47 @@
+\Needspace{14\baselineskip}
 \section{Security of the Batch Construction}\label{sec:batch-security}
 
-The batch proof compares complete executions through the final poll.
-Let \(Q_m,Q_b\) bound the coherent main-oracle and packet-hash calls
-respectively in the linked adversary and environment, on every execution
-path. These budgets include queries before setup and after the last
-protocol message. The protocol's own oracle reads are accounted for in
-the reduction. All quantities below refer to one invocation.
+We prove quantum UC security for the four-round protocol.
+The same proof gives concrete bounds for both parameter profiles
+in Section~\ref{sec:concrete}.
 
-\paragraph{What the proof uses from encryption.}
-Consider replacing just the row encryption and its key space, keeping
-the BMM addresses, label checks, and output protocol fixed. The key
-space is a finite additive group with a uniform outer-oracle output.
-Rows use independent encryption coins conditional on the public offsets.
-Encryption and key generation make no additional oracle calls.
-Each well-formed row has a deterministic decoded label on either
-branch given its secret key, including for a row supplied by a
-dishonest sender. The proof uses three quantitative estimates.
-\begin{enumerate}
-\item \emph{Pseudorandom keys.} Given the public parameters for all
-169 rows, bound the advantage \(\epsilon_{\mathrm{pk},C}\) of the
-quantum reduction for corruption case \(C\) in distinguishing a batch
-of honestly generated public keys from independent uniform group
-elements. Each row uses its own fresh key pair. This is the key switch
-in the corrupt-sender and passive proofs.
-\item \emph{Hiding for a fresh key.} Write a row as a head and two
-tails (the head may be empty). The marginal law of the head and one
-tail depends only on that branch's label, for fixed keys and public
-offsets. To hide branch \(a\), retain the head and the other tail and
-replace tail \(a\) by an independent draw from a public distribution
-for that branch. This distribution can depend on the public
-parameters, keys and offsets. For fixed keys and offsets, let \(d\)
-be the maximum, over both input labels, of the total variation distance
-between the original row and the replacement. For either branch require
-\(\mathbb E[d^2]\le\tau^2\) over a uniform target key and fresh target
-offset, for every fixed public parameter, sibling key and sibling offset.
-The public replacement draws and the label-independent head must admit
-efficient sampling. Lemma~\ref{lem:fresh-row} converts this fresh-key estimate
-into a bound for the two keys a receiver encodes after quantum queries.
-\item \emph{Correctness.} Bound by \(\epsilon_{\mathrm{dec}}\) the
-probability that any of the 169 honest selected decryptions gives the
-wrong label. This probability is over one honest batch, including
-setup and encryption coins.
-\end{enumerate}
-The proof below exhibits the dependence on these estimates. The
-row replacements cost at most
-\(338\sqrt{L(x)}(\tau+\sqrt{x/2^{576}})\) against a corrupt receiver,
-where \(x\) is its linked main-oracle budget and \(L\) is defined below.
-Against a corrupt sender the encryption cost is
-\(\epsilon_{\mathrm{pk},S}\). In the passive case it is at most
-\(\epsilon_{\mathrm{dec}}+\epsilon_{\mathrm{pk},\varnothing}+338\tau\).
-The remaining terms come from the fixed oracle domains and the binary
-checks. We now evaluate the three estimates for the specified ciphertext
-and charge key pseudorandomness at the resources of the corresponding
-reduction.
+\input{sections/ot-batch-bound}
 
-\subsection{Statement of the Reduction}
-The reduction uses one decision module-LWE instance for all 169 keys.
-For modulus \(q\) write \(\mathcal R_q=\mathbb F_q[X]/(X^{512}+1)\).
-For a coefficient law \(\chi\) on \(\mathbb F_q\), let \(\chi_{\mathcal R}\)
-sample a ring element with 512 independent coefficients of law \(\chi\).
-For \(b\in\{0,1\}\) and a quantum distinguisher \(\mathcal D\) with
-one classical output bit, define
-\[
-\begin{aligned}
- \mathsf{MLWE}^{b}_{q,\chi}(\mathcal D):\quad
- &A\gets\mathcal R_q^{845\times2},\qquad s\gets\mathcal R_q^2,\\
- &e\gets\chi_{\mathcal R}^{845},\qquad u\gets\mathcal R_q^{845},\\
- &v:=\begin{cases}As+e& b=1,\\ u& b=0,\end{cases}\\
- &\text{return the bit output by }\mathcal D(A,v).
-\end{aligned}
-\]
-The four draws are independent. In particular all 845 rows use the
-same secret. Define the advantage by
-\[
- \operatorname{Adv}^{\rm MLWE}_{q,\chi}(\mathcal D)
- =\left|\Pr[\mathsf{MLWE}^{1}_{q,\chi}(\mathcal D)=1]
-       -\Pr[\mathsf{MLWE}^{0}_{q,\chi}(\mathcal D)=1]\right|.
-\]
-For \(C\in\{S,\varnothing\}\), let \(\mathcal D_C\) be the reduction
-for corruption case \(C\) and put
-\(\eta_C=\operatorname{Adv}^{\rm MLWE}_{65437,\mathrm{CBD}_1}(\mathcal D_C)\).
-Here \(\mathrm{CBD}_1\) is the law of the difference of two independent fair bits.
-Let \(p_{\rm inv}\) denote the probability that all the public pivots in
-the reduction below are invertible. Define
-\[
- L(0)=1,\qquad L(x)=(4x-2)(1+x(x-1))\quad(x\ge1),
-\]
-and let
-\[
- d_{\rm aff}=169\,2^{-271}+\binom{2^{169}}{2}(7/8)^{1985}+2^{-41}.
-\]
-The three summands bound a zero row difference, a pair of choices that
-evades separation, and a loss of rank on accepted choices.
+\subsection{Proof of Theorem~\ref{thm:fs}}\label{sec:fs-proof}\label{sec:sim-writes}
 
-\begin{theorem}[One batch of 128 transfers]\label{thm:batch}
-For the six-round protocol in Section~\ref{sec:ot-batch-protocol}
-there is a straight-line simulator for each static corruption set.
-Write \(x=Q_m\), \(y=Q_b\). In the local-oracle experiment of
-Section~\ref{sec:model}, the acceptance gaps satisfy
-\begin{align*}
- d_R &\le \frac{4y}{2^{136}}
-   +338\sqrt{L(x)}\left(2^{-228}+\sqrt{x/2^{576}}\right)
-   +\frac{4x}{2^{136}}+\frac{2x}{2^{135}\sqrt2},\\
- d_S &\le d_{\rm aff}+\frac{4x}{2^{136}}+\frac{2x}{2^{288}}
-    +\frac{32\sqrt2(y+1)}{2^{208}}
-    +\frac{4+(64/9)(y+1)^3}{2^{416}}+\frac{\eta_S}{p_{\rm inv}},\\
- d_\varnothing &\le 2^{-69}+338\cdot2^{-228}
-                     +\frac{2x}{2^{135}\sqrt2}+\frac{\eta_\varnothing}{p_{\rm inv}}.
-\end{align*}
-With both parties corrupt the gap is zero. Here
-\(1-p_{\rm inv}\le 2^{-4085}\).
-\end{theorem}
+\begin{proof}
+For fixed parameters we use the row interfaces and estimates of
+Definition~\ref{def:batch-row} and the two linear map conditions of
+Section~\ref{sec:row-requirements}. The finite bounds hold for
+every public query budget \(Q\ge0\), without growth or negligibility
+assumptions.
 
-The Lean development proves these bounds separately for each
-corruption set and assembles the realization theorem~\cite{QROMOTArtifact}.
+Fix the adversary. The simulator runs it once and forwards its
+public queries to the global oracle. It never sees the environment's
+direct queries, which may start before the first packet and continue
+after delivery of the result.
 
-For example, at \(Q_m=Q_b=2^{80}\) the three right-hand sides,
-before adding the lattice terms, are approximately \(2^{-52.56}\),
-\(2^{-40.93}\), and \(2^{-54.50}\), respectively.
-The receiver bound is statistical even for arbitrary local
-computation with the specified query counts. For the other two
-cases the concrete claim depends on module-LWE at the resources
-of the respective distinguisher.
+For the analysis, run the adversary and the surrounding computation
+together, retaining the authenticated identity of each caller.
+Record authorized writes in other sessions in a dictionary.
+A reversible lookup lets us answer even a superposition of queries
+across sessions using at most one evaluation of each target table
+per public query. Thus the same budget \(Q\) applies separately
+to the main table, \(H_{\rm bind}\), \(H_{\rm first}\) and
+\(H_{\rm FS}\). Appendix~\ref{sec:batch-routing} gives the circuit
+and accounts for its cost in the key tests. For \(C=S,\varnothing\),
+write \(\epsilon_{\mathrm{pk},C}\) for
+\(\operatorname{Adv}_{\rm pk}(\mathcal T_C)\) plus any sampling
+error. The work \(T_C\) of the test includes running both machines
+and simulating the protocol and the oracle.
 
-\subsection{A Corrupt Receiver}
-\paragraph{Fix the effective labels.}
-The simulator sends a uniform digest in round~2. After receiving
-\(\rho\), it samples the opening packet and prescribes its digest at
-the fresh salted packet. In row \(i\) it encrypts \(r_i+a\Gamma\)
-on branch \(a\). Thus applying the receiver's tweak \(a\Gamma\) gives
-\(r_i\) on either branch. This is an operation on the sender's
-ciphertexts. It makes no assumption about which decryption, if any,
-a dishonest receiver performs.
+The simulator follows the adversary's delivery schedule and uses
+\(\mathsf{Status}\) for the input checks of Section~\ref{sec:fs}.
+Premature requests leave packets pending. Repeated requests cannot
+advance a completed round. The simulator preserves aborts, releases
+an honest receiver's result only on final delivery and continues to
+relay queries and polls afterward. It calls \(\mathsf{Program}\)
+through the wrapper at most once, and only if exactly one party
+is corrupt.
 
-\paragraph{Replace one row at a time.}
-The ciphertext shares a head and an encryption tape across both
-branches. Hiding a target tail must therefore hold \emph{jointly}
-with the head and the sibling tail. Fix the public matrix, head offset
-and sibling key and offset. For a given target key and offset let \(d\)
-be the variation distance incurred by replacing just the target tail
-by a fresh uniform tail. For a uniform target key and target offset,
-the row calculation gives
-\[
- \mathbb E[d^2]\le\tau^2,\qquad
- \tau=\tfrac12\sqrt{360^{1024}8^{562}/133^{1536}}\le 2^{-228}.
-\]
-Indeed the two independently drawn tapes coincide with probability
-\(133^{-1536}\). On distinct tapes their difference has a unit
-component in the ring. Averaging the target key and offset gives
-pairwise uniform target evaluations; the randomized quantizer gives
-uniform target bins. Applying the collision bound conditional on the
-retained data costs at most the size \(360^{1024}8^{562}\) of the joint
-bin space. Adding a codeword translates the bins and preserves this
-distance.
-
-After making coherent queries, a malicious receiver selects both keys
-through its first-round message.
-The following form of the two-address estimate accounts for that choice.
-For each branch \(a\) let \(g_a\) be its squared tail distance,
-averaged over fresh offsets, at the two reconstructed keys. Score an
-invalid first-round message by zero.
-
-\begin{lemma}[Freshness of one of two row keys]\label{lem:fresh-row}
-For a fixed row, the expected score of any first-round message produced with
-at most \(x\) main-oracle queries satisfies
-\[
-  \mathbb E\min(g_0,g_1)\le
-        L(x)\bigl(\tau+\sqrt{x/2^{576}}\bigr)^2 .
-\]
-The expectation includes the oracle table and the measured first-round message.
-\end{lemma}
-
-\paragraph{Proof argument.}
-The inner addresses \((i,0,t_i,d_{i,0})\) and \((i,1,t_i,d_{i,1})\)
-are distinct even if the receiver repeats the pad. In the purified
-table representation, one query can occupy at most one additional
-cell on each basis history. The two-address expansion splits the
-prefix at the queries that touch the target inner cells. Its
-squared-norm loss for the minimum of the two orderings is \(L(x)\);
-the generic execution inequality is
-\nolinkurl{QMachine.runState_score_le_of_outerCell}.
-To see how it applies here, fix the sibling data. In branch \(a\)
-the inner answer \(y\) selects the outer cell \(F_{i,a}(d_{i,1-a}\oplus y)\)
-injectively over \(2^{576}\) possible values of \(y\). Resampling that
-cell makes the target key uniform while preserving the sibling, so its
-contribution in norm is at most \(\tau\). The component already occupying
-the selected outer cell has squared norm at most \(x/2^{576}\) relative
-to the fresh inner component. The triangle inequality, followed by the
-two-address bound, gives Lemma~\ref{lem:fresh-row}. The minimum over
-orderings is essential because the receiver can know one branch key.
-
-Cauchy--Schwarz now bounds the mean distance for the better-hidden
-branch by the square root of the right-hand side.
-Compare honest and
-modified rows through a uniform target tail on each side. The base
-label is uniform, so it can be translated to keep the sibling's
-plaintext fixed when switching the difference. Summing both replacements
-over 169 rows gives the second term of \(d_R\).
-
-\paragraph{Read the correction and deliver.}
-The simulator evaluates the tag on its known mixed label and samples
-the other slot uniformly. From any well-formed message in round~5, it computes
-\[
-                \hat\sigma=u+\pi(Br).
-\]
-It requests exactly these messages from ideal OT, masks them at the
-known output labels, and samples the other ciphertexts uniformly.
-These choices determine the entire continuation, including subsequent
-oracle access. The first term of \(d_R\) pays for programming the
-delayed packet opening. The last two terms pay for switching the check
-and output oracle values hidden by the fresh salt and label difference.
-In particular, \(u\) yields \(\hat\sigma\) even for a receiver that sends
-a correction without following the prescribed checks.
-
-\subsection{A Corrupt Sender}
-\paragraph{Fix the packet before checking it.}
-The simulator samples its private raw choices. It programs the row
-addresses for one normal encryption key and one uniform key, then
-switches the latter to normal. With both secrets it can decode both
-branches of any well-formed packet. This key switch is the sole
-lattice term for this case. The digest in round~2 must bind the
-sender before it sees \(\rho\); otherwise it can design a new pair
-of labels for each check seed. The proof uses an online extraction
-query on the 416-bit packet hash. It extracts at the digest and later
-compares the opening against the extracted packet. Turning on the
-extraction changes the observer's acceptance probability; a later
-inconsistent opening has a separately bounded probability. The
-compressed-oracle argument~\cite{Zha,DFMS} charges both comparisons
-on the way into and out of this hybrid, giving the two \(y\)-dependent
-terms in \(d_S\). Replacing the fresh seed expansion and programming
-the two-level row addresses account for the \(x\)-dependent terms.
-
-\paragraph{Which choices can pass?}
-Once the packet is fixed, its effective labels in row \(i\) are
-\(c_i^0\) and \(c_i^0+D_i\), including the receiver's tweak.
-Except with probability \(169/2^{271}\), all \(D_i\) are nonzero:
-the fresh tweak is uniform on the 271-dimensional kernel of \(\pi\).
-For a raw vector \(b\), write \(c(b)_i=c_i^0+b_iD_i\). Fix two
-vectors \(b,b'\). If the differences on their disagreeing rows span
-a nonzero vector in \(\ker\pi\), they must be separated. A sufficient
-witness is a check for which the two mixed labels are distinct in the
-same public slot and have different hash bits. No choice of the
-sender's bit in that slot can then admit both vectors.
-
-For such a pair, choose a second linear bit that detects a nonzero
-difference in the kernel. Packing the row indicators into three field
-elements yields two nonzero polynomials of degree at most two (the
-second-bit difference and its sum with the slot-bit difference).
-At most four evaluation positions are roots of either polynomial.
-At every other position a fresh multiplier gives equal slot bits and
-distinct mixed labels with probability at least \(1/4\). This pattern
-requires a nonzero multiplier, so mapping zero to one preserves the
-lower bound. Independent oracle bits on the two labels then disagree
-with probability \(1/2\). Thus the pair evades separation with
-probability at most \((7/8)^{1989-4}\). A union bound over unordered
-pairs gives the second summand of \(d_{\rm aff}\), uniformly over the
-sender's subsequent choice of tags.
-
-\paragraph{Mask the ideal choice.}
-Outside these exceptions, the passing set, when nonempty, is an
-affine space \(b_*+K\). To see the restriction, take a passing
-representative \(b_*\). On the coordinates where another passing
-vector differs, the nonzero \(D_i\)'s must all be the same odd label;
-two distinct odd labels sum to a nonzero element of \(\ker\pi\).
-Comparing pairs of passing vectors forces a common such label across
-the varying coordinates. Within this class a check has only two
-possible labels. Relative to a passing representative it imposes
-either no constraint or one parity equation, which gives the space \(K\).
-A singleton has \(K=\{0\}\).
-
-Write \(d=\operatorname{codim}K\). A uniform raw choice passes with
-probability \(2^{-d}\). Projection of the output labels onto their public
-bits sends a direction \(v\in K\) to \(Bv\). Rank failure on \(K\)
-requires \(B^\top w=(w,U^\top w)\in K^\perp\) for a nonzero \(w\).
-For fixed \(w\ne0\), one of its two field blocks is nonzero, so
-\(U^\top w\) is uniform on 41 bits. There are at most \(2^d-1\)
-candidate nonzero vectors in \(K^\perp\). Since \(B\) is sampled after
-acceptance, the probability of acceptance \emph{and} rank failure is at most
-\[
-          2^{-d}(2^d-1)2^{-41}\le 2^{-41}.
-\]
-This bound allows the sender to cause a selective abort. It accounts
-for the probability of reaching the correction round in the same
-experiment as the rank test.
-
-On full rank the correction is uniform for every ideal choice vector.
-The simulator uses a passing representative and a right inverse of
-\(B|_K\) to compute the two possible labels at each output position.
-Changing a direction toggles that label by the common odd difference
-exactly when its public bit changes. After sending a uniform
-correction and receiving the sender's final packet, the simulator
-therefore recovers both effective messages in every position and
-offers the pairs to ideal OT. On the abort path it can abort the batch.
-
-\subsection{Passive Execution and the Lattice Reduction}
-The passive comparison first substitutes the encrypted labels for the
-honest decryptions. A decoding error requires at least two incorrect
-rounded bits in a chosen branch. A two-coordinate exponential-moment
-bound for negacyclic products and rounding noise, summed over pairs of
-coordinates and the 169 chosen branches, gives probability at most
-\(2^{-69}\). This count does not require independent errors within a
-codeword. Switching the selected keys to uniform costs one lattice
-decision gap. Replacing both tails in each row costs \(338\tau\). Full
-row rank of \(B\) masks the correction, and switching the output masks
-at the hidden inputs yields the last query term in \(d_\varnothing\).
-For two corrupt parties the simulator routes both parties through the
-adversarial interface and the output laws agree exactly.
-
-Both lattice reductions initially use 169 short-secret public keys
-under independent matrices. To obtain these keys from one uniform
-secret, split the 845 challenge samples into 169 five-sample blocks.
-In block \(i\), partition the rows as \(C_i\in\mathcal R^{2\times2}\)
-and \(D_i\in\mathcal R^{3\times2}\) with answers \(v_i,w_i\).
-When every \(C_i\) is invertible, output
-\[
-         A_i=-D_i C_i^{-1},\qquad P_i=w_i+A_i v_i .
-\]
-If \(v_i=C_i s+e_i'\) and \(w_i=D_i s+e_i''\), the common secret
-cancels and \(P_i=A_i e_i'+e_i''\). The independent errors \(e_i'\)
-are the desired short secrets. Uniform answers instead give uniform
-keys. The ring has two CRT factors of size \(Q=65437^{256}\), hence
-\[
- p_{\rm inv}=\big[(1-Q^{-1})(1-Q^{-2})\big]^{338}.
-\]
-On a singular pivot the reduction returns the same fixed result in
-either game. Its decision gap is therefore exactly \(p_{\rm inv}\)
-times the short-secret gap, giving the multiplicative term in
-Theorem~\ref{thm:batch}.
-
-\paragraph{Interpreting a work target.}
-If \(1\le W\le2^{128}\) includes preprocessing and charges at least
-one unit per query, substitute \(x,y\le W\) in the theorem. A sufficient
-condition for a per-invocation bound \(2^{-40}+W2^{-128}\) is
-\(\eta_C/p_{\rm inv}\le(31/32)W2^{-128}\) for each lattice reduction
-at its actual running time. Indeed \(d_{\rm aff}<2^{-40.933}\), and
-\(\sqrt{L(x)}\le 2W^{3/2}\). Dividing the query terms by \(W2^{-128}\)
-and bounding each remaining nonnegative power of \(W\) by its value at
-\(2^{128}\) gives coefficients below \(0.107\), \(0.01564\), and
-\(0.0111\) in the receiver, sender, and passive cases respectively
-(using \(y+1\le2W\)). The lattice inequality is an assumption about a
-specific distinguishing problem. The statistical allowance is charged
-once for a fresh execution.
+\input{sections/ot-batch-fs-security}

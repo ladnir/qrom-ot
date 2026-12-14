@@ -1,0 +1,455 @@
+\section{Estimates for the Fixed Profiles}\label{app:profiles}
+\subsection{Checks and Packet Search}\label{sec:fixed-checks}
+For both profiles in Section~\ref{sec:batch-maps},
+substitute
+\[
+ \ell=128,\qquad d=41,\qquad \nu=576,\qquad
+ k=s_\eta=s_\zeta=s_\rho=272,\qquad t=416
+\]
+in~\eqref{eq:receiver-bound}--\eqref{eq:honest-bound}. The profiles
+share the linear maps and packet search bound. They differ in the
+row estimates and the MLWE game.
+
+\paragraph{Check columns.}
+Work in \(E=\mathbb F_2[Z]/(Z^{64}+Z^4+Z^3+Z+1)\). To check a
+vector \(x\in\mathbb F_2^N\), pack its bits in consecutive blocks
+of 64, padding the last block with zeros. Read each block in the
+trace-dual basis to \(1,Z,\ldots,Z^{63}\). The resulting
+\(g=\lceil N/64\rceil\) elements are the coefficients, low degree first,
+of \(f_x\in E[X]\). For check \(j\in[0,m-1]\), the check column satisfies
+\[
+ a_j^\top x=\operatorname{Tr}_{E/\mathbb F_2}(\beta_j f_x(t_j)).
+\]
+Here \(t_j\) encodes \(j\mathbin{\rm xor}\lfloor j/2\rfloor\) in the
+polynomial basis. Expand the challenge with \(H_{\rm checks}\) to
+obtain \(m\) independent uniform elements of \(E\). Replace each zero
+by one to obtain the multipliers \(\beta_j\). The \(t_j\) are distinct
+for \(m\le2^{64}\).
+
+\Needspace{9\baselineskip}
+\paragraph{Output matrix.}
+For the output matrix \(B=[I_n\mid U]\), pack
+\(w\in\mathbb F_2^n\) into polynomial-basis blocks \(w_i\) with the
+same padding. Its seed consists of independent uniform
+\(\theta_i\in E\), one per block. With \(P_d\) projecting onto the
+lowest \(d\) coefficients, define
+\[
+ U^\top w=P_d\Bigl(\sum_i\theta_i w_i\Bigr).
+\]
+For every fixed \(w\ne0\), a nonzero block makes this sum uniform on \(E\).
+
+For 128 transfers the checks pack the 169 raw bits into three field
+elements, appending 23 zero bits. The output seed is a pair of field
+elements, and the projection keeps 41 bits.
+
+\paragraph{Verifying the map conditions.}
+For nonzero \(x,y\) in~\eqref{eq:column-test}, the polynomials
+\(f_x,f_y\) defined above are nonzero and have
+degree at most \(g-1\), where \(g=\lceil N/64\rceil\).
+Outside at most \(2(g-1)\) evaluation points the two trace bits are
+nonzero linear forms in the multiplier. They are equal or independent
+and hence simultaneously one with probability at least \(1/4\).
+A zero multiplier cannot give two ones, so replacing it by one
+preserves the lower bound. Thus \(M=m-2(g-1)\) suffices. For
+nonzero \(w\), one nonzero field block makes the sum defining
+\(U^\top w\) uniform before projection. The projection keeps \(41\)
+uniform bits.
+
+\paragraph{Packet search.}
+For the four-round check counts in Section~\ref{sec:batch-maps},
+\begin{equation}\label{eq:fs-separation}
+ 2^{272}\binom{2^N}{2}(7/8)^M\le1 .
+\end{equation}
+Hence~\eqref{eq:fs-alpha} permits \(\alpha=(2N+1)2^{-272}\).
+Take \(J,v,\lambda\) with \(J+1-v\ge32(2N+1)\) and
+\(5v\ge\lambda+272(1+2N)\). Since \(p=272(1+2N)\), the first
+table exception costs at most \(2^{p-5v}\le2^{-\lambda}\).
+For the second take \(v'=1024\) and \(J'=2^{145}+1024\).
+The mean \(2^{144}\) gives a ratio below \(1/2\), so the exception
+costs at most \(2^{416+272-1024}=2^{-336}\). Substitution in
+\eqref{eq:fs-search} gives
+\begin{equation}\label{eq:fixed-search}
+ e_{\rm FS}(Q)\le
+ \frac{J(2^{145}+1024)}{2^{416}}(2Q+1)^2+2^{-\lambda}+2^{-336}.
+\end{equation}
+
+For \(n=128,256\) use \(g=3,5\), respectively. The following
+integers satisfy the two cutoff inequalities.
+\[
+\begin{array}{r|rrrrrr}
+ n & N & d & m & J & v & \lambda\\ \hline
+ 128 &169&41&3200&29348&18500&292\\
+ 256 &297&41&4608&51466&32427&295
+\end{array}
+\]
+
+\paragraph{From queries to work.}
+We derive the statistical bounds of Section~\ref{sec:batch-cost}
+from~\eqref{eq:receiver-bound}--\eqref{eq:honest-bound}. Since each
+public query costs at least one unit, we may use \(W\) as a query
+cap. Write \(x=W/2^{128}\) for \(4\le W\le2^{128}\). The row
+estimates in Appendices~\ref{sec:batch-row-hiding}
+and~\ref{sec:batch-compact} give
+\[
+\begin{array}{l|cc}
+ \text{Profile} & \tau & \epsilon_{\rm dec}\\ \hline
+ \text{Reference} & \le 2^{-228} & \le (N/169)2^{-69}\\
+ \text{Compact} & \le 2^{-211} & \le (N/169)2^{-43}
+\end{array}
+\]
+Use \(N\le297\) and the larger error bounds throughout.
+For a corrupt receiver, the hash comparisons and the two hiding terms
+sum to at most
+\[
+ \frac{8+2\sqrt2}{256}x
+    +\frac{6\cdot297}{2^{19}}x^{3/2}
+    +\frac{16\cdot297}{2^{64}}x^4
+ \le x/16 .
+\]
+With two honest parties, \(\epsilon_{\rm dec}+2N\tau<2^{-42}\)
+and \(2W/2^{135.5}<x/64\).
+
+For a corrupt sender, \(2W+1\le9W/4\) since \(W\ge4\).
+Applying~\eqref{eq:fixed-search} gives
+\[
+ \frac{e_{\rm FS}(W)+2W/2^{288}}{x^2}
+ \le \frac{51466\cdot81}{16\cdot2^{15}}(1+2^{-135})+2^{-32}<8 .
+\]
+Here \(2^{-32}\) covers the two exceptions and the delayed write
+after division by \(x^2\). Adding the rank term gives
+\(2^{-41}+8x^2\). Each extra row halves the rank term and costs
+3,797 bytes for compact or 4,514 for reference. A different row
+count requires checking the map conditions and updating the sample count.
+
+\paragraph{Why the query exponent matters.}
+At \(Q=2^{124}\) the generic two-input estimate gives
+\((2Q+1)^2\tau>1\) for a single row with the compact bound
+\(\tau=2^{-211}\). Lemma~\ref{lem:fresh-row} bounds the hiding loss
+for all 297 rows of the 256-transfer batch by
+\[
+ 6NQ^{3/2}\tau+16NQ^4/2^\nu
+ =6\cdot297\cdot2^{-25}+16\cdot297\cdot2^{-80}<2^{-14}.
+\]
+The 576-bit pads keep the second term below \(2^{-67}\).
+
+At this query cap, the statistical bound in each case is at most
+\(2^{-41}+1/32\). A gap of \(1/4\) therefore requires a lattice
+test with \(\eta_C\ge p_{\rm inv}(1/4-2^{-41}-1/32)>1/8\)
+under exact sampling.
+
+\subsection{The Lattice Game and the Key Reduction}\label{sec:batch-lattice-game}
+The reduction uses one decision module-LWE instance for all \(N\) keys.
+For modulus \(q\) write \(\mathcal R_q=\mathbb F_q[X]/(X^{512}+1)\).
+For a coefficient law \(\chi\) on \(\mathbb F_q\), let \(\chi_{\mathcal R}\)
+sample a ring element with 512 independent coefficients of law \(\chi\).
+For \(b\in\{0,1\}\) and a quantum distinguisher \(\mathcal D\) with
+one classical output bit, define
+\[
+\begin{aligned}
+ \mathsf{MLWE}^{b}_{q,\chi}(\mathcal D):\quad
+ &A\gets\mathcal R_q^{5N\times2},\qquad s\gets\mathcal R_q^2,\\
+ &e\gets\chi_{\mathcal R}^{5N},\qquad u\gets\mathcal R_q^{5N},\\
+ &v:=\begin{cases}As+e& b=1,\\ u& b=0,\end{cases}\\
+ &\text{return the bit output by }\mathcal D(A,v).
+\end{aligned}
+\]
+The four draws are independent. In particular all \(5N\) rows use the
+same secret. Define the advantage by
+\[
+ \operatorname{Adv}^{\rm MLWE}_{q,\chi}(\mathcal D)
+ =\left|\Pr[\mathsf{MLWE}^{1}_{q,\chi}(\mathcal D)=1]
+       -\Pr[\mathsf{MLWE}^{0}_{q,\chi}(\mathcal D)=1]\right|.
+\]
+For \(C\in\{S,\varnothing\}\), let \(\mathcal D_C\) be the reduction
+for corruption case \(C\) and put
+\(\eta_C=\operatorname{Adv}^{\rm MLWE}_{q,\chi}(\mathcal D_C)\).
+
+\paragraph{Public pivots.}
+The two key tests use \(N\) short-secret public keys
+under independent matrices. To obtain these keys from one uniform
+secret, split the \(5N\) challenge samples into \(N\) five-sample blocks.
+In block \(i\), partition the rows as \(C_i\in\mathcal R_q^{2\times2}\)
+and \(D_i\in\mathcal R_q^{3\times2}\) with answers \(v_i,w_i\).
+When every \(C_i\) is invertible, output
+\[
+         A_i=-D_i C_i^{-1},\qquad P_i=w_i+A_i v_i .
+\]
+If \(v_i=C_i s+e_i'\) and \(w_i=D_i s+e_i''\), the common secret
+cancels and \(P_i=A_i e_i'+e_i''\). The independent errors \(e_i'\)
+are the desired short secrets. Uniform answers instead give uniform
+keys. The ring has two CRT factors of size \(q^{256}\) for each profile, hence
+\[
+ p_{\rm inv}=\big[(1-q^{-256})(1-q^{-512})\big]^{2N}.
+\]
+On a singular pivot the reduction returns the same fixed result in
+either game. Its decision gap is therefore exactly \(p_{\rm inv}\)
+times the short-secret gap. With exact sampling this gives
+\(\epsilon_{\mathrm{pk},C}=\eta_C/p_{\rm inv}\) for the two key
+tests of Theorem~\ref{thm:fs} and for their interactive counterparts.
+
+\subsection{Rounding and the Reference Profile}\label{sec:batch-row-hiding}\label{sec:row-rounding}
+\paragraph{Randomized rounding in both profiles.}
+For even \(M\) and \(z\in\mathbb F_q\) with canonical
+representative \(\bar z\), draw
+\(J\gets\{-M/2,\ldots,M/2-1\}\) and set
+\[
+ Q_M(z)=\left\lfloor\frac{M\bar z+J+(q-1)/2}{q}\right\rfloor\bmod M .
+\]
+Use independent coins for every coefficient and invocation.
+In the decryption equation of Section~\ref{sec:batch-maps}, lift
+secret coefficients to \(\{-1,0,1\}\) and bin indices to their
+canonical integer representatives. Products are negacyclic and
+each coordinate of \(w\) lies on the circle of circumference \(q\).
+
+\paragraph{Reference code.}
+Use a systematic shortened Hamming code whose parity-check matrix
+has the nine-bit representations of \(1,\ldots,281\) as columns,
+least significant bit first. Place the data in order at positions
+other than powers of two. Set the nine parity bits for zero syndrome.
+Round each coordinate of \(w\) to the nearer of \(0,q/2\), choosing
+zero on ties. Flip the bit indexed by the syndrome if its value lies
+in \([1,281]\), then return the 272 data bits.
+
+\paragraph{Hiding one tail.}
+The ciphertext shares a head and an encryption tape across both
+branches. Hiding a target tail must therefore hold \emph{jointly}
+with the head and the sibling tail. Fix the public matrix, head offset
+and sibling key and offset. For a given target key and offset let \(d\)
+be the variation distance incurred by replacing just the target tail
+by a fresh uniform tail. For a uniform target key and target offset,
+the row calculation gives
+\[
+ \mathbb E[d^2]\le\tau^2,\qquad
+ \tau=\tfrac12\sqrt{360^{1024}8^{562}/133^{1536}}\le 2^{-228}.
+\]
+Indeed the two independently drawn tapes coincide with probability
+\(133^{-1536}\). On distinct tapes their difference has a unit
+component in the ring. Averaging the target key and offset gives
+pairwise uniform target evaluations. The randomized quantizer gives
+uniform target bins. Applying the collision bound conditional on the
+retained data costs at most the size \(360^{1024}8^{562}\) of the joint
+bin space. Adding a codeword translates the bins and preserves this
+distance.
+
+\paragraph{Honest decoding.}
+A decoding error requires at least two incorrect
+rounded bits in a chosen branch. Apply the moment calculation of Appendix~\ref{sec:batch-compact}
+with \(k=2\), \(u=0.00468\), \(g_y=C_{133}\) and the reference
+coefficient law \(\chi\). Here the sum of two multipliers has
+probabilities \((1,4,6,4,1)/16\) on \(-2,\ldots,2\). The union
+bound over coordinate pairs, signs and chosen branches gives
+\[
+ \epsilon_{\rm dec}\le
+ N\,4\binom{281}{2}e^{-uq/2}
+ J_{g_y}(u)^{1536}J_{g_{360}}(u)^{1024}g_8(u)^2
+ < (N/169)2^{-69}.
+\]
+
+\input{sections/ot-batch-compact}
+
+\Needspace{14\baselineskip}
+\subsection{Work Estimates for Module-LWE}\label{app:lattice-work}
+The public query budget \(Q\) alone cannot bound the work \(T_C\)
+of the MLWE test. The test runs the caller and simulates the oracle.
+For example, the simulation in Appendix~\ref{sec:batch-routing}
+uses a random polynomial of degree below \(2Q_{\rm test}\) for a
+binary table with at most \(Q_{\rm test}\) reads, including private
+reads. Direct evaluation by Horner's rule can cost quadratically
+many field operations in \(Q_{\rm test}\) across those reads.
+A work guarantee for OT requires a bound on MLWE advantage at \(T_C\).
+
+We estimate the work of specific attacks on the MLWE challenge
+at constant success probability. We use \texttt{lattice-estimator}
+(revision \texttt{1d5c3f5c}) with the ADPS16 quantum cost
+model~\cite{APS,ADPS} and treat ring rotations as generic scalar
+equations. The dimension is \(2\cdot512=1024\). Reserving two
+ring samples for normal form leaves \((5N-2)512\) scalar samples.
+The table gives base-two logarithms of estimated work with 1,485
+ring samples. A test can discard samples to recover the smaller
+instance with 845.
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Profile & Primal uSVP & Primal BDD & Optimized dual & Sparse check\\
+\midrule
+Reference & 153.4 & 154.4 & 146.6 & 153.4\\
+Compact   & 165.9 & 166.6 & 150.6 & 133.7\\
+\bottomrule
+\end{tabular}
+\end{center}
+The lowest estimate for reference is \(146.6\) for the optimized dual
+attack. For compact it is \(133.7\) in the sparse check. These are
+heuristic costs. They give neither a lower bound on attack cost nor
+an advantage curve for OT.
+
+The sparse check estimates the cost of quantum search for error-free
+equations, followed by elimination and uSVP on the remaining instance.
+We take \(\lfloor(5N-2)/2\rfloor\) whole ring samples for the search
+pool and reserve the rest for the solver. We use the 99th percentile
+of the number of nonzero errors in the pool and omit polynomial
+overhead. The cheapest tested choice for reference guesses no equations.
+For compact it guesses 840 of 379,392 scalar equations. With 845 ring
+samples the pool shrinks to 215,552 equations and the estimate rises
+to \(134.2\).
+
+\Needspace{12\baselineskip}
+\subsection{Module-LWE in the Programmable Global QROM}\label{sec:oracle-mlwe}
+The reduction can avoid simulating the global oracle if the
+module-LWE test has its own instance. In both games of
+Appendix~\ref{sec:batch-lattice-game}, give the test a fresh
+oracle as in Figure~\ref{fig:global-ro}, independent
+of the challenge and the initial advice. The test may evaluate
+the table in superposition and program it through the controller
+ports of all sessions. The oracle-relative assumption bounds the
+resulting decision advantage as a function of local work, the
+number of evaluations and the total encoded length of writes.
+
+\paragraph{One query per public evaluation.}
+Consider the two key tests in Section~\ref{sec:fs-proof}. Before the
+caller's first query, the reduction converts its single challenge
+as in Appendix~\ref{sec:batch-lattice-game}. On success it programs
+\(5N\) distinct cells in the target session. These are
+the \(N\) row matrices and the \(4N\) answers to \(H_{i,a}\) and
+\(F_{i,a}\) prescribed in the corrupt-sender argument. The challenge
+keys occupy the unselected branches for a corrupt sender and the
+selected branches for two honest parties. In the latter case the
+test already uses the intended labels in place of decryptions.
+
+All other entries retain their independent initial laws. The test
+forwards each public evaluation once, even across sessions, and
+enforces the original caller's permissions on every write.
+Thus each subsequent call has the same effect on the table and
+the caller's state as in the key test, including after adaptive
+writes in other sessions. With exact sampling the bounds of
+Section~\ref{sec:batch-cost} hold with \(\eta_C\) replaced by the
+advantage of this oracle-relative test. The pivot factor is unchanged.
+
+\Needspace{8\baselineskip}
+For \(Q\) public queries the four-round test uses at most
+\(Q+6+m+n\) evaluations for a corrupt sender and \(Q+6+2m+2n\)
+for two honest parties. Cache the shared offset, the two digests,
+the challenge, the check expansion and the tweak. The receiver
+reads one tag per check and one mask per transfer. When running
+both parties the test computes both alternatives and reuses the
+selected answers. Local work includes the caller, key conversion,
+protocol arithmetic and routing. The write budget includes the
+initial assignments and all forwarded writes.
+
+\paragraph{Asymptotic equivalence.}
+A test with oracle access can run any ordinary test by ignoring
+the oracle. Conversely, consider a QPT test with polynomially bounded
+encodings and writes. Assume the cell laws admit efficient sampling
+up to negligible error. Appendix~\ref{sec:batch-routing} simulates
+the initial table using
+\(2Q_{\rm test}\)-wise independence and records overwrites in a
+classical dictionary. Here \(Q_{\rm test}\) bounds all evaluations.
+The simulation preserves the decision advantage up to negligible
+sampling error with polynomial overhead. This proves equivalence
+for asymptotic families under the same advice bounds. At a fixed
+work budget, coherent access to a table of the test's own writes
+is an additional resource. The estimates in
+Appendix~\ref{app:lattice-work} do not establish hardness in this model.
+We have not formalized this oracle-relative argument in Lean.
+
+\Needspace{14\baselineskip}
+\section{Comparison with Interactive Batch OT}\label{sec:batch-fresh-check}
+In the six-round protocol, the sender commits to \(L\) before the
+receiver chooses \(\rho\). The sender can try to open the digest
+inconsistently. This changes the packet argument in
+Lemma~\ref{lem:fs-packet}. The row and rank estimates remain the same.
+
+For this comparison take \(n=\ell=128\), \(N=169\), \(m=1989\) and
+\(M=1985\). The fresh-challenge bound~\eqref{eq:fs-alpha} plus the
+rank term is
+\[
+ d_{\rm aff}=169\,2^{-271}+\binom{2^{169}}{2}(7/8)^{1985}+2^{-41}.
+\]
+The interactive protocol uses two target tables, the main table and
+\(H_{\rm bind}\). Route each global evaluation as in
+Appendix~\ref{sec:batch-routing}. Let \(Q_m,Q_b\) bound the respective
+queries of the routed caller. We can always take \(Q_m=Q_b=Q\).
+A query in superposition over both domains counts against both budgets.
+The MLWE tests include the work of simulating the other sessions.
+
+\Needspace{20\baselineskip}
+\begin{theorem}[Quantum UC bounds for interactive batch OT]\label{thm:batch}
+In the programmable global QROM, the six-round protocol of
+Section~\ref{sec:ot-batch-protocol} with either fixed profile realizes
+\(\mathsf{Wrap}(\mathcal F_{\rm OT}^{128,128})\) with the following
+concrete quantum UC bounds under static corruptions. Write \(x=Q_m\)
+and \(y=Q_b\). Use \((\tau,\epsilon_{\rm dec})=(2^{-228},2^{-69})\)
+for reference and \((2^{-211},2^{-43})\) for compact, with the
+corresponding MLWE game of Appendix~\ref{sec:batch-lattice-game}.
+\begin{align*}
+ d_R &\le \frac{4y}{2^{136}}
+   +338\sqrt{L(x)}\left(\tau+\sqrt{x/2^{576}}\right)
+   +\frac{4x}{2^{136}}+\frac{2x}{2^{135}\sqrt2},\\
+ d_S &\le d_{\rm aff}+\frac{4x}{2^{136}}+\frac{2x}{2^{288}}
+    +\frac{32\sqrt2(y+1)}{2^{208}}
+    +\frac{4+(64/9)(y+1)^3}{2^{416}}+\frac{\eta_S}{p_{\rm inv}},\\
+ d_\varnothing &\le \epsilon_{\rm dec}+338\tau
+                     +\frac{2x}{2^{135}\sqrt2}+\frac{\eta_\varnothing}{p_{\rm inv}}.
+\end{align*}
+With both parties corrupt the gap is zero. Here \(1-p_{\rm inv}\)
+is at most \(2^{-4085}\) for reference and \(2^{-3388}\) for compact.
+\end{theorem}
+
+\begin{proof}
+Use the simulator and routing of Section~\ref{sec:sim-writes}
+and Appendix~\ref{sec:batch-routing}. The receiver comparison in the proof of
+Theorem~\ref{thm:fs} already allows an arbitrary challenge after the
+digest. Open the packet after receiving that challenge. To recover
+the displayed row term, apply Lemma~\ref{lem:fresh-row} directly
+to \(g_a\) with \(\gamma=\tau\) and take square roots by
+Cauchy--Schwarz. The digest comparison uses \(y\) queries, and the
+remaining switches use \(x\). The two cases with no corruption or
+full corruption carry over unchanged.
+
+Against a corrupt sender, the first write and key test are unchanged.
+The simulator draws a fresh challenge after receiving the digest
+and checks the opening before using the decoded labels.
+In an intermediate game the proof
+uses an online extraction query on the 416-bit packet hash.
+The simulator itself only evaluates and programs the global oracle.
+The intermediate game extracts at the digest and later
+compares the opening against the extracted packet. Turning on the
+extraction changes the observer's acceptance probability. A later
+inconsistent opening has a separately bounded probability. The
+compressed-oracle argument~\cite{Zha,DFMS} charges both comparisons
+on the way into and out of this hybrid, giving the two \(y\)-dependent
+terms in \(d_S\). Switching the expansions at the
+fresh challenge costs \(4x/2^{136}\). The first write costs
+\(2x/2^{288}\). For the fixed opening, the first step of
+Lemma~\ref{lem:fs-packet} now suffices. Adding the joint acceptance
+and rank bound from Theorem~\ref{thm:fs} gives \(d_{\rm aff}\).
+The same class search and output simulation complete the comparison.
+\end{proof}
+
+\paragraph{Evaluation at 128 transfers.}
+At 128 OTs the interactive protocol uses 1,989 checks and sends
+two extra packets, a 52-byte digest and a 34-byte challenge.
+Table~\ref{tab:impl} reports the communication totals.
+For the reference profile, substituting \(Q_m=Q_b=2^{80}\) in Theorem~\ref{thm:batch}
+gives approximately \(2^{-52.56}\), \(2^{-40.93}\) and \(2^{-54.50}\)
+for the receiver, sender and passive bounds before the lattice terms.
+The receiver bound holds for arbitrary local computation with these
+query counts. The other two bounds depend on module-LWE at the
+running time of the corresponding reduction.
+
+\paragraph{Interpreting a work target.}
+For the six-round reference bound, suppose a caller using \(W\) work, including
+preprocessing, can make at most \(W\) queries. Substituting \(Q_m,Q_b\le W\)
+bounds the oracle terms. For \(1\le W\le2^{128}\), a sufficient
+additional hypothesis for a gap of at most \(2^{-40}+W2^{-128}\)
+is \(\eta_C/p_{\rm inv}\le(31/32)W2^{-128}\) at the reduction's
+work \(T_C(W)\) for each lattice case. The lattice estimates in this
+paper do not establish that hypothesis over this range.
+
+For the six-round compact profile, Theorem~\ref{thm:batch}
+gives a constant-advantage reduction. For \(Q_m,Q_b\le 2^{128}\), the non-lattice terms in each case sum to less than
+\(1/16\). This follows by substitution at the upper endpoints using
+\(\sqrt{L(x)}\le2x^{3/2}\) for \(x\ge1\), with \(L(0)=1\).
+An OT distinguishing gap of \(1/4\) therefore yields a module-LWE gap
+greater than \(p_{\rm inv}(1/4-1/16)>1/8\). The computational
+assumption concerns this constant gap at the actual running time of
+the reduction, including its overhead.
