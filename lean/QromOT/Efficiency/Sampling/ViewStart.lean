@@ -25,7 +25,7 @@ open Compact.PassiveReduction QromOT.BatchOTq.Receiver.Rows
 open SimQPT (nonce both)
 variable {hide : ∀ k, RowHiding (F k)} {c : ∀ x, Coins (hide (k x))}
 
-open private uniform_rPhase uniform_flight from QromOT.BatchOT.Global.CertifiedFixedCodecHonestUniform
+open private uniform_rPhase uniform_flight from QromOT.Efficiency.Reduction.Codec.HonestUniform
 
 theorem start_ppt (w : FieldWidths F D T) (valid : FieldValidity F D T)
     (hk : ComputableInPolyTime k enc encUnary) (v : ∀ x, KeyView (F (k x)))

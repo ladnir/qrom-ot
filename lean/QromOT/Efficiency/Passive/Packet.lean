@@ -21,7 +21,7 @@ variable {F : ℕ → Params} {Sid : Type} [Session Sid]
 open QromOT.BatchOT.Passive QromOT.BatchOTq.Passive Compact Receiver.Rows
 open HonestQPTSender
 open SimQPT (both)
-open private twoWords from QromOT.BatchOT.Global.HonestQPTRowCipher
+open private twoWords from QromOT.Efficiency.Honest.RowCipher
 
 variable {H : ∀ k, RowHiding (F k)} {tl : ∀ k, BitCode (H k).Tail}
 

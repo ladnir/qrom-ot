@@ -13,7 +13,7 @@ open CertifiedNetworkCodecs CertifiedNetworkPorts CertifiedPartyUniform HonestQP
 open HonestQPTState (TapeFields)
 open ReceiverRuntime (Schedule)
 open CertifiedFixed (scheduleHonest)
-open private innerDeliver from QromOT.BatchOT.Global.CertifiedFixedHonestMachine
+open private innerDeliver from QromOT.Efficiency.Reduction.HonestMachine
 
 variable {P : Params} {H : RowHiding P}
 

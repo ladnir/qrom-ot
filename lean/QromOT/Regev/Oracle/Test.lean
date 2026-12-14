@@ -13,7 +13,7 @@ open QromOT.BatchOT QromOT.BatchOTq FS.Growing CertifiedNetworkPorts CertifiedPa
 
 
 open AuthenticatedLayout GlobalLayout
-open private encodeInput decodeInput from QromOT.BatchOT.Global.AuthenticatedLayout
+open private encodeInput decodeInput from QromOT.Global.Authenticated.Layout
 
 variable {P : Params} {Sid : Type} [Session Sid]
 

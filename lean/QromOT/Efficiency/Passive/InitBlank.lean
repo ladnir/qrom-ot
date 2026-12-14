@@ -19,7 +19,7 @@ open HonestQPTState (TapeFields)
 open CertifiedFixedCodec (word_option_none word_transfer)
 open Turing.MultiTapeTM ComputableInPolyTime
 open CertifiedPartyUniform
-open private senderEquiv receiverEquiv from QromOT.BatchOT.Global.SimQPTState
+open private senderEquiv receiverEquiv from QromOT.Efficiency.Simulator.State
 
 variable {P : Params}
 

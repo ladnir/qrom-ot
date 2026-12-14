@@ -26,7 +26,7 @@ open Compact.PassiveReduction QromOT.BatchOTq.Receiver.Rows
 open SimQPT (nonce both)
 variable {hide : ∀ k, RowHiding (F k)} {c : ∀ x, Coins (hide (k x))}
 
-open private uniform_view uniform_rPhase uniform_flight from QromOT.BatchOT.Global.CertifiedFixedCodecHonestUniform
+open private uniform_view uniform_rPhase uniform_flight from QromOT.Efficiency.Reduction.Codec.HonestUniform
 open HonestQPTTags (tagVector)
 
 variable {y : ∀ x, Warm (F (k x))}

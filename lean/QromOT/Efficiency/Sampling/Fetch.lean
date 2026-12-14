@@ -14,7 +14,7 @@ set_option maxHeartbeats 2000000
 namespace QromOT.BatchOT.Global.CertifiedPrivate
 open Cslib Cslib.Probability QromOT.BatchOTq QromOT.BatchOT.FS QromOT.BatchOTq.Passive
 open QromOT.BatchOTq.Compact.PassiveReduction CertifiedFixedCodec CertifiedFixed
-open private innerDeliver from QromOT.BatchOT.Global.CertifiedFixedHonestMachine
+open private innerDeliver from QromOT.Efficiency.Reduction.HonestMachine
 
 variable {P : Params} {H : Receiver.Rows.RowHiding P}
 

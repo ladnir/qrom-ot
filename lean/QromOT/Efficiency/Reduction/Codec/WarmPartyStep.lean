@@ -44,7 +44,7 @@ variable {X : Type} {enc : X ↪ List Bool} {k : X → ℕ} {st msg : X → List
 open CertifiedFixedCodec HonestQPTFrame CertifiedNetworkCodecs CertifiedRows CertifiedPrivate
 open HonestQPTState (TapeFields)
 open QromOT.BatchOTq.Passive (inputP)
-open private uniform_sum from QromOT.BatchOT.Global.CertifiedFixedCodecHonestUniform
+open private uniform_sum from QromOT.Efficiency.Reduction.Codec.HonestUniform
 
 variable (T : ∀ k, TapeFields (F k))
 variable (tail : ∀ k, BitCode (I.hide k).Tail)

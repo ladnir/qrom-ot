@@ -95,7 +95,7 @@ theorem warmNet_eq (q : NetQ P) (s : Warm P) (T : P.Table) (B : P.BindTable) :
     · cases rph <;> cases sout <;> simp only [warmNet,netC,hi,ite_false,Warm.attach]
       all_goals first | rfl | apply warmRecv_eq
 
-open private innerDeliver from QromOT.BatchOT.Global.CertifiedFixedHonestMachine
+open private innerDeliver from QromOT.Efficiency.Reduction.HonestMachine
 theorem innerDeliver_warm {H : Receiver.Rows.RowHiding P} [Nonempty P.Table]
     (base : FixedTables.Tables P) (ch : QromOT.BatchOT.CorruptSender.Lattice.Challenge P)
     (i : Fin 2) (w : Writes P) (s : Warm P) :

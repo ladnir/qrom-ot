@@ -41,7 +41,7 @@ open CertifiedFixedCodec HonestQPTFrame CertifiedRows
 
 open CertifiedFixedCodec.PassiveSchedule
 open CertifiedNetworkCodecs (partyIndex)
-open private scheduleWords from QromOT.BatchOT.Global.CertifiedFixedCodecScheduleDispatch
+open private scheduleWords from QromOT.Efficiency.Reduction.Codec.ScheduleDispatch
 
 private theorem flags {P : Params} (D : Fields P) (q : ReceiverRuntime.Schedule P) :
     let m := word (schedule P D) q

@@ -6,7 +6,7 @@ open Cslib Cslib.Probability Cslib.Crypto.Protocols.UC.Quantum
 open QromOT.BatchOTq CertifiedNetworkPorts CertifiedNetworkCodecs HonestQPTState CertifiedFixedCodec
 open HonestQPTFrame (FieldWidths)
 open CertifiedPartyUniform Turing.MultiTapeTM ComputableInPolyTime
-open private uniform_word_ppt pi_full from QromOT.BatchOT.Global.CertifiedFixedCodecWarmUniform
+open private uniform_word_ppt pi_full from QromOT.Efficiency.Reduction.Codec.WarmUniform
 
 variable {F : ℕ → Params} {D : ∀ k, Fields (F k)} {T : ∀ k, TapeFields (F k)}
 

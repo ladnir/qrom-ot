@@ -13,7 +13,7 @@ open HonestQPTFrame
 open HonestQPTState (TapeFields)
 open SimQPT (active passiveStage view fresh honestMemory WidthFields width_passiveFresh)
 open Turing.MultiTapeTM ComputableInPolyTime
-open private honestField from QromOT.BatchOT.Global.SimQPTHonestState
+open private honestField from QromOT.Efficiency.Simulator.HonestState
 
 variable {P : Params} {H : RowHiding P}
 
