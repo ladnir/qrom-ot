@@ -38,7 +38,7 @@ private theorem triple_cost {ι α : Type} {I : ι → Type} {z : OracleComp I �
 
 theorem routed_bound {V α : Type} (c : Coins P) (s : Warm P) (p : ProbOracleComp (ROPorts P V) α)
     {n : ℕ} (hp : IsQueryBounded p n) : IsQueryBounded (routed c s p) (3 * n) := by
-  apply isQueryBounded_simulate_withSamples (h := liftImports (fun _ : KeyQ => Empty) (KeySpec P))
+  apply ProbOracleComp.isQueryBounded_simulate_withSamples (handler := liftImports (fun _ : KeyQ => Empty) (KeySpec P))
   · rintro (op | ⟨i,v⟩) <;> exact IsCostBounded.query _
   rw [ProbOracleComp.simulate, OracleComp.substitute_eq_interpret]
   refine IsCostBounded.interpret (fun q => ?_) (triple_cost hp)
@@ -46,7 +46,7 @@ theorem routed_bound {V α : Type} (c : Coins P) (s : Warm P) (p : ProbOracleCom
   · exact (isQueryBounded_sample (IsCostBounded.query (spec := unifSpec) n)).mono (by decide)
   · exact (IsCostBounded.query _).mono (by decide)
   · apply (OracleComp.isCostBounded_map_iff _ _ _).mpr
-    apply isQueryBounded_simulate_withSamples _ ((refresh_bound _ _).2 i ())
+    apply ProbOracleComp.isQueryBounded_simulate_withSamples _ ((refresh_bound _ _).2 i ())
     rintro (op | ⟨j,wires⟩) <;> exact IsCostBounded.query _
 
 variable [Nonempty P.Table]

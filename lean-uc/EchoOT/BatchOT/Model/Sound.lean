@@ -18,9 +18,7 @@ hypotheses of those modules:
 * `checkWords`, `pack`, `points`, `column_eq`: the check columns are the columns
   `Separation.col pack points β j` of a uniform word vector `β`, with an injective packing and
   injective points (`Separation.pair_escape`, `Separation.all_pairs_separated`);
-* `rowSplit`, `blk`, `proj`, `outSeedEquiv`, `outRow_eq`: the rows of `B` are those of
-  `OutputMap.B blk proj α β = [I | U]` on a split `Row ≃ Fin n ⊕ Fin s`, with `blk` injective
-  and `proj` onto (`OutputMap.B_surjective`, `OutputMap.rank_loss`);
+* The seeded output map is onto and has a rank-loss count for every affine subspace.
 * `decFail`, `dec_correct`: honest decryption of the receiver's branch fails, over a uniform
   setup, uniform offsets and honest key and encryption coins, with probability at most
   `decFail`, for every choice of branches, labels and opposite keys.
@@ -31,6 +29,28 @@ hypotheses of those modules:
 namespace EchoOT.BatchOT
 
 open scoped BigOperators
+
+open scoped Classical in
+/-- Linear properties used by the OT proof for a uniform output-map seed. -/
+structure OutputFamily (n s : ℕ) (Seed : Type) [Fintype Seed] where
+  map : Seed → (Fin n ⊕ Fin s → ZMod 2) →ₗ[ZMod 2] (Fin n → ZMod 2)
+  onto : ∀ a, Function.Surjective (map a)
+  rank : ∀ (K : Submodule (ZMod 2) (Fin n ⊕ Fin s → ZMod 2)) {d : ℕ},
+    Module.finrank (ZMod 2) K + d = n + s → ∀ x₀ : Fin n ⊕ Fin s → ZMod 2,
+    (Finset.univ.filter fun t : (Fin n ⊕ Fin s → ZMod 2) × Seed =>
+      t.1 - x₀ ∈ K ∧ ¬Function.Surjective ((map t.2).domRestrict K)).card * 2^d * 2^s ≤
+      (2^d - 1) * 2^(n+s) * Fintype.card Seed
+
+/-- The two-coefficient output map used by both 128-OT profiles. -/
+noncomputable def OutputFamily.pair {E : Type} [Field E] [Fintype E]
+    [Algebra (ZMod 2) E] {n s : ℕ}
+    (blk : (Fin n → ZMod 2) →ₗ[ZMod 2] E × E)
+    (proj : E →ₗ[ZMod 2] (Fin s → ZMod 2)) (hb : Function.Injective blk)
+    (hp : Function.Surjective proj) : OutputFamily n s (E × E) where
+  map a := OutputMap.B blk proj a.1 a.2
+  onto a := OutputMap.B_surjective blk proj a.1 a.2
+  rank K _ hd x₀ := by
+    simpa only [Fintype.card_prod, pow_two] using OutputMap.rank_loss blk proj hb hp K hd x₀
 
 /-- Properties of the abstract primitives supplied by a concrete instance. -/
 structure Params.Sound (P : Params) where
@@ -64,20 +84,8 @@ structure Params.Sound (P : Params) where
   /-- Number of non-identity columns of `B` (41). -/
   s : ℕ
   rowSplit : P.Row ≃ Fin P.n ⊕ Fin s
-  /-- The output-map field. -/
-  E : Type
-  [outField : Field E]
-  [outFieldFintype : Fintype E]
-  [outFieldAlgebra : Algebra (ZMod 2) E]
-  /-- The two blocks of a vector of `𝔽₂ⁿ`. -/
-  blk : (Fin P.n → ZMod 2) →ₗ[ZMod 2] E × E
-  blk_injective : Function.Injective blk
-  /-- The projection `P : E → 𝔽₂ˢ`. -/
-  proj : E →ₗ[ZMod 2] (Fin s → ZMod 2)
-  proj_surjective : Function.Surjective proj
-  outSeedEquiv : P.OutSeed ≃ E × E
-  outRow_eq : ∀ ab j i, P.outRow ab j i =
-    OutputMap.B blk proj (outSeedEquiv ab).1 (outSeedEquiv ab).2 (Pi.single (rowSplit i) 1) j
+  output : OutputFamily P.n s P.OutSeed
+  outRow_eq : ∀ ab j i, P.outRow ab j i = output.map ab (Pi.single (rowSplit i) 1) j
   /-- The failure probability of honest batch decryption. -/
   decFail : ℝ
   dec_correct : ∀ (b : P.Row → ZMod 2) (μ : P.Row → ZMod 2 → P.L) (other : P.Row → P.Key),
@@ -89,7 +97,6 @@ structure Params.Sound (P : Params) where
         then (1 : ℝ) else 0) ≤ decFail
 
 attribute [instance] Params.Sound.checkField Params.Sound.checkFieldFintype
-  Params.Sound.checkFieldDecEq Params.Sound.checkFieldAlgebra Params.Sound.outField
-  Params.Sound.outFieldFintype Params.Sound.outFieldAlgebra
+  Params.Sound.checkFieldDecEq Params.Sound.checkFieldAlgebra
 
 end EchoOT.BatchOT

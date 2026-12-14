@@ -1,5 +1,7 @@
 module
 
+public import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalSetup
+
 public import EchoOT.BatchOTq.Oracle.Layout
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Machine
 public import CslibFrontier.Computability.QueryComplexity.Quantum.XorOracle

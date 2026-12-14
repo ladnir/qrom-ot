@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Compact.ActiveReduction
 public import EchoOT.BatchOTq.Compact.PassiveReduction
 public import EchoOT.BatchOTq.Compact.PassiveBudget

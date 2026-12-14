@@ -294,7 +294,7 @@ theorem adv_linkWith_switchRed {n : ℕ} {keyS : ProbComp batch169.KeyCoins} {ι
       MLWEGame.adv (switchDist (Z.linkWith R C)) κ z := by
   have h : (Z.linkWith (switchRed R) C) κ z = (switchDist (Z.linkWith R C)) κ z :=
     host_link_switchMachine (R κ C) (Z.Reg κ) (Z κ z)
-  unfold QGame.adv
+  unfold QGame.adv QWorld.dist
   rw [h]
   rfl
 
@@ -397,7 +397,7 @@ theorem mlweGame_adv_switchDist (keyS : ProbComp batch169.KeyCoins)
     rw [keyUniform169_eval]
     rfl
   apply NNReal.eq
-  simp only [QGame.adv, NNReal.coe_mul, Game.coe_advantage, Game.coe_succProbability]
+  simp only [QGame.adv, QWorld.dist, NNReal.coe_mul, Game.coe_advantage, Game.coe_succProbability]
   rw [hL, hR, kL, kR, switch_bind_apply _ _ KeySwitch.switch_real,
     switch_bind_apply _ _ KeySwitch.switch_uniform, KeySwitch.switch_none_eq.1, coe_pivotSucc]
   exact abs_toReal_affine _ _ _ _ _ (PMF.apply_ne_top _ _) (PMF.apply_ne_top _ _)

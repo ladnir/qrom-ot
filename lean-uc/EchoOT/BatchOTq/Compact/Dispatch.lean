@@ -42,7 +42,7 @@ theorem placeSim_world {O O' : Type} [Wires O] [Wires O'] (e : O ≃ O') (S : Si
 
 theorem placeSim_budget {O O' : Type} (e : O ≃ O') {S : Simulator P O} {t : ℕ} (h : S.IsBounded t) :
     (placeSim e S).IsBounded t := by
-  refine ⟨h.1, fun q s => isQueryBounded_simulate_withSamples ?_ (h.2 q s)⟩
+  refine ⟨h.1, fun q s => ProbOracleComp.isQueryBounded_simulate_withSamples ?_ (h.2 q s)⟩
   rintro (op | ⟨g,w⟩) <;> exact OracleComp.IsCostBounded.query _
 
 variable (P) [Nonempty P.Table] [Nonempty P.Seed] [Nonempty P.OutSeed]

@@ -3,6 +3,7 @@ module
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Truncation
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Worlds
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
+public import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 import CslibFrontier.Probability.PMF.Bind
 
 /-!

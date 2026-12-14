@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Compact.PassiveInline
 public import EchoOT.BatchOTq.Compact.Interchange
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Invariant
@@ -98,6 +99,19 @@ private theorem comp_run_map {O O' OF ιJ ιE : Type} [Wires O] [Wires O'] [Wire
     dsimp only at hh
     erw [Machine.runFrom_map, Functor.map_map] at hh
     exact hh
+
+/-- An initialized state correspondence for an open controller survives composition with
+an arbitrary closed service, including direct calls on the outer party port. -/
+theorem liftRight_comp_run_map {O O' OF ιJ ιE ιP : Type} [Wires O] [Wires O'] [Wires OF]
+    {LJ J : ιJ → Type} {LE E : ιE → Type} (LP EP : ιP → Type)
+    (e : O ≃ O') (A : QMachine O LJ J LE E) (B : QMachine O' LJ J LE E)
+    (F : Parallel.Closed OF (Sum.elim LP LJ) (EP ⊕ₒ J)) (f : B.State → A.State)
+    (hi : A.init.eval = B.init.eval.map f)
+    (h : ∀ q s, Prod.map id f <$> (B.handle q).run s =
+      ProbOracleComp.simulate (wireMap (Equiv.sumCongr e (Equiv.refl (LE q))).toEmbedding)
+        ((A.handle q).run (f s))) :
+    RunEq ((B.liftRight LP EP).comp F) ((A.liftRight LP EP).comp F) :=
+  comp_run_map e _ _ F f hi (lifted_step e A B f h)
 
 /-- State and private wire correspondence on simulator calls lifts to the native ideal world,
 including party-only schedules and termination before any simulator call. -/

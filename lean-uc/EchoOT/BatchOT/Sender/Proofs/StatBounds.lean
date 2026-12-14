@@ -159,7 +159,7 @@ theorem sepBound (S : P.Sound) :
 /-- The rows of `B` as binary vectors over the raw rows. -/
 theorem dot_outRow (S : P.Sound) (ab : P.OutSeed) (j : Fin P.n) (w : P.Row → ZMod 2) :
     dot (P.outRow ab j) w =
-      OutputMap.B S.blk S.proj (S.outSeedEquiv ab).1 (S.outSeedEquiv ab).2
+      S.output.map ab
         (w ∘ S.rowSplit.symm) j := by
   have hw : w ∘ S.rowSplit.symm =
       ∑ i, w i • (Pi.single (S.rowSplit i) 1 : Fin P.n ⊕ Fin S.s → ZMod 2) := by
@@ -194,9 +194,9 @@ theorem rankBound (S : P.Sound) : RankBound P (1 / 2 ^ S.s) := by
     LinearEquiv.funCongrLeft (ZMod 2) (ZMod 2) S.rowSplit.symm
   have he : ∀ w, e w = w ∘ S.rowSplit.symm := fun w => rfl
   let K' := K.map (e : (P.Row → ZMod 2) →ₗ[ZMod 2] (Fin P.n ⊕ Fin S.s → ZMod 2))
-  refine (expect_expect_ite_equiv_le e.toEquiv S.outSeedEquiv _
-    (fun (x : Fin P.n ⊕ Fin S.s → ZMod 2) (p : S.E × S.E) => x - e bstar ∈ K' ∧
-      ¬ Function.Surjective ((OutputMap.B S.blk S.proj p.1 p.2).domRestrict K'))
+  refine (expect_expect_ite_equiv_le e.toEquiv (Equiv.refl P.OutSeed) _
+    (fun (x : Fin P.n ⊕ Fin S.s → ZMod 2) (p : P.OutSeed) => x - e bstar ∈ K' ∧
+      ¬ Function.Surjective ((S.output.map p).domRestrict K'))
     fun b ab h => ?_).trans ?_
   · obtain ⟨hpb, b', hb', v, hv⟩ := h
     refine ⟨?_, fun hsurj => ?_⟩
@@ -222,23 +222,23 @@ theorem rankBound (S : P.Sound) : RankBound P (1 / 2 ^ S.s) := by
       rw [Module.finrank_fintype_fun_eq_card, Fintype.card_sum, Fintype.card_fin,
         Fintype.card_fin] at this
       omega
-    have h := OutputMap.rank_loss S.blk S.proj S.blk_injective S.proj_surjective K' hd (e bstar)
-    set c := (univ.filter fun t : (Fin P.n ⊕ Fin S.s → ZMod 2) × S.E × S.E =>
+    have h := S.output.rank K' hd (e bstar)
+    set c := (univ.filter fun t : (Fin P.n ⊕ Fin S.s → ZMod 2) × P.OutSeed =>
       t.1 - e bstar ∈ K' ∧
-        ¬ Function.Surjective ((OutputMap.B S.blk S.proj t.2.1 t.2.2).domRestrict K')).card
+        ¬ Function.Surjective ((S.output.map t.2).domRestrict K')).card
       with hc
-    have hcnt : c * 2 ^ S.s ≤ 2 ^ (P.n + S.s) * Fintype.card S.E ^ 2 := by
+    have hcnt : c * 2 ^ S.s ≤ 2 ^ (P.n + S.s) * Fintype.card P.OutSeed := by
       refine Nat.le_of_mul_le_mul_left ?_ (Nat.two_pow_pos d)
       calc 2 ^ d * (c * 2 ^ S.s) = c * 2 ^ d * 2 ^ S.s := by ring
-        _ ≤ (2 ^ d - 1) * 2 ^ (P.n + S.s) * Fintype.card S.E ^ 2 := h
-        _ ≤ 2 ^ d * (2 ^ (P.n + S.s) * Fintype.card S.E ^ 2) := by
+        _ ≤ (2 ^ d - 1) * 2 ^ (P.n + S.s) * Fintype.card P.OutSeed := h
+        _ ≤ 2 ^ d * (2 ^ (P.n + S.s) * Fintype.card P.OutSeed) := by
           rw [← mul_assoc]
           exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.sub_le _ _))
     have hX : Fintype.card (Fin P.n ⊕ Fin S.s → ZMod 2) = 2 ^ (P.n + S.s) := by
       rw [Fintype.card_fun, ZMod.card, Fintype.card_sum, Fintype.card_fin, Fintype.card_fin]
-    have hcnt' : (c : ℝ) * 2 ^ S.s ≤ 2 ^ (P.n + S.s) * (Fintype.card S.E : ℝ) ^ 2 := by
+    have hcnt' : (c : ℝ) * 2 ^ S.s ≤ 2 ^ (P.n + S.s) * (Fintype.card P.OutSeed : ℝ) := by
       exact_mod_cast hcnt
-    rw [hX, Fintype.card_prod, one_div, ← div_eq_inv_mul, le_div_iff₀ (by positivity)]
+    rw [hX, one_div, ← div_eq_inv_mul, le_div_iff₀ (by positivity)]
     push_cast
     nlinarith [hcnt']
 

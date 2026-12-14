@@ -405,6 +405,19 @@ def batch169 : Params where
   encTweak_injective := encBits_injective 271 (by norm_num)
   encBit_injective := encBit_injective
   encMsg_injective := encBits_injective 128 (by norm_num)
+  rowEnum := finCongr (Fintype.card_fin 169).symm
+  checkCode := Cslib.Crypto.Protocols.UC.Quantum.BitCode.fin 1989 11 (by norm_num)
+  saltCode := (Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 2 1 (by norm_num)).pi 272
+  seedCode := (Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 2 1 (by norm_num)).pi 272
+  outSaltCode := (Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 2 1 (by norm_num)).pi 272
+  labCode := (Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 2 1 (by norm_num)).pi 272
+  rowCtCode := (((Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 360 9 (by norm_num)).pi 512).pi 2).prod
+    (((Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 8 3 (by norm_num)).pi 281).prod
+      ((Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 8 3 (by norm_num)).pi 281))
+  offsetCode := (Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod q 16 (by norm_num)).pi 281
+  keyCode := (((Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod q 16 (by norm_num)).pi 512).transfer
+    Negacyclic.coeffsEquiv).pi 3
+  padCode := (Cslib.Crypto.Protocols.UC.Quantum.BitCode.zmod 2 1 (by norm_num)).pi 576
 
 /-- The key law of `batch169`, pushed through `(A, coins) ↦ (A, pubKey A coins)` with `A`
 uniform, is `KeySwitch.keyReal`. -/
@@ -457,12 +470,7 @@ def batch169Sound (decFail : ℝ) (hdec : DecBound decFail) : Params.Sound batch
   column_eq := fun _ _ => rfl
   s := 41
   rowSplit := Profile.rows
-  E := F64
-  blk := blk128
-  blk_injective := blk128_injective
-  proj := P41
-  proj_surjective := P41_surjective
-  outSeedEquiv := Equiv.refl _
+  output := OutputFamily.pair blk128 P41 blk128_injective P41_surjective
   outRow_eq := fun ab j i => outRow_eq ab j i
   decFail := decFail
   dec_correct := hdec

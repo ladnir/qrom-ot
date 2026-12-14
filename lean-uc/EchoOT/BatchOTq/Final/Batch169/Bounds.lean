@@ -28,6 +28,8 @@ The bound of each case, as a function of the main-table count `Qm` and the packe
 
 namespace EchoOT.BatchOTq.Final.Batch169
 
+set_option exponentiation.threshold 2048
+
 open EchoOT.BatchOT EchoOT.BatchOT.Instance EchoOT.BatchOT.CorruptSender
 open EchoOT.BatchOT.Receiver.Hiding169 (rowHiding169)
 open Cslib.Crypto.Protocols.UC.Quantum.Extraction (extractErr₁ extractErr₂ coe_extractErr₁
@@ -87,7 +89,7 @@ theorem receiverBound169_eq (Qm Qb : ℕ) :
   rw [Receiver.Case.receiverBound, card_salt169, card_outSalt169, card_row, card_pad,
     card_odd169, sqrt_card_272, sqrt_card_271]
   push_cast
-  ring
+  ring_nf
 
 /-- **The corrupt-receiver bound at `batch169`, with `τ ≤ 2⁻²²⁸`.** -/
 theorem receiverBound169_le (Qm Qb : ℕ) :

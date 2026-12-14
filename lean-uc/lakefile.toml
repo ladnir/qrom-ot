@@ -1,17 +1,17 @@
 name = "batch-ot-uc"
 version = "0.1.0"
-defaultTargets = ["BatchOTq"]
+# This integration branch targets the native authenticated OT proofs.
+# The original BatchOTq library target remains explicit during migration.
+defaultTargets = ["EchoOT.BatchOT.Global.AuthenticatedOT", "EchoOT.BatchOT.Global.AuthenticatedHops"]
 enableArtifactCache = true
 restoreAllArtifacts = true
 
-# cslib-frontier with the quantum UC framework (cslib-community/cslib-frontier#10474, branch
-# `quantum-uc`) and the compressed random oracle stacked on it (branch `compressed-oracle`).
-# To develop against a local cslib worktree instead, replace `git`/`rev` by
-# `path = "<path to the worktree>"`.
+packagesDir = "../../../qpt-global-m03/cslib-frontier/.lake/packages"
+
+# Authenticated quantum UC and programmable oracle at 26a8d4351c8e3edbcc3bd68d052362e755e481be.
 [[require]]
 name = "cslib-frontier"
-git = "https://github.com/ladnir/cslib-frontier.git"
-rev = "3274255652edb42d2b44e643354409411215837c"
+path = "../../../qpt-global-m03/cslib-frontier"
 
 # The model-free code of the batch OT and the single-OT modules it imports, copied from `lean/`
 # with unchanged module names (see `VENDORED.md`).

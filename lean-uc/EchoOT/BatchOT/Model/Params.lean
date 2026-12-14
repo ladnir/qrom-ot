@@ -6,6 +6,7 @@ public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Fintype.Sigma
 public import Mathlib.Data.Fintype.Option
 public import Init.Data.BitVec.Lemmas
+public import EchoOT.Work.BitCode
 
 /-!
 # Parameters and primitives of the batch oblivious transfer
@@ -24,7 +25,11 @@ public import Init.Data.BitVec.Lemmas
   seed `(α, β)`; the values of the check and tweak expansions, and the maps from them to
   the check columns `a j`, the tweak `Γ ∈ ker π` and the rows of `B`;
 * injective encodings of every oracle value type into the common answer width `w` of the
-  main table, and the width `wb` of the separate packet-hash table.
+  main table, and the width `wb` of the separate packet-hash table;
+* the binary codes of the components of the oracle addresses (`Oracle/Layout.lean` builds the
+  codes of the five port types from them): an enumeration `rowEnum` of the rows, and bit codes
+  of keys, pads, seeds, salts, checks, labels, output salts, row ciphertexts and offsets. A
+  profile supplies every one; there are no defaults.
 
 No ring, rounding or field arithmetic is modelled here. A concrete instance supplies them.
 -/
@@ -157,6 +162,27 @@ structure Params where
   encTweak_injective : Function.Injective encTweak
   encBit_injective : Function.Injective encBit
   encMsg_injective : Function.Injective encMsg
+  /-- The enumeration of the rows; a row is coded by its index in `⌈log₂ |Row|⌉` bits, and the
+  rows of a packet or a first message are laid out in this order. -/
+  rowEnum : Row ≃ Fin (Fintype.card Row)
+  /-- The code of a public key. -/
+  keyCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode Key
+  /-- The code of a pad. -/
+  padCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode Pad
+  /-- The code of a check seed. -/
+  seedCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode Seed
+  /-- The code of a packet salt. -/
+  saltCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode Salt
+  /-- The code of a check index. -/
+  checkCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode Check
+  /-- The code of a label. -/
+  labCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode L
+  /-- The code of an output salt. -/
+  outSaltCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode OutSalt
+  /-- The code of a row ciphertext. -/
+  rowCtCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode RowCt
+  /-- The code of a tail offset. -/
+  offsetCode : Cslib.Crypto.Protocols.UC.Quantum.BitCode Offset
 
 attribute [instance] Params.rowFintype Params.rowDecEq Params.checkFintype Params.checkDecEq
   Params.labelGroup Params.labelModule Params.labelFintype Params.labelDecEq

@@ -67,7 +67,7 @@ theorem readEval_isBounded {V β : Type} (dflt : P.Table) (S : Finset P.Addr)
     IsQueryBounded (readEval (V := V) dflt S U g) (S.card + k) := by
   have hset (s : Finset P.Addr) (t : P.Table) :
       IsQueryBounded (readSet (V := V) s t) s.card := by
-    simpa only [readSet, Finset.length_toList] using readList_isBounded (V := V) s.toList t
+    simpa only [readSet, readOrder_length] using readList_isBounded (V := V) (readOrder s) t
   unfold readEval
   refine (hset S dflt).bind fun t => ?_
   exact ((hset (U t) t).bind (m := 0) fun _ => .pure _ 0).mono (by simpa using h t)

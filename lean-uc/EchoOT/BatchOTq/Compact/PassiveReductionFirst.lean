@@ -1,5 +1,6 @@
 module
 
+import CslibFrontier.Crypto.Protocols.UC.Machine.Simulate
 public import EchoOT.BatchOTq.Compact.PassiveReductionState
 
 /-! # First activation under a fixed key challenge and pair of tables -/

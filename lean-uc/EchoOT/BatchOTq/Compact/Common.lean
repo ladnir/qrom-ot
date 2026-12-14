@@ -1,11 +1,23 @@
 module
 
+public import CslibFrontier.Computability.QueryComplexity.Quantum.XorComposition
+
 public import EchoOT.BatchOTq.Oracle.Layout
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.RoutedOracle.Basic
 
 /-! # Encodings and routed XOR gates for the main and binding oracles -/
 
 @[expose] public section
+
+namespace Cslib.Crypto.Protocols.UC.Quantum.RoutedOracle
+
+/-- Without excluded addresses, a routed query uses the original decoder. -/
+theorem routedAddr_false {a : ℕ} {X : Type} (addr : (Fin a → Bool) → Option X) :
+    routedAddr addr (fun _ => false) = addr := by
+  funext c
+  cases h : addr c <;> simp [routedAddr, h]
+
+end Cslib.Crypto.Protocols.UC.Quantum.RoutedOracle
 
 namespace EchoOT.BatchOTq.Compact
 
