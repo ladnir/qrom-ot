@@ -880,13 +880,13 @@ For every QPT adversary there exists one QPT simulator such that
 static corruption set \(C\subseteq\{S,R\}\).
 \end{theorem}
 
-The Lean theorem \nolinkurl{EchoOT.BatchOT.Global.M7.global_ot}
-uses CSLib's definition of global emulation,
-\nolinkurl{Computational.Global.EmulatesOn}. Both executions admit
+We formalized Theorem~\ref{thm:lean} as \nolinkurl{QromOT.regev_realizes_ot}
+in Lean. The conclusion uses CSLib's relation \nolinkurl{Computational.Global.EmulatesOn}.
+Both executions admit
 all QPT participants on the specified ports. The environment can
 start with quantum advice. Each call to the adversary sends a
 classical word, lends \(n\) qubits and returns \(n\) bits.
-\nolinkurl{M7.gaussian_global_ot} allows general control ports with
+\nolinkurl{RegevInstance.gaussian_global_ot} allows general control ports with
 polynomially bounded replies.
 
 \subsection{Quantum UC in CSLib}
@@ -925,10 +925,10 @@ composition theorem for authenticated global setup remains open in CSLib.
 The benchmark timings and estimates of lattice attack costs lie outside
 the formal theorem.
 
-We used Lean 4.37.0-rc2 with revisions \texttt{c915cb0af4da} of
+We used Lean 4.37.0-rc2 with revisions \texttt{4369c2a074b0} of
 the OT artifact~\cite{QROMOTArtifact} and \texttt{26a8d4351c8e}
 of our CSLib extension~\cite{CSLibGlobalQPT}.
-\nolinkurl{lean-uc/VerifyM07.lean} checks the theorem and audits
+\nolinkurl{lean/Verify.lean} checks the theorem and audits
 the axioms of imported OT and CSLib declarations.
 
 \clearpage
