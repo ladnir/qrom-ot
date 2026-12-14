@@ -4,7 +4,7 @@ The four-round Fiat-Shamir implementation transfers 128 or 256 chosen 16-byte st
 
 | Implementation | Transfer | Setup and proof scope |
 |---|---|---|
-| [Fiat–Shamir correlated-label batch](batch.hpp) | 128 or 256 chosen strings, 4 messages | Both lattice profiles implement the [session-local QROM construction](../../lean-uc/EchoOT/BatchOT/General/Certified.lean). The parties derive 3,200 or 4,608 checks from the first packet and the encrypted-label body. |
+| [Fiat–Shamir correlated-label batch](batch.hpp) | 128 or 256 chosen strings, 4 messages | Both lattice profiles implement the [session-local QROM construction](../../lean/QromOT/Protocol/FiatShamirProtocol.lean). The parties derive 3,200 or 4,608 checks from the first packet and the encrypted-label body. |
 | [Interactive correlated-label batch](batch.hpp) | 128 chosen strings, 6 messages, 768,770 bytes | Implements the concrete rank-two module-LWE protocol. BLAKE3 XOF instantiates all session-local oracle domains by default. |
 | [Correlated-label batch, soft decoder](compact_rows.hpp) | 128 chosen strings, 6 messages, 647,525 bytes | Rank two over the degree-512 ring with modulus 9,901. Uses the shorter ciphertext and BCH decoder of the compact-batch theorem. |
 | [Common-challenge echo](echo.hpp) | 1 chosen string, 4 messages, 68,073 bytes plus the proof | Packed plain-LWE encryption and the full protocol around a required external common-plaintext NIZK. The library supplies the statement and witness relation. The test uses a private ideal-proof registry. |

@@ -1,26 +1,42 @@
 # Batched Oblivious Transfer in the QROM
 
-Research artifact for Peter Rindal, *Batched Oblivious Transfer in the QROM*, version 0.1.0. The [paper](output/pdf/qrom-ot.pdf) and its [LaTeX source](qrom-ot.tex) accompany the proofs and implementations.
+[Paper](output/pdf/qrom-ot.pdf) · [LaTeX](qrom-ot.tex) · [Lean proof guide](lean/README.md) · [C++ implementations](src/qrom_ot/README.md)
 
-| Construction | Formal result in this release | Implementation |
-|---|---|---|
-| Four-round Fiat-Shamir batch, 647,741 bytes (compact) | QROM reduction open | Primary batch benchmark with 3,200 checks and an independent receiving endpoint |
-| Single-transfer echo | [Real/ideal acceptance bound](lean/EchoOT/InteractivePacked.lean), assuming the stated properties of the common-plaintext argument | C++ protocol with an external proof provider. The prototype uses an earlier parameter set. |
-| 128-transfer reference batch, 768,770 bytes | [CSLib realization](lean-uc/EchoOT/BatchOTq/Final/Compact169.lean) and [per-corruption bounds](lean-uc/EchoOT/BatchOTq/Final/Batch169/CompactConcrete.lean) reducing to a single decisional module-LWE instance | Six-round C++ protocol and independent wire tests |
-| 128-transfer soft-decoder batch, 647,525 bytes | [Paper proof](sections/ot-batch-compact.tex) and reproducible numerical certificate | Six-round C++ protocol with errors-and-erasures BCH decoding |
+The main result is [`QromOT.regev_realizes_ot`](lean/QromOT/Theorem.lean).
+It proves polynomial-time execution and computational quantum UC emulation
+for a growing family of four-round batch OTs in the programmable global
+QROM, assuming Gaussian decision LWE with quantum advice. The proof uses
+CSLib's quantum UC machines, authenticated global setup and QPT certificates.
 
-The reference batch theorem counts oracle operations in a session-local QROM with static corruption. The paper gives the runtime argument. The identifier `compact_mlwe` in Lean refers to the compressed-oracle simulator for the **768,770-byte** protocol.
+The proof covers the real protocol and the wrapped ideal OT for every
+static corruption set. A general quantum composition theorem for this setup
+is outside its scope.
 
-## Reproduce the proofs
+| Artifact | Scope |
+| --- | --- |
+| [Main Lean project](lean) | Global emulation for the growing Regev family. |
+| [Fixed-profile reductions](lean/QromOT/Concrete/FSRealization.lean) | Reference and compact 128-transfer module-LWE profiles in the local QROM. |
+| [Single-transfer echo](research/echo/EchoOT/InteractivePacked.lean) | Separate simulation bound conditional on the common-plaintext argument. |
+| [Benchmarks](src/qrom_ot) | Research implementations and measurements. The Lean results apply to the protocol models. |
 
-Check out tag `v0.1.0`. Install Git and [elan](https://github.com/leanprover/elan). The two Lake projects pin different Lean toolchains and dependencies. Run from the repository root on a machine with space for mathlib and CSLib build artifacts:
+## Reproduce the Lean proof
+
+Install Git and [elan](https://github.com/leanprover/elan). From the repository root, run
 
 ```sh
-bash tools/check-lean.sh batch
-bash tools/check-lean.sh echo
+cd lean
+lake exe cache get
+lake build
 ```
 
-To fetch prebuilt mathlib dependencies first, run `lake exe cache get` inside the relevant Lake project. Each command builds the named theorem from source, prints its axioms, and checks the report. Lake reads the committed manifests. The batch uses Lean 4.37.0-rc1 and CSLib Frontier at `3274255652edb42d2b44e643354409411215837c`. The echo uses Lean 4.36.0-rc2 and CSLib Frontier at `7aaac2bcf2a2e3dd36726ce691d9975d2412ba71`. The C++ implementations are research prototypes. The formal theorems describe the protocol model.
+This builds the main theorem. Lean 4.37.0-rc2 and the
+[CSLib Frontier revision](https://github.com/ladnir/cslib-frontier/tree/26a8d4351c8e3edbcc3bd68d052362e755e481be)
+are pinned in the project. The cache step is optional.
+
+To build the full batch proof tree and audit its axioms, run
+`bash tools/check-lean.sh` from the repository root. See the
+[proof guide](lean/README.md) for native Lake commands and the
+[research notes](research/README.md) for the separate echo check.
 
 ## Build and test C++
 

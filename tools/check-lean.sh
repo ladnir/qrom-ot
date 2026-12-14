@@ -1,12 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in
-  echo) cd "$root/lean"; targets=(EchoOT.InteractivePacked) ;;
-  batch) cd "$root/lean-uc"; targets=(EchoOT.BatchOTq.Final.Compact169 EchoOT.BatchOTq.Final.Batch169.CompactConcrete) ;;
-  *) echo "usage: bash tools/check-lean.sh {batch|echo}" >&2; exit 2 ;;
+case "${1:-all}" in
+  all|batch)
+    cd "$root/lean"
+    lake build Checks
+    lake env lean -DwarningAsError=true Verify.lean
+    exit 0
+    ;;
+  echo)
+    cd "$root/research/echo"
+    lake build EchoOT.InteractivePacked
+    ;;
+  *)
+    echo "usage: bash tools/check-lean.sh [all|batch|echo]" >&2
+    exit 2
+    ;;
 esac
-lake build "${targets[@]}"
+
+# The historical echo driver prints the theorem's axiom list.
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
 lake env lean -DwarningAsError=true Check.lean | tee "$report"
