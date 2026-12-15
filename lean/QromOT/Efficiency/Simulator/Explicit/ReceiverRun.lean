@@ -78,16 +78,27 @@ theorem receiver_classical (d : Defaults P) (sid : Sid) (encS : ProbComp P.EncCo
     ClassicalLaw (W := W) (Ref := Ref) (receiverStock sid encS d k) AuthNativeReceiver.repr
       (kernel sid encS) (ok sid) := by
   intro j e s g ρ hv
-  have h := AuthNativeReceiver.law sid encS k j e s g ρ hv
-  refine Eq.trans ?_ h
+  -- Party inputs take a pure step. Evaluate the handler before lifting it
+  -- to a closed call so the kernel never compares two complete hosts.
   rcases s with ⟨⟨m,ot⟩,T⟩
   rcases j with ⟨i,x⟩ | ⟨i,x⟩ | q
-  · rcases fin_two_cases i with rfl | rfl <;> rfl
-  · rcases fin_two_cases i with rfl | rfl <;> rfl
-  · have h₁ := receiver_stock_eval d sid encS k q e m ot g ρ
-    have h₂ := receiver_original_eval sid encS k q e m ot g ρ
-    refine h₁.trans (Eq.trans ?_ h₂.symm)
-    rw [receiver_live_schedule_eq d sid k e encS q m ot g ρ]
+  · simp only [kernel, liftStep, idealStep, PMF.pure_map, placeState,
+      AuthNativeReceiver.repr, AuthNativeReceiver.advance]
+    apply ReceiverIdealExecution.closedParty
+    rcases fin_two_cases i with rfl | rfl <;> rfl
+  · simp only [kernel, liftStep, PMF.pure_map, placeState,
+      AuthNativeReceiver.repr, AuthNativeReceiver.advance]
+    apply ReceiverIdealExecution.closedParty
+    rcases fin_two_cases i with rfl | rfl <;> rfl
+  · have h := AuthNativeReceiver.law sid encS k (.inr (.inr q)) e ((m,ot),T) g ρ hv
+    simp only [placeState, AuthNativeReceiver.repr] at h ⊢
+    -- Compare the two evaluations at the same classical schedule. Keeping the
+    -- oracle evaluations explicit avoids conversion between the two machines.
+    erw [receiver_original_eval sid encS k q e m ot g ρ] at h
+    erw [receiver_stock_eval d sid encS k q e m ot g ρ,
+      receiver_live_schedule_eq d sid k e encS q m ot g ρ]
+    exact h
+
 set_option maxHeartbeats 700000 in
 theorem receiver_stock_run {α : Type} (d : Defaults P) (sid : Sid) (encS : ProbComp P.EncCoins) (k : ℕ)
     (Y : ProbOracleComp (WidePorts P Sid W (LocalL P k) (LocalR P)) α)
@@ -95,7 +106,12 @@ theorem receiver_stock_run {α : Type} (d : Defaults P) (sid : Sid) (encS : Prob
     (receiverStock sid encS d k).run Y z = (AuthenticatedIdealPrefix.core sid encS k).run Y z := by
   let M := receiverStock sid encS d k
   let N := AuthenticatedIdealPrefix.core sid encS k
-  have hi : M.init.eval = (initial (Sid := Sid) encS).map AuthNativeReceiver.repr := initial_eq sid encS k
+  -- Expand only initialization, leaving both controllers opaque.
+  have hi : M.init.eval = (initial (Sid := Sid) encS).map AuthNativeReceiver.repr := by
+    have h := initial_eq sid encS k
+    erw [qgExecMachine_init] at h
+    erw [qgExecMachine_init]
+    exact h
   have hm := closed_native_run_scoped (t := sid) (C := {1}) M AuthNativeReceiver.repr
     (receiver_setup d sid encS k) (kernel sid encS) (receiver_classical d sid encS k)
     (AuthNativeReceiver.keep sid encS) (initial encS) hi (initial_ok sid encS) Y hY z

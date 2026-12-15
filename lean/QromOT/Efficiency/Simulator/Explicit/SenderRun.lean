@@ -41,18 +41,25 @@ theorem sender_stock_run {α : Type} (d : Defaults P) (sid : Sid) (keyS : ProbCo
         AuthenticatedSetupSteps.handle_eval (AuthenticatedForward.boundProtocol sid) adv k {0} c u g
     · intro c w u g _
       exact AuthenticatedSetupSteps.handle_program (AuthenticatedForward.boundProtocol sid) adv k {0} c w u g
+  -- Reduce the pure inputs at the handler and use the proved schedule
+  -- transition for the only branch that runs the sender simulator.
   have hStep : ClassicalLaw (W := W) (Ref := Ref) M repr (AuthSender.nativeStep sid cfg) (fun _ => True) := by
     intro j e u g ρ _
-    refine Eq.trans ?_ (AuthSender.closedClassical sid keyS cfg k j e u.1 u.2 g ρ)
     rcases u with ⟨m,ot⟩
     rcases j with ⟨i,x⟩ | ⟨i,x⟩ | q
-    · rcases fin_two_cases i with rfl | rfl <;> rfl
-    · rcases fin_two_cases i with rfl | rfl <;> rfl
-    · exact (sender_stock_step d sid keyS cfg k q e m ot g ρ).trans
-        (AuthSender.closedSchedule sid keyS cfg k q e m ot g ρ).symm
-  rw [AuthSender.run_native_kernel]
-  rw [QMachine.run_eq_closedCall, show M.init.eval = (AuthSender.stock sid keyS cfg k).init.eval from rfl,
-    AuthSender.stockInit_replay, PMF.bind_map]
+    · simp only [AuthSender.nativeStep, PMF.pure_map, placeState, repr, id_eq]
+      apply ReceiverIdealExecution.closedParty
+      rcases fin_two_cases i with rfl | rfl <;> rfl
+    · simp only [AuthSender.nativeStep, PMF.pure_map, placeState, repr, id_eq]
+      apply ReceiverIdealExecution.closedParty
+      rfl
+    · simp only [AuthSender.nativeStep, PMF.map_comp, placeState, repr, id_eq]
+      exact sender_stock_step d sid keyS cfg k q e m ot g ρ
+  -- Expand only initialization, leaving both controllers opaque.
+  have hi := AuthSender.stockInit_replay sid keyS cfg k
+  erw [qgExecMachine_init] at hi
+  rw [AuthSender.run_native_kernel, QMachine.run_eq_closedCall]
+  erw [qgExecMachine_init, hi, PMF.bind_map]
   apply congrArg (PMF.bind _)
   funext x
   exact (runFrom_native M repr hSetup _ hStep (fun _ _ _ _ _ _ => trivial) Y
