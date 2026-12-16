@@ -51,6 +51,11 @@ def certificate
           (pass ((Quantum.GlobalPort.routeAccess (S k)) k C))) :=
     funext fun k => funext fun C => routeAccess_compSim (A k) (S k) k C
   rw [he]
-  exact a.compOfBoundedState (CertifiedGlobalCompPass.certificate s norm cardCost) cap fits size hsize bounded
+  refine a.compOfBoundedState (CertifiedGlobalCompPass.certificate s norm cardCost)
+    ?_ size hsize (fun p _ _ _ out _ => (bounded p out.2).trans (le_max_left _ _))
+  have hs : ComputableInPolyTime (fun p : PPTParam n => p.secParam) (encPPTParam n) encUnary := by
+    fun_prop
+  exact ⟨fun p => cap.eval p.secParam, ((ComputableInPolyTime.unary_eval cap).comp hs).polyBounded,
+    fun p q _ _ x _ => fits p.secParam q x.1⟩
 
 end QromOT.BatchOT.Global.CertifiedGlobalComp

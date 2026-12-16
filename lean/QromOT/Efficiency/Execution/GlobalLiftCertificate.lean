@@ -29,7 +29,7 @@ variable {M : Base (O := O) (n := n) (NQ := NQ) (NR := NR) (AQ := AQ) (AR := AR)
 
 variable (cert : DepQPTCertificate M (iN.sum iG) iA (lendSum lN lG) lA)
 variable (normP : iP.UniformNormalization) (normG : iG.UniformNormalization)
-  (cardP : DepLift.HasLendCard n iP cP) (cardG : DepLift.HasLendCard n iG cG)
+  (cardP : HasLendCard n iP cP) (cardG : HasLendCard n iG cG)
 
 abbrev Ch (iP : DepWordInterface (fun k => partySpec n (In k) (Out k)))
     (iA : DepWordInterface (fun k => netSpec (AQ k) (AR k))) (iG : DepWordInterface GS) :=
@@ -41,7 +41,7 @@ section Pass
 variable {ι : ℕ → Type} {R : (k : ℕ) → ι k → Type}
   {iR : DepWordInterface R} {cR : ∀ k, ι k → ℕ}
 
-theorem passWord_ppt (normal : iR.UniformNormalization) (card : DepLift.HasLendCard n iR cR)
+theorem passWord_ppt (normal : iR.UniformNormalization) (card : HasLendCard n iR cR)
     {Ch : Type} [Finite Ch] (ch : iR.Channel) :
     ComputableInPolyTime
       (fun x : DepLift.Input n Ch => DepLift.passWord iR cR x.1.secParam ch x.2.1.2)
@@ -62,7 +62,7 @@ theorem passWord_ppt (normal : iR.UniformNormalization) (card : DepLift.HasLendC
     (f := fun x => encProd encBits (encList encUnary) x) fun _ => rfl).comp
       (hw.prod (ComputableInPolyTime.range.comp hn))
 
-theorem pass_ppt (normal : iR.UniformNormalization) (card : DepLift.HasLendCard n iR cR)
+theorem pass_ppt (normal : iR.UniformNormalization) (card : HasLendCard n iR cR)
     (op : DeviceOperation ⊕ ((iP.Channel ⊕ iN.Channel) ⊕ iG.Channel)) (ch : iR.Channel) :
     IsOraclePPTOn (DepLift.inputEnc n (Ch iP iA iG)) (encProd encBits encBits)
       (fun x : DepLift.Input n (Ch iP iA iG) =>
@@ -123,7 +123,7 @@ theorem handle_ppt :
 
 include cert cardP cardG in
 theorem lendCard_ppt :
-    DepLift.HasLendCard n (output iP iA iG) (fun k => Sum.elim (Sum.elim (cP k) (cA k)) (cG k)) := by
+    HasLendCard n (output iP iA iG) (fun k => Sum.elim (Sum.elim (cP k) (cA k)) (cG k)) := by
   let X := PPTParam n × (Ch iP iA iG × List Bool)
   let enc := encProd (encPPTParam n) (encProd (encFinite (Ch iP iA iG)) encBits)
   refine ComputableInPolyTime.finite_cases (input := enc) (tagEncoding := encFinite _)
@@ -202,7 +202,7 @@ def certificate :
 theorem isDepQPTFamily
     (h : QMachine.IsDepQPTFamily M (iN.sum iG) iA (lendSum lN lG) lA)
     (normP : iP.UniformNormalization) (normG : iG.UniformNormalization)
-    (cardP : DepLift.HasLendCard n iP cP) (cardG : DepLift.HasLendCard n iG cG) :
+    (cardP : HasLendCard n iP cP) (cardG : HasLendCard n iG cG) :
     QMachine.IsDepQPTFamily (machine (LP := LP) (Out := Out) M)
       (input iP iN iG) (output iP iA iG)
       (lendSum (lendSum lP lN) lG) (lendSum (lendSum lP lA) lG) :=

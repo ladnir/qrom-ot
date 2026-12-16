@@ -53,7 +53,7 @@ omit [∀ k, Nonempty (F k).Table] [∀ k, Nonempty (F k).Seed] [∀ k, Nonempty
   [∀ k, Nonempty {Δ : (F k).L // (F k).π Δ = 1}]
   [∀ k, Nonempty (F k).Salt] [∀ k, Nonempty (F k).Offset] [∀ k, Nonempty (F k).OutSalt] in
 theorem lendCard :
-    DepLift.HasLendCard 2 (realRouted F D external).words (realRouted F D external).card := by
+    HasLendCard 2 (realRouted F D external).words (realRouted F D external).card := by
   apply (ComputableInPolyTime.const 0).of_enc_eq
   intro x
   congr 1

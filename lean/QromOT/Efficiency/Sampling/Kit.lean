@@ -63,7 +63,7 @@ def controllerOfBody (err : ℕ → NNReal) (he : Negligible err)
     (hc : ComputableInPolyTime (fun y : ℕ × List Bool =>
       let c := codec y.1 (parseHeader port y.1 y.2)
       c.enc (c.decode (payload y.2))) (encProd encUnary encBits) encBits)
-    (hl : DepLift.HasLendCard 0 iR cardR)
+    (hl : HasLendCard 0 iR cardR)
     (growth : PPTParam 0 → List Bool → ℕ)
     (hg : PolyBounded (fun pair : PPTParam 0 × List Bool =>
       (encProd (encPPTParam 0) encBits pair).length) (fun pair => growth pair.1 pair.2))

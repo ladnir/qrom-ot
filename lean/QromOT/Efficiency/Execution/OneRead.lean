@@ -19,6 +19,7 @@ open FullParallel Turing.MultiTapeTM ComputableInPolyTime
 
 abbrev Body := DepQEnvironmentOn (fun _ (_ : Empty) => Empty) (fun _ => OracleSpec.empty)
 abbrev closedWords := DepWordInterface.const WordInterface.empty
+abbrev emptyLend (_ : ℕ) (q : Empty) : Empty ≃ Fin 0 := q.elim
 
 variable {I : Type} {Y : ℕ → Type} {V α : Type}
     (q : I) (port : DepWordInterface (fun k (_ : I) => Y k))

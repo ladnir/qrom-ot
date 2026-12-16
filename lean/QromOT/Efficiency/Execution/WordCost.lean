@@ -82,7 +82,7 @@ theorem portCost_of_word_bounds (i : WordInterface E) {card : ι → ℕ}
       obtain ⟨hs,ht⟩ := OracleComp.QueriesSatisfy.liftBind_iff.mp hsize
       change 1 ≤ n at hn
       change req.2.length ≤ m at hs
-      simp only [req, length_encProd, encBits, Function.Embedding.refl_apply] at hs
+      simp only [req, length_encProd, encBits_apply] at hs
       have hle := hcost j (by omega)
       have eq : n * rate = (n-1) * rate + rate := by
         conv => lhs; rw [← Nat.sub_add_cancel hn, Nat.add_mul, one_mul]

@@ -29,7 +29,7 @@ theorem port_budget_of_advice {a : QuantumAdvice}
     change PolynomiallyBounded (fun k =>
       (encProd encUnary (encProd encUnary encBits) (k, width k, z k)).length)
     have unary (a : ℕ) : (encUnary a).length = a := List.length_replicate
-    simp only [length_encProd, unary, encBits, Function.Embedding.refl_apply]
+    simp only [length_encProd, unary, encBits_apply]
     exact (((PolynomiallyBounded.const 2).mul .id).add (.const 1)).add
       ((((PolynomiallyBounded.const 2).mul hw).add (.const 1)).add hz)
   refine ⟨fun k => c * (len k + 1) ^ d,

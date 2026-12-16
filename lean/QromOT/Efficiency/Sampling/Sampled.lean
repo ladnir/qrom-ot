@@ -33,7 +33,7 @@ def sampledController {orig : ∀ k, ProbComp (X k)} (s : PrefixSampler c orig)
     (hb : ComputableInPolyTime b encUnary encUnary)
     (hc : HasValidation c)
     (hdef : ComputableInPolyTime (fun k => word (c k) (d k)) encUnary encBits)
-    (hl : DepLift.HasLendCard 0 iR cardR)
+    (hl : HasLendCard 0 iR cardR)
     (price : ∀ k, J k → ℕ)
     (charge : ∀ k r w, price k (iR.decodeQuery k r w) ≤ w.length)
     (step : ∀ k x q s, ∀ r ∈ OracleComp.support (((G k x).handle q).run s),

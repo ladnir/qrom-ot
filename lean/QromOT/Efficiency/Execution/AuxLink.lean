@@ -6,7 +6,7 @@ Authors: Peter Rindal
 -/
 
 import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.AdviceLink
-import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.DependentPointLaw
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.LinkSemantics
 import CslibFrontier.Computability.Probabilistic.Oracle.SubstitutionGrowth
 import CslibFrontier.Tactic.RealizePPT
 
@@ -112,14 +112,7 @@ theorem ppt_linkInput
     (fun x state => state ∈ Set.range
       (cert.codec (param x.val.1).secParam (param x.val.1).corrupted).enc)
     (fun x => x.property) (growth := growth) (cert.growth_poly.comp hgrowthProj.polyBounded_length)
-    (by
-      rintro x ⟨d | c, w⟩ state hstate result hmem
-      · change result ∈ OracleComp.support ((·, state) <$> _) at hmem
-        rw [OracleComp.mem_supportWith_map_iff] at hmem
-        obtain ⟨r, _, rfl⟩ := hmem
-        exact ⟨hstate, Nat.le_add_right _ _⟩
-      · exact cert.preserve_qWordHandle _ _ _ hstate _
-          (support_simulate_remapQuery_subset _ _ hmem))
+    (fun x => cert.preserve_qLinkHandle (param x.val.1))
   refine ((hinitValid.isOraclePPTOn.bind hstep).map (f := Prod.fst) (by realize_ppt)).congr
     fun e State oracle s => ?_
   change _ = ProbOracleComp.runWith oracle (qLowerWith (iI.atParam e.secParam) _ _ _
@@ -129,16 +122,13 @@ theorem ppt_linkInput
     ProbComp.eval_map, PMF.bind_map, PMF.map_bind, Function.comp_def]
   refine PMF.bind_congr_on_support _ _ _ fun s0 hs0 => ?_
   have hstepLaw := congrArg (PMF.map (Prod.map Prod.fst id))
-    (runWith_qLinkHandle_take_one (fun _ => M e.secParam)
+    (runWith_qLinkHandleWith_of_repliesFit (List.take 1) (by simp) (fun _ => M e.secParam)
       (iI.atParam e.secParam) (iS.atParam e.secParam)
       (fun _ => lendI e.secParam) (fun _ => lendS e.secParam) (fun _ => cert.own e.secParam)
       (fun _ => cert.codec e.secParam) (param e) (cap e) (ownZ e.secParam)
       (Z e.secParam (project e.aux)) oracle s0 s (hreach e _ State oracle s s0 hs0))
-  rw [← qLinkHandleDepWith_atParam (M := M) (iI := iI) (iS := iS)
-    (lendI := lendI) (lendS := lendS) _ cert.own cert.codec (param e), PMF.map_comp] at hstepLaw
-  refine hstepLaw.trans (congrArg (fun f => PMF.map f _) ?_)
-  funext ⟨⟨a, next⟩, t⟩
-  rfl
+  rw [PMF.map_comp] at hstepLaw
+  exact hstepLaw
 
 /-- Loading a polynomial input does not enlarge the quantum advice. -/
 theorem IsQPTWithAdvice.linkInput {a : QuantumAdvice}

@@ -30,8 +30,10 @@ lake build
 ```
 
 This builds the main theorem. Lean 4.37.0-rc2 and the
-[CSLib Frontier revision](https://github.com/ladnir/cslib-frontier/tree/26a8d4351c8e3edbcc3bd68d052362e755e481be)
-are pinned in the project. The cache step is optional.
+[CSLib Frontier revision](https://github.com/ladnir/cslib-frontier/tree/349fa5960e80b7843f1869969b6e8e6d0fd53c18)
+are pinned in the project. This revision adds authenticated global quantum UC,
+programmable oracles, and extraction proofs to [upstream CSLib Frontier](https://github.com/cslib-community/cslib-frontier/commit/fc3bcc46cbcac1f7e94e125a2f4876619277b63e).
+The cache step is optional.
 
 To build the full batch proof tree and audit its axioms, run
 `bash tools/check-lean.sh` from the repository root. See the

@@ -32,7 +32,7 @@ omit [∀ k, Nonempty (F k).Table] [∀ k, Nonempty (F k).Seed] [∀ k, Nonempty
   [∀ k, Nonempty {Δ : (F k).L // (F k).π Δ = 1}]
   [∀ k, Nonempty (F k).Salt] [∀ k, Nonempty (F k).Offset] [∀ k, Nonempty (F k).OutSalt] in
 theorem lends_zero :
-    DepLift.HasLendCard 2 (exported D) (fun _ _ => 0) := ComputableInPolyTime.const 0
+    HasLendCard 2 (exported D) (fun _ _ => 0) := ComputableInPolyTime.const 0
 
 theorem party_pure (k : ℕ) (C : Finset (Fin 2))
     (j : Fin 2 × BatchInput (F k)) (s : (machine B sid k C).State) :

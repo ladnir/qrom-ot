@@ -1,3 +1,4 @@
+import CslibFrontier.Crypto.Protocols.UC.Quantum.Potential
 import QromOT.Global.Authenticated.AbsorbSimulator
 import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.ImportedCalls
 

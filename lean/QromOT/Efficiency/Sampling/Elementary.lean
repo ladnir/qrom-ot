@@ -37,10 +37,10 @@ theorem honestClean_elementary (H : RowHiding P) (sid : Sid)
   rcases q with (⟨i,y⟩ | _ | req) | ⟨origin,_ | ws⟩
   · exact .pure _
   · exact .pure _
-  · apply OracleComp.QueriesSatisfy.bind (queriesSatisfy_isElementaryReq_sample _)
+  · apply OracleComp.QueriesSatisfy.bind (ProbOracleComp.QueriesSatisfy.sample _)
     intro a
-    exact .bind (queriesSatisfy_isElementaryReq_sample _) fun _ => .pure _
-  · apply OracleComp.QueriesSatisfy.bind (queriesSatisfy_isElementaryReq_sample _)
+    exact .bind (ProbOracleComp.QueriesSatisfy.sample _) fun _ => .pure _
+  · apply OracleComp.QueriesSatisfy.bind (ProbOracleComp.QueriesSatisfy.sample _)
     intro a
     exact .bind (CertifiedGate.Plan.elementary _ _) fun _ => .pure _
   · rcases origin with _ | _ | ⟨i,_ | _⟩ <;> try exact .pure _
@@ -53,6 +53,6 @@ theorem honestClean_elementary (H : RowHiding P) (sid : Sid)
       exact .pure _
     | cons a as =>
       simp only [honestClean,StateT.run,ite_eq_right h]
-      exact .bind (queriesSatisfy_isElementaryReq_sample _) fun _ => .pure _
+      exact .bind (ProbOracleComp.QueriesSatisfy.sample _) fun _ => .pure _
 
 end QromOT.BatchOT.Global.CertifiedFixed

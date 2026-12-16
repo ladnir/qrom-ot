@@ -37,7 +37,7 @@ def cacheController
     (hb : ComputableInPolyTime b encUnary encUnary)
     (hc : HasValidation c)
     (hdef : ComputableInPolyTime (fun k => word (c k) (d k)) encUnary encBits)
-    (hl : DepLift.HasLendCard 0 iR cardR)
+    (hl : HasLendCard 0 iR cardR)
     (price : ∀ k, J k → ℕ)
     (charge : ∀ k r w, price k (iR.decodeQuery k r w) ≤ w.length)
     (step : ∀ k x q s, ∀ r ∈ OracleComp.support (((G k x).handle q).run s),
@@ -55,7 +55,7 @@ theorem realJoint_lend {Sid : Type} [Session Sid] (F : ℕ → Params)
     (D : ∀ k, CertifiedNetworkCodecs.Fields (F k)) (sid : Sid)
     (h : ComputableInPolyTime (fun k =>
       GlobalLayout.addressBits (F k) Sid + GlobalLayout.answerBits (F k)) encUnary encUnary) :
-    DepLift.HasLendCard 0 (realJoint F D sid) (realPresentation F D sid).card := by
+    HasLendCard 0 (realJoint F D sid) (realPresentation F D sid).card := by
   let Ch := (realJoint F D sid).Channel
   let X := PPTParam 0 × (Ch × List Bool)
   let enc := encProd (encPPTParam 0) (encProd (encFinite Ch) encBits)

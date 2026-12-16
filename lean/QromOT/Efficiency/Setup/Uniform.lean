@@ -83,7 +83,7 @@ theorem uniformNormalization (P : ℕ → Params) (target : Sid)
 theorem hasLendCard {n : ℕ} (P : ℕ → Params) (target : Sid)
     (width : ComputableInPolyTime (fun k =>
       GlobalLayout.addressBits (P k) Sid + GlobalLayout.answerBits (P k)) encUnary encUnary) :
-    DepLift.HasLendCard n (deployment P target).port.words (deployment P target).port.card := by
+    HasLendCard n (deployment P target).port.words (deployment P target).port.card := by
   have hk : ComputableInPolyTime (fun x : PPTParam n => x.secParam) (encPPTParam n) encUnary := by
     fun_prop
   exact (uniform_lendCard_of_width P target width).comp

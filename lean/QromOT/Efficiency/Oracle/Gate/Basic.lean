@@ -68,24 +68,24 @@ private theorem placed_wire_mem {m : ℕ} {c : PhaseGateCode} {g : PlacedGate m}
 
 private theorem wellFormed_of_remapCode {n m : ℕ} {c : PhaseGateCode} {φ : ℕ → ℕ}
     (hbound : ∀ j ∈ c.gate.target :: c.gate.controls, j < n)
-    (hc : (remapCode φ c).WellFormed m) : c.WellFormed n := by
+    (hc : (c.relabel φ).WellFormed m) : c.WellFormed n := by
   obtain ⟨p, h, t, cs⟩ := c
   have hnd (hm : (φ t :: cs.map φ).Nodup) : (t :: cs).Nodup := List.Nodup.of_map φ hm
   cases p <;> cases h
-  · simp only [remapCode, PhaseGateCode.WellFormed, GateCode.WellFormed, List.length_map] at hc ⊢
+  · simp only [PhaseGateCode.relabel, GateCode.relabel, PhaseGateCode.WellFormed, GateCode.WellFormed, List.length_map] at hc ⊢
     exact ⟨hc.1, hnd hc.2.1, hbound⟩
-  · simp only [remapCode, PhaseGateCode.WellFormed, GateCode.WellFormed, List.map_eq_nil_iff] at hc ⊢
+  · simp only [PhaseGateCode.relabel, GateCode.relabel, PhaseGateCode.WellFormed, GateCode.WellFormed, List.map_eq_nil_iff] at hc ⊢
     exact ⟨hbound _ List.mem_cons_self, hc.2⟩
-  · simp only [remapCode, PhaseGateCode.WellFormed, List.length_map] at hc ⊢
+  · simp only [PhaseGateCode.relabel, GateCode.relabel, PhaseGateCode.WellFormed, List.length_map] at hc ⊢
     exact ⟨hc.1, hnd hc.2.1, hbound⟩
-  · simp only [remapCode, PhaseGateCode.WellFormed, List.length_map] at hc ⊢
+  · simp only [PhaseGateCode.relabel, GateCode.relabel, PhaseGateCode.WellFormed, List.length_map] at hc ⊢
     exact ⟨hc.1, hnd hc.2.1, hbound⟩
 
 private theorem canonicalGateCode?_remapCode_none {n : ℕ} {c : PhaseGateCode} {φ : ℕ → ℕ}
     (hbound : ∀ j ∈ c.gate.target :: c.gate.controls, j < n)
-    (hg : c.toPlacedGate? n = none) : canonicalGateCode? (remapCode φ c) = none := by
+    (hg : c.toPlacedGate? n = none) : canonicalGateCode? (c.relabel φ) = none := by
   unfold canonicalGateCode?
-  cases h : (remapCode φ c).toPlacedGate? (gateCodeWidth (remapCode φ c)) with
+  cases h : (c.relabel φ).toPlacedGate? (gateCodeWidth (c.relabel φ)) with
   | none => rfl
   | some g =>
     have hw := PhaseGateCode.isSome_toPlacedGate?_iff.mp (by rw [h]; rfl)
@@ -96,9 +96,9 @@ private theorem canonicalGateCode?_remapCode_some (e : Fin n ↪ W) (pos : WireP
     {c : PhaseGateCode} {φ : ℕ → ℕ} (hφ : ∀ j : Fin n,
       φ j = pos (e j)) {g : PlacedGate n}
     (hg : c.toPlacedGate? n = some g) :
-    canonicalGateCode? (remapCode φ c) =
+    canonicalGateCode? (c.relabel φ) =
       some (gateCodeAt g.gate (fun i => pos (e (g.wires i)))) := by
-  have hlt i : φ (g.wires i) < gateCodeWidth (remapCode φ c) := by
+  have hlt i : φ (g.wires i) < gateCodeWidth (c.relabel φ) := by
     apply lt_gateCodeWidth
     have hm := List.mem_map_of_mem (f := φ) (placed_wire_mem hg i)
     obtain ⟨p, h, t, cs⟩ := c
@@ -106,13 +106,11 @@ private theorem canonicalGateCode?_remapCode_some (e : Fin n ↪ W) (pos : WireP
   have hinj i j (h : φ (g.wires i) = φ (g.wires j)) : i = j := by
     rw [hφ, hφ] at h
     exact g.wires.injective (e.injective (pos.injective h))
-  obtain ⟨g', hdecode, heq⟩ := toPlacedGate?_remapCode hg φ hinj hlt
+  let w : Fin g.arity ↪ Fin (gateCodeWidth (c.relabel φ)) :=
+    ⟨fun i => ⟨φ (g.wires i), hlt i⟩, fun i j h => hinj i j (congrArg Fin.val h)⟩
   unfold canonicalGateCode?
-  rw [hdecode, Option.map_some]
-  have hcan := congrArg (fun x : Σ a, Gate a × (Fin a → ℕ) => gateCodeAt x.2.1 x.2.2) heq
-  simp only at hcan
-  rw [hcan]
-  congr 1
+  rw [PhaseGateCode.toPlacedGate?_relabel_of_eq_some hg φ w (fun _ => rfl), Option.map_some]
+  apply congrArg some
   exact congrArg (gateCodeAt g.gate) (funext fun i => hφ (g.wires i))
 
 /-- Typed issuance skips malformed codes, and lowering the accepted ones gives their canonical
@@ -123,7 +121,7 @@ theorem qLowerWith_issueCodes (e : Fin n ↪ W) (word : WordInterface I)
     (hφ : ∀ j : Fin n, φ j = pos (e j))
     (hbounded : ∀ c ∈ cs, ∀ j ∈ c.gate.target :: c.gate.controls, j < n) :
     qLowerWith word lend pos limit
-      (issueCodes e cs) = issueWordCodes (cs.filterMap (canonicalGateCode? ∘ remapCode φ)) := by
+      (issueCodes e cs) = issueWordCodes (cs.filterMap (canonicalGateCode? ∘ (fun g : PhaseGateCode => g.relabel φ))) := by
   induction cs with
   | nil => rfl
   | cons c cs ih =>

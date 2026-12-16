@@ -25,7 +25,7 @@ abbrev source : Computational.Global.Profile (CertifiedSetupWords.deployment F s
   Computational.Global.Profile.all (realRouted F D external)
 
 theorem party_lendCard :
-    DepLift.HasLendCard 2 (boundary F D external).party.words (boundary F D external).party.card :=
+    HasLendCard 2 (boundary F D external).party.words (boundary F D external).party.card :=
   ComputableInPolyTime.const 0
 
 /-- Eligibility already provides the stamped, routed controller's strict

@@ -1,5 +1,5 @@
 import QromOT.Efficiency.Execution.GlobalCompEq
-import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.DependentForward
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.ParallelRight
 import CslibFrontier.Tactic.RealizePPT
 
 /-! # Forwarding the authenticated setup in an open QPT controller -/

@@ -16,10 +16,10 @@ variable {A : Type} {enc : A ↪ List Bool} {a b : A → ℕ}
 theorem gates_remap (D : CleanXor.Family enc a b f)
     (φ : A → ℕ → ℕ) (hp : ComputableInPolyTime (Function.uncurry φ)
       (encProd enc encUnary) encUnary) :
-    ComputableInPolyTime (fun i => (phase (D.gates i)).map (remapCode (φ i))) enc
+    ComputableInPolyTime (fun i => (phase (D.gates i)).map ((fun g : PhaseGateCode => g.relabel (φ i)))) enc
       (encList encPhaseGateCode) := by
   have hg := D.gates_poly
-  simp only [phase,List.map_map, Function.comp_def,remapCode]
+  simp only [phase,List.map_map, Function.comp_def,PhaseGateCode.relabel, GateCode.relabel]
   unfold Function.uncurry at hp
   fun_prop
 
@@ -27,7 +27,7 @@ theorem emit {Ch : Type} [Finite Ch] [DecidableEq Ch] (D : CleanXor.Family enc a
     (φ : A → ℕ → ℕ) (hp : ComputableInPolyTime (Function.uncurry φ)
       (encProd enc encUnary) encUnary) :
     IsOraclePPTOn (Operation := DeviceOperation ⊕ Ch) enc encUnit fun i =>
-      issueWordCodes ((phase (D.gates i)).filterMap (canonicalGateCode? ∘ remapCode (φ i))) := by
+      issueWordCodes ((phase (D.gates i)).filterMap (canonicalGateCode? ∘ (fun g : PhaseGateCode => g.relabel (φ i)))) := by
   refine IsOraclePPTOn.of_eq (issueWordCodes_ppt.preprocess
     (filterMap_computable (gates_remap D φ hp) computableInPolyTime_canonicalGateCode?)) ?_
   intro i

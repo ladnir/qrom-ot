@@ -1,5 +1,5 @@
 import QromOT.Efficiency.Execution.OneReadHeader
-import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.Widths
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.Dependent
 
 /-! # From a closed controller to a certified one-vector reduction -/
 

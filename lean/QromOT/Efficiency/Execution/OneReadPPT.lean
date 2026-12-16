@@ -70,7 +70,7 @@ theorem reader_qpt [Subsingleton I] (hn : port.UniformNormalization)
   refine (hq.keep_input.bind hs).of_eq fun e => ?_
   change _ = qLowerWith (port.atParam e.secParam) (lend e.secParam) (own e.secParam) e.replyBound
     (attach q (fun y => Z e.secParam (pack (port.reply e.secParam q y) e.aux)))
-  rw [attach,qLowerWith_bind,qLowerWith_query_inr,lentPositions_of_isEmpty]
+  rw [attach,qLowerWith_bind,qLowerWith_query_inr]
   simp only [qLowerWith_deviceAt,bind_map_left,DepWordInterface.atParam, channel q port e.secParam c]
   rfl
 
