@@ -220,8 +220,8 @@ Let \(Q_1\) bound the number of global queries through a corrupt
 receiver's submission of the first packet. Let \(Q_*\) bound the
 queries before the simulator programs the first packet for a corrupt
 sender. Both counts include the adversary and environment, starting
-before the OT inputs arrive. A query spanning several sessions counts
-once. Write \(K=q^N\), \(\delta=2^{-\lambda}\) and
+before the OT inputs arrive. We count each global query once,
+regardless of how much of the query concerns this OT. Write \(K=q^N\), \(\delta=2^{-\lambda}\) and
 \(f(Q)=2Q\sqrt{2/K}+1/K\).
 
 Let \(\eta_S,\eta_P\) be the distinguishing advantages of the
@@ -255,13 +255,13 @@ packet, even if the echo has already arrived. It releases an honest
 receiver's output only upon delivery of a valid final packet. A withheld
 packet leaves the output pending, and a rejection causes an abort.
 
-In each hybrid a public query acts on the whole address register.
-The projection onto the MR19 domain commutes with evaluation, since
-evaluation preserves the address. Thus a query applies the MR19
-oracle on that subspace and the remaining oracle on its orthogonal
-complement. We count the entire query even if only a small part of its
-amplitude lies in the MR19 domain. Writes by other sessions can change
-the complementary action but never the MR19 entries of this session.
+A single query can ask for the MR19 hash \(H(t)\) in this OT and
+a hash in another session in superposition. The oracle uses the
+session identifier and hash tag in each address to select the
+answer without measuring or changing the address. Thus a hybrid
+can reprogram \(H(t)\) while leaving all other answers in the same
+query unchanged. Other sessions cannot write to this session's
+hash table \(H\).
 
 \smallskip\noindent\emph{Corrupt receiver.}
 In the real protocol both ciphertexts carry the same \(r\), so a
@@ -276,14 +276,14 @@ echo causes an abort.
 For this change to preserve the receiver's view, it suffices that one
 branch hide both the change of challenge and the change of payload.
 
-Why must there be such a branch when the receiver chooses both
-addresses? First consider a fresh uniform public key \(p\). Write
+We first bound the hiding error for a uniform public key \(p\),
+then account for the receiver's choice of addresses. Write
 \(d(A,p)\) for the total variation distance of \((A^\top y,p^\top y)\)
-from uniform for \(y\gets\{0,1\}^N\). Adding the encoded plaintext
-translates the last coordinate, so a column under this key is within
-\(d(A,p)\) of uniform for every plaintext. For distinct binary
-columns the hash outputs coincide with probability \(q^{-(n+1)}\)
-over uniform \(A,p\). Cauchy--Schwarz bounds the resulting distance by
+from uniform for \(y\gets\{0,1\}^N\). Encrypting a symbol adds a
+fixed value to the last coordinate, so the same bound holds for
+every plaintext. For any two distinct choices of \(y\), the pairs
+\((A^\top y,p^\top y)\) collide with probability \(q^{-(n+1)}\)
+over uniform \(A,p\). The standard leftover hash calculation gives
 \[
   4\,\mathbb E_{A,p}d(A,p)^2\le q^{n+1}2^{-N}.
 \]
@@ -328,14 +328,20 @@ Then \(t_b=p_b-H(t_{1-b})\) is uniform. Discard the collision
 \(t_b=t_{1-b}\) and resample the answer at \(t_b\) as well.
 This gives precisely the write above with one uniform key.
 
-For each resampling, exchange the old and fresh answers in the
-analysis. We can then keep the final table fixed and change only
-the answers used in the earlier queries. The first address is uniform
-on \(K\) points and the second on the remaining \(K-1\), independently
-of those queries. Each earlier query therefore has expected squared
-amplitude at most \(1/(K-1)\) on the changed address. Changing its
-answer perturbs the state vector by at most twice the norm on that
-address. Summing over queries and charging the collision costs at most
+For each resampling, swap the old and fresh answers in the proof.
+This keeps the final oracle table fixed, so only earlier queries
+can reveal the change. For each such query, let \(w\) be the
+probability that measuring its address would give the reprogrammed
+address. The simulator never performs this measurement.
+The first address is uniform among \(K\) possibilities and the second
+among the remaining \(K-1\), independently of the earlier queries.
+Thus \(\mathbb E[w]\le 1/(K-1)\).
+
+As in Section~\ref{sec:global-qrom}, changing the answer to this
+query at that address costs at most \(2\sqrt w\) in distinguishing
+advantage. Since \(\mathbb E[\sqrt w]\le\sqrt{\mathbb E[w]}\),
+each resampling costs at most \(2Q_*/\sqrt{K-1}\). Including both
+resamplings and the collision probability gives a total cost of at most
 \(4Q_*/\sqrt{K-1}+1/K\le 2f(Q_*)\), including queries
 between the receiver's input and the simulator's next activation.
 

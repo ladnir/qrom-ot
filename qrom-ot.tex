@@ -7,6 +7,7 @@
 \usepackage{needspace}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
+\usepackage[noadjust]{cite}
 \usepackage[hidelinks]{hyperref}
 \newenvironment{rounds}{\begin{center}\setlength{\fboxsep}{7pt}%
   \begin{lrbox}{\protocolroundbox}\begin{minipage}{0.90\linewidth}\small\centering}%
@@ -19,27 +20,30 @@
 \theoremstyle{definition}
 \newtheorem{definition}{Definition}
 \title{Batched Oblivious Transfer in a Programmable Global QROM}
-\author{Peter Rindal\thanks{Drafted and formalized with Astra 6.2.}}
+\author{Peter Rindal\thanks{Drafted and formalized with Astra 6.2.
+I thank Jonathan Katz, Sam Schlesinger, Phillipp Schoppmann, Erik Demaine, and Karn Seth
+for developing and maintaining CSLib's support for UC,
+cryptography and quantum computation.}}
 \date{}
 
 \begin{document}
 \maketitle
 \vspace{-2em}
 \begin{abstract}
-Oblivious transfer (OT) extension starts with a small batch of base OTs.
-We give a four-round protocol for batch OT and prove its security
-in Lean. We extend CSLib's universal composability (UC) framework
-with quantum machines, polynomial-time execution and a programmable
-global quantum random oracle. The environment can query the oracle
-in superposition across sessions, even before the OT begins.
-Under static corruptions, the Regev instantiation realizes ideal
-batch OT with a wrapper that forwards programming requests for
-its session. The proof reduces security to decision LWE with
-discrete Gaussian errors against quantum polynomial-time tests
-with polynomial-size classical and quantum advice.
+We give a four-round batched oblivious transfer (OT) protocol and
+prove the security of its Regev instantiation in Lean. We extend
+CSLib's universal composability (UC) framework with quantum machines,
+polynomial-time execution and a programmable global quantum random
+oracle. The environment can query the random oracle in superposition
+across sessions, even before the OT begins. The proof reduces security
+to decision LWE with discrete Gaussian errors against quantum
+polynomial-time tests with polynomial-size classical and quantum advice.
 
-We build on the public-key encodings of Masny and Rindal (CCS~2019)
-and Badrinarayanan, Masny and Mukherjee (ACNS~2022). The sender
+We build on the OT protocols of Masny and Rindal (CCS~2019)
+and Badrinarayanan, Masny and Mukherjee (ACNS~2022). Bartusek and
+Januzelli showed that the Masny--Rindal protocol fails to achieve
+simulation security against quantum adversaries. The difficulty is
+extracting a malicious receiver's choice bit. In our protocol, the sender
 encrypts pairs of correlated labels. The receiver checks random linear
 combinations of its labels and sends one correction encoding all its
 choices. The simulator recovers the choices from this correction
@@ -58,11 +62,29 @@ and incurs a rank error of at most \(2^{-41}\) per batch.
 In one-out-of-two oblivious transfer (OT), a receiver learns only one of
 the sender's two strings and keeps its choice private. OT suffices
 for general secure two-party computation~\cite{Kilian}. In practice,
-OT extension uses symmetric-key operations to generate many transfers
-from a small batch of \emph{base OTs}~\cite{IKNP}. An extension that
-starts from 128 base OTs pays for all 128 before delivering its first
-extended transfer.
+parties use OT extension to generate many transfers from a small batch
+of \emph{base OTs}~\cite{BeaverOT}. The protocol of Ishai, Kilian,
+Nissim and Petrank (IKNP) and its optimizations expand the batch using
+only symmetric-key operations~\cite{IKNP,ALSZ13}. Subsequent work
+improves efficiency against malicious
+parties~\cite{NNOB,ALSZ15,KOS}, specializes the extension to short
+strings and larger choice sets~\cite{KK13,PSS17,OOS}, and reduces
+communication per transfer~\cite{Scholl18,SoftSpoken}.
 
+Silent OT extension uses a pseudorandom correlation generator (PCG).
+The parties can use base OTs to set up two short correlated seeds, then
+expand their seeds locally into shares of many random
+OTs~\cite{SilentPCG,SilentCCS}. Later work reduces the computation and memory
+needed for local expansion~\cite{Ferret,Silver,ConstantOT,ExConv,BlockAcc,Dory}.
+PCGs also generate correlations for arithmetic computation, including
+vector oblivious linear evaluations and multiplication
+triples~\cite{CompressVOLE,RingPCG,FieldPCG}. Pseudorandom correlation
+functions let the parties generate correlations on demand by evaluating
+their keys at a common index~\cite{VDLPN}. Public-key variants support
+OT correlations after an exchange of public keys~\cite{PKSilent,QuietOT,PQPCF}.
+
+We focus on the cost of the base OTs. An extension that starts from
+128 base OTs pays for all 128 before delivering its first extended transfer.
 Sharing a message across transfers can save public-key work and communication
 but can let a malicious receiver correlate outputs that the extension
 expects to be independent. McQuoid, Rosulek and Roy justify message
@@ -96,8 +118,9 @@ this reply without rewinding or a zero-knowledge proof.
 
 \paragraph{Machine-checked quantum UC security.}
 We prove in Lean that our four-round protocol with Regev encryption
-realizes ideal batch OT with the programming wrapper of
-Section~\ref{sec:programming-wrapper} in the programmable global QROM.
+realizes ideal batch OT in the programmable global QROM. In our model,
+the simulator can ask the ideal OT functionality to program the oracle
+within its own session (Section~\ref{sec:programming-wrapper}).
 For every quantum polynomial-time (QPT) adversary, one straight-line
 QPT simulator works for every QPT environment and every static
 corruption set. The only computational assumption is decision LWE
@@ -113,7 +136,7 @@ functionality can change answers only in its own session.
 Our extension also lets us prove worst-case polynomial bounds on
 the work of the parties, the simulator and the LWE reductions,
 including the cost of answering quantum queries
-(Section~\ref{sec:formal})~\cite{CSLibGlobalQPT,QROMOTArtifact}.
+(Section~\ref{sec:formal})~\cite{CSLibGlobalQPT}.
 
 \paragraph{Concrete efficiency.}
 Section~\ref{sec:batch-security} gives a general security bound
@@ -123,6 +146,9 @@ For 128 transfers of 128-bit strings, the compact profile sends
 647,741 bytes in four rounds (Table~\ref{tab:overview}). MR19--Kyber
 in libOTe sends 622,592 bytes in two rounds~\cite{MR,libOTe}.
 The compact batch adds 25,149 bytes (\(4.0\%\)) and two rounds.
+
+\paragraph{Open science.}
+Our Lean proofs, C++ code and benchmark data are publicly available~\cite{QROMOTArtifact}.
 
 \begin{table}[ht]
 \centering
@@ -144,12 +170,15 @@ is excluded. The single-OT example leaves the proof length symbolic.}
 
 \subsection{Extracting the Receiver's Choices}
 
-For one transfer, the reply can be as simple as an echo
-(Section~\ref{sec:echo-ot}). The sender encrypts the same fresh
+For a single oblivious transfer, we add a challenge to MR19 before
+the sender releases either string. The sender encrypts a fresh random
 challenge \(r\) under both public keys and proves in zero knowledge
-that the plaintexts agree. The receiver checks the proof, decrypts
-its branch and returns \(r\). The sender sees the same reply for
-either choice. The simulator encrypts independent challenges
+that the two ciphertexts encrypt the same value. After verifying the
+proof, the receiver decrypts the ciphertext on its chosen branch and
+sends the plaintext back unchanged. The sender thus receives the same
+\emph{echo} \(r\) for either choice (Section~\ref{sec:echo-ot}).
+
+The simulator encrypts independent challenges
 \(r_0,r_1\) and simulates the proof. If the reply matches exactly
 one \(r_b\), the simulator requests message \(b\) from ideal OT.
 Our analysis uses Regev encryption with a larger plaintext
@@ -158,33 +187,44 @@ event, one branch statistically hides its plaintext even given the
 other ciphertext. Appendix~\ref{sec:echo-cost} derives the cost of
 this example.
 
-How can one reply serve the entire batch without a proof of
-equality? In each row the sender encrypts two random labels whose
-difference is common to all rows. The receiver chooses a fresh
-private bit per row and decrypts the corresponding label. A public
-challenge determines a tweak to the labels and a family of linear
-checks. Let \(c\) be the vector of
-labels the receiver holds after the tweak. Once the checks pass,
-the receiver samples a public binary matrix \(B\). To request the
-messages indexed by its choice vector \(\sigma\), it sends the
-correction
+The batch protocol uses one reply for all transfers and requires no
+proof of equality. In row \(i\) the sender encrypts two labels \(r_i\) and
+\(r_i+\Delta\), where \(r_i\) is fresh and the secret difference
+\(\Delta\) is common to all rows. Here \(+\) denotes XOR. The receiver
+decrypts the label on a random branch \(b_i\). A Fiat Shamir challenge
+\(\rho\) determines a tweak \(G(\rho)\) that the receiver adds only
+on branch one. Its resulting label is
 \[
-                         u=\sigma+\pi(Bc).
+  c_i=r_i+b_i\bigl(\Delta+G(\rho)\bigr).
 \]
-Here each row of \(B\) selects labels to XOR, and \(\pi\) extracts
-one bit from each sum by a public linear map. With honestly generated labels,
-the receiver's private branch bits mask its choices. In simulation
-both branches of each pair give the same effective label. The
-simulator therefore knows \(c\) and recovers \(\sigma\) from \(u\).
+After checking random linear combinations of these labels, the
+receiver samples a public binary matrix \(B\). To request the messages
+indexed by its choice vector \(\sigma\), it sends the correction
+\(u=\sigma+\pi(Bc)\). Each row of \(B\) selects labels to XOR, and
+the public linear map \(\pi\) extracts one bit from each sum.
+For an honest sender, \(\pi(\Delta+G(\rho))=1\), so the private
+branch bits \(b=(b_i)_i\) contribute \(Bb\) to the mask.
 
-A dishonest sender could vary the label difference across rows,
-making the receiver's decision to continue depend on its private
-bits. The receiver therefore checks random linear combinations of
-its labels \emph{before} sending \(u\). We bound the probability
-that the checks pass but too little randomness remains to mask
-\(\sigma\). The concrete batch uses 41 extra rows for this purpose.
-Deriving the challenge from the transcript via Fiat--Shamir saves
-two rounds (Section~\ref{sec:fs}).
+\paragraph{Canceling the tweak.}
+In the single OT, the simulator replaces a common challenge with
+two independent ones. In the batch, it makes both branches yield
+the same label. It encrypts \(r_i\) on branch zero
+and \(r_i+G(\rho)\) on branch one. The receiver's own tweak then
+cancels the difference.
+\[
+  c_i=\underbrace{r_i+b_iG(\rho)}_{\text{decrypted label}}+b_iG(\rho)=r_i.
+\]
+The simulator can therefore extract \(\hat\sigma=u+\pi(Br)\) from
+the reply without knowing the branch bits \(b_i\).
+
+The simulator needs \(\rho\) \emph{before} encrypting, yet Fiat--Shamir
+derives \(\rho\) from the receiver's first message and the digest \(h\)
+of the ciphertext packet. The simulator chooses \(h\) uniformly at
+random, computes \(\rho\), and encrypts the labels. It then programs
+the global random oracle so that the freshly salted packet hashes
+to \(h\). A real sender cannot program the oracle. To cancel the
+tweak the same way, it must find a packet for which \(G(\rho)\)
+matches the label difference already encrypted in the packet.
 
 The checks use only decrypted labels, so we can choose the row
 encryption scheme. Honest keys must look uniform to quantum tests,
@@ -198,23 +238,32 @@ parameters, security bounds and measurements.
 
 \subsection{Security in the Global QROM}
 
-Agarwal et al.~\cite{ABKK} asked how to model UC security for OT
-when all sessions share a quantum random oracle. In our model
-(Section~\ref{sec:global-qrom}), a single quantum query can span
-several sessions. Each session's functionality can change answers
-in its own session without learning which inputs anyone queried.
-A wrapper around ideal OT forwards the simulator's programming
-requests to the oracle. Our batch simulator makes at most one such
-request per session. The environment may already have queried the
-affected entries before the OT began and retained the resulting
-quantum state.
+The UC analysis of MR19 gives each OT session a fresh \emph{local}
+random oracle~\cite[Remark~2.8]{MR}. We prove security in the
+\emph{programmable global QROM}, where all sessions and the environment
+share one quantum random oracle (Section~\ref{sec:global-qrom}).
 
-We bound the effect of the write on the environment's final output
-bit without inspecting its queries.
+Zhou et al.~\cite{ZZZR} study endemic OT with both local and global
+classical oracles. Agarwal et al.~\cite{ABKK} asked how to model UC
+security for OT with a global quantum oracle. In our model the
+environment can query the oracle in superposition across session
+identifiers, even before the OT begins.
 
-How much can the receiver weaken hiding by querying the oracle?
-In each row we use the encoding of Badrinarayanan, Masny and
-Mukherjee (BMM)~\cite{BMM}. An inner hash selects an address and
+This changes the simulator's task. In the proof of Badrinarayanan,
+Masny and Mukherjee (BMM), the simulator answers the receiver's oracle
+queries itself~\cite[Lemma~5]{BMM}. Here the environment can check
+the packet digest \(h\) directly against the shared oracle. Programming
+the oracle to return \(h\) makes that check pass, but the environment
+may have kept the answer to an earlier quantum query that included
+the packet.
+
+Our batch simulator makes at most one programming request per session.
+We use the fresh salt in the packet to bound the effect of programming
+its digest on the environment's final output bit. The simulator never
+observes the environment's queries.
+
+We also bound how much a receiver can weaken hiding through quantum
+queries. Each row uses the BMM encoding~\cite{BMM}. An inner hash selects an address and
 an outer hash there supplies a public-key offset. Sund studied BMM
 in the QROM and left security against a malicious receiver open~\cite{Sund}.
 
@@ -925,8 +974,8 @@ composition theorem for authenticated global setup remains open in CSLib.
 The benchmark timings and estimates of lattice attack costs lie outside
 the formal theorem.
 
-We used Lean 4.37.0-rc2 with revisions \texttt{2084d7086e40} of
-the OT artifact~\cite{QROMOTArtifact} and \texttt{26a8d4351c8e}
+We used Lean 4.37.0-rc2 with revisions \texttt{6d76682f5ac2} of
+the OT artifact~\cite{QROMOTArtifact} and \texttt{349fa5960e80}
 of our CSLib extension~\cite{CSLibGlobalQPT}.
 \nolinkurl{lean/Verify.lean} checks the theorem and audits
 the axioms of imported OT and CSLib declarations.
@@ -936,17 +985,84 @@ the axioms of imported OT and CSLib declarations.
 \setlength{\itemsep}{0pt}
 \bibitem{ZhaQRF} M.~Zhandry. How to construct quantum random functions.
 In \emph{FOCS}, 2012.
-\bibitem{QROMOTArtifact} P.~Rindal. Batched oblivious transfer in the QROM:
-Lean proofs and C++ implementation. GitHub repository
-\texttt{ladnir/qrom-ot}, 2026.
+\bibitem{QROMOTArtifact} P.~Rindal. Batched oblivious transfer in a
+programmable global QROM. Lean proofs, C++ implementations, and
+benchmark data, 2026. \nolinkurl{https://github.com/ladnir/qrom-ot}.
 \bibitem{ForneyGMD} G.~D.~Forney, Jr. Generalized minimum distance decoding.
 \emph{IEEE Transactions on Information Theory} 12(2), 125--131, 1966.
 \bibitem{Finner} H.~Finner. A generalization of H\"older's inequality and some
 probability inequalities. \emph{Annals of Probability} 20(4), 1893--1901, 1992.
 \bibitem{Kilian} J.~Kilian. Founding cryptography on oblivious transfer.
 STOC, 1988.
+\bibitem{BeaverOT} D.~Beaver. Correlated pseudorandomness and the
+complexity of private computations. STOC, 1996.
 \bibitem{IKNP} Y.~Ishai, J.~Kilian, K.~Nissim, and E.~Petrank.
 Extending oblivious transfers efficiently. CRYPTO, 2003.
+\bibitem{ALSZ13} G.~Asharov, Y.~Lindell, T.~Schneider, and M.~Zohner.
+More efficient oblivious transfer and extensions for faster secure
+computation. CCS, 2013.
+\bibitem{NNOB} J.~B.~Nielsen, P.~S.~Nordholt, C.~Orlandi, and S.~S.~Burra.
+A new approach to practical active-secure two-party computation.
+CRYPTO, 2012.
+\bibitem{ALSZ15} G.~Asharov, Y.~Lindell, T.~Schneider, and M.~Zohner.
+More efficient oblivious transfer extensions with security for malicious
+adversaries. EUROCRYPT, 2015.
+\bibitem{KOS} M.~Keller, E.~Orsini, and P.~Scholl.
+Actively secure OT extension with optimal overhead. CRYPTO, 2015.
+\bibitem{KK13} V.~Kolesnikov and R.~Kumaresan.
+Improved OT extension for transferring short secrets. CRYPTO, 2013.
+\bibitem{PSS17} A.~Patra, P.~Sarkar, and A.~Suresh.
+Fast actively secure OT extension for short secrets. NDSS, 2017.
+\bibitem{OOS} M.~Orr\`u, E.~Orsini, and P.~Scholl.
+Actively secure 1-out-of-\(N\) OT extension with application to private
+set intersection. CT-RSA, 2017.
+\bibitem{Scholl18} P.~Scholl. Extending oblivious transfer with low
+communication via key-homomorphic PRFs. PKC, 2018.
+\bibitem{SoftSpoken} L.~Roy. SoftSpokenOT: Quieter OT extension from
+small-field silent VOLE in the minicrypt model. CRYPTO, 2022.
+\bibitem{SilentPCG} E.~Boyle, G.~Couteau, N.~Gilboa, Y.~Ishai, L.~Kohl,
+and P.~Scholl. Efficient pseudorandom correlation generators: Silent OT
+extension and more. CRYPTO, 2019.
+\bibitem{SilentCCS} E.~Boyle, G.~Couteau, N.~Gilboa, Y.~Ishai, L.~Kohl,
+P.~Rindal, and P.~Scholl. Efficient two-round OT extension and silent
+non-interactive secure computation. CCS, 2019.
+\bibitem{Ferret} K.~Yang, C.~Weng, X.~Lan, J.~Zhang, and X.~Wang.
+Ferret: Fast extension for correlated OT with small communication. CCS, 2020.
+\bibitem{Silver} G.~Couteau, S.~Raghuraman, and P.~Rindal.
+Silver: Silent VOLE and oblivious transfer from hardness of decoding
+structured LDPC codes. CRYPTO, 2021.
+\bibitem{ConstantOT} E.~Boyle, G.~Couteau, N.~Gilboa, Y.~Ishai, L.~Kohl,
+N.~Resch, and P.~Scholl. Oblivious transfer with constant computational
+overhead. EUROCRYPT, 2023.
+\bibitem{ExConv} S.~Raghuraman, P.~Rindal, and T.~Tanguy.
+Expand-convolute codes for pseudorandom correlation generators from LPN.
+CRYPTO, 2023.
+\bibitem{BlockAcc} V.~Kolesnikov, S.~Peceny, R.~Rachuri, S.~Raghuraman,
+P.~Rindal, and H.~Shah. Block-accumulate codes: Accelerated linear codes
+for PCGs and ZK. CRYPTO, 2026.
+\bibitem{Dory} X.~Guo, H.~Liu, Z.~Huang, H.~Cui, W.~Zhang, C.~Hong,
+X.~Wang, K.~Yang, and Y.~Yu. Dory: Streaming PCG with small memory.
+IEEE S\&P, 2026.
+\bibitem{CompressVOLE} E.~Boyle, G.~Couteau, N.~Gilboa, and Y.~Ishai.
+Compressing vector OLE. CCS, 2018.
+\bibitem{RingPCG} E.~Boyle, G.~Couteau, N.~Gilboa, Y.~Ishai, L.~Kohl,
+and P.~Scholl. Efficient pseudorandom correlation generators from ring-LPN.
+CRYPTO, 2020.
+\bibitem{FieldPCG} Z.~Li, C.~Xing, Y.~Yao, and C.~Yuan.
+Efficient pseudorandom correlation generators for any finite field.
+EUROCRYPT, 2025.
+\bibitem{VDLPN} E.~Boyle, G.~Couteau, N.~Gilboa, Y.~Ishai, L.~Kohl,
+and P.~Scholl. Correlated pseudorandom functions from variable-density LPN.
+FOCS, 2020.
+\bibitem{PKSilent} D.~Bui, G.~Couteau, P.~Meyer, A.~Passel\`egue,
+and M.~Riahinia. Fast public-key silent OT and more from constrained
+Naor--Reingold. EUROCRYPT, 2024.
+\bibitem{QuietOT} G.~Couteau, L.~Devadas, S.~Devadas, A.~Koch,
+and S.~Servan-Schreiber. QuietOT: Lightweight oblivious transfer with
+a public-key setup. ASIACRYPT, 2024.
+\bibitem{PQPCF} S.~Agrawal, K.~Bhushan, G.~Couteau, and M.~Riahinia.
+Post-quantum public-key pseudorandom correlation functions for OT.
+CRYPTO, 2026.
 \bibitem{MRR} I.~McQuoid, M.~Rosulek, and L.~Roy.
 Batching base oblivious transfers. ASIACRYPT, 2021. IACR ePrint 2021/682.
 \bibitem{PVW} C.~Peikert, V.~Vaikuntanathan, and B.~Waters.
@@ -955,6 +1071,8 @@ A framework for efficient and composable oblivious transfer. CRYPTO, 2008.
 P.~Mateus, and L.~Sousa. ROTed: Random oblivious transfer for embedded
 devices. IACR Transactions on Cryptographic Hardware and Embedded
 Systems, 2021(4).
+\bibitem{ZZZR} Z.~Zhou, B.~Zhang, H.-S.~Zhou, and K.~Ren.
+Endemic oblivious transfer via random oracles, revisited. EUROCRYPT, 2023.
 \bibitem{ABKK} A.~Agarwal, J.~Bartusek, D.~Khurana, and N.~Kumar.
 A new framework for quantum oblivious transfer. EUROCRYPT, 2023.
 IACR ePrint 2022/1191.
@@ -1029,11 +1147,11 @@ Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.Execution}.
 under composition. \texttt{cslib-frontier}, pull requests 16486 and
 16493, revision \texttt{b01dc0525e}, 2026.
 Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.GlobalSetup.Authenticated}.
-\bibitem{CSLibGlobalQPT} P.~Rindal. Computational quantum UC and
+\bibitem{CSLibGlobalQPT} {\raggedright P.~Rindal. Computational quantum UC and
 programmable global quantum random oracles.
-\texttt{ladnir/cslib-frontier}, revision \texttt{26a8d4351c8e}, 2026.
+\texttt{ladnir/cslib-frontier}, revision \texttt{349fa5960e80}, 2026.
 Modules \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.ComputationalGlobal},
-\nolinkurl{Quantum.ProgrammableRO} and \nolinkurl{Quantum.ProgrammingWrapper}.
+\nolinkurl{Quantum.ProgrammableRO} and \nolinkurl{Quantum.ProgrammingWrapper}.\par}
 \bibitem{CJS} R.~Canetti, A.~Jain, and A.~Scafuro.
 Practical UC security with a global random oracle. ACM CCS, 2014.
 \bibitem{CDGLN} J.~Camenisch, M.~Drijvers, T.~Gagliardoni,
