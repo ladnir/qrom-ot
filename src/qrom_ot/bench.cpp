@@ -10,6 +10,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -138,6 +139,33 @@ void compare_fs(unsigned trials) {
     }
 }
 
+template<unsigned N>
+void compare_branches(unsigned trials) {
+    using BinarySender = std::conditional_t<N==128,batch::Sender,batch::Sender256>;
+    using BinaryReceiver = std::conditional_t<N==128,batch::Receiver,batch::Receiver256>;
+    for (std::uint64_t run=0;run<std::uint64_t(trials)+2;++run) {
+        std::array<std::array<batch::Block,2>,N> messages;
+        std::array<batch::Byte,N/8> choices;
+        randomize(messages);
+        randomize(choices);
+        for (unsigned p=0;p<2;++p) {
+            const bool compact=(p^(run&1))==0;
+            const auto profile=compact ? batch::Profile::compact : batch::Profile::reference;
+            for (unsigned order=0;order<2;++order) {
+                const bool paired=((order+run+unsigned(compact))%2)==0;
+                const auto v=paired
+                    ? time_fs<batch::four_way::Sender<N>,batch::four_way::Receiver<N>>(profile,choices,messages)
+                    : time_fs<BinarySender,BinaryReceiver>(profile,choices,messages);
+                if (run>=2)
+                    std::cout << run-2 << ',' << (compact ? "compact" : "reference") << ',' << N
+                              << ',' << (paired ? 4 : 2) << ',' << v.sender_bytes << ',' << v.receiver_bytes
+                              << ',' << v.sender_ms << ',' << v.receiver_ms << ','
+                              << v.sender_ms+v.receiver_ms << '\n';
+            }
+        }
+    }
+}
+
 void pvw_trial(unsigned trial) {
     batch::Block m0,m1;
     randomize(m0);
@@ -164,7 +192,7 @@ void pvw_trial(unsigned trial) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc!=3) throw std::invalid_argument("usage: qrom_ot_bench batch[-compact][-interactive]|compare-fs|pvw TRIALS");
+        if (argc!=3) throw std::invalid_argument("usage: qrom_ot_bench batch[-compact][-interactive]|compare-fs|compare-branches|pvw TRIALS");
         unsigned trials;
         std::string_view arg(argv[2]);
         auto [end,error]=std::from_chars(arg.begin(),arg.end(),trials);
@@ -181,6 +209,10 @@ int main(int argc, char** argv) {
 #endif
             std::cout << '\n';
             for (unsigned i=0;i<trials;++i) batch_trial(i,scheme=="batch" ? batch::Profile::reference : batch::Profile::compact,!interactive);
+        } else if (scheme=="compare-branches" && !interactive) {
+            std::cout << "trial,profile,ots,branches,sender_bytes,receiver_bytes,sender_ms,receiver_ms,total_ms\n";
+            compare_branches<128>(trials);
+            compare_branches<256>(trials);
         } else if (scheme=="compare-fs" && !interactive) {
             compare_fs(trials);
         } else if (scheme=="pvw" && !interactive) {

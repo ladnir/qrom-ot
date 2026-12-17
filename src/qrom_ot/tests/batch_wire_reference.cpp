@@ -56,8 +56,8 @@ struct Oracle {
     Packet prefix;
     const bool compact;
     const int q;
-    Oracle(const Session& sid,bool small,unsigned raw) : compact(small),q(small ? 9901 : 65437) {
-        const std::string domain="qrom-ot/batch"+std::to_string(raw)+(compact ? "/v2" : "/v1");
+    Oracle(const Session& sid,bool small,unsigned raw,bool paired) : compact(small),q(small ? 9901 : 65437) {
+        const std::string domain=(paired ? "qrom-ot/four-" : "qrom-ot/batch")+std::to_string(raw)+(compact ? "/v2" : "/v1");
         for (char c : domain) prefix.push_back(Byte(c));
         prefix.push_back(0);
         append(prefix,sid);
@@ -98,11 +98,11 @@ int branch(unsigned i) { return (i ^ (i>>1)) & 1; }
 int shift(unsigned i,unsigned col) { return (i*(19+col)+col*11+1)%512; }
 int sign(unsigned i,unsigned col) { return (i+col)%3 ? 1 : -1; }
 
-Packet first_flight(const Oracle& oracle, unsigned raw) {
+Packet first_flight(const Oracle& oracle, unsigned raw, bool paired) {
     Packet first;
     first.reserve(raw*(oracle.compact ? 2693 : 3216));
     for (unsigned i=0; i<raw; ++i) {
-        const unsigned b = branch(i);
+        const unsigned b = paired ? i%4 : branch(i);
         auto ix = integer(i,2);
         const auto A = oracle.field("A",ix,3072);
         ix.push_back(Byte(b));
@@ -140,7 +140,19 @@ Packet first_flight(const Oracle& oracle, unsigned raw) {
         }
         auto other=oracle.digest("H",{ix,t,own},72);
         for (std::size_t k=0; k<z.size(); ++k) other[k]^=z[k];
-        append(first,t); append(first,b ? other : own); append(first,b ? own : other);
+        append(first,t);
+        if (paired) {
+            // GF(4) multiplication table, polynomial basis mod X^2 + X + 1.
+            constexpr unsigned table[4][4]={{0,0,0,0},{0,1,2,3},{0,2,3,1},{0,3,1,2}};
+            for (unsigned k=0;k<own.size();++k)
+                for (unsigned j=0;j<8;j+=2)
+                    own[k]^=Byte(table[b][(other[k]>>j)&3]<<j);
+            append(first,own);
+            append(first,other);
+        } else {
+            append(first,b ? other : own);
+            append(first,b ? own : other);
+        }
     }
     return first;
 }
@@ -192,7 +204,7 @@ void sum(T& x,const U& y) {
     for (std::size_t i=0;i<x.size();++i) x[i]^=y[i];
 }
 
-template<bool Small, std::size_t raw>
+template<bool Small, std::size_t raw, bool paired>
 std::array<Label,raw> decode(const Oracle& oracle, Input packet, Input rho) {
     const auto pub = oracle.field("DU",{},1024);
     rows::HeadOffset du{};
@@ -214,14 +226,28 @@ std::array<Label,raw> decode(const Oracle& oracle, Input packet, Input rho) {
         require(x<rows::modulus,"invalid sender offset");
     }
     std::array<Label,raw> c;
-    for (unsigned i=0;i<raw;++i) {
+    for (unsigned i=0;i<(paired ? raw/2 : raw);++i) {
         rows::Secret sk{};
         for (unsigned col=0;col<2;++col) sk[col][shift(i,col)]=std::int8_t(sign(i,col));
         std::conditional_t<Small,rows::compact::Packed,rows::Packed> row;
-        std::copy_n(packet.begin()+pos,row.size(),row.begin()); pos+=row.size();
-        if constexpr (Small) c[i]=rows::compact::decrypt(sk,branch(i),du,offsets,row);
-        else c[i]=rows::decrypt(sk,branch(i),du,offsets,row);
-        if (branch(i)) sum(c[i],gamma);
+        const unsigned a=paired ? i%4 : branch(i);
+        std::copy_n(packet.begin()+pos+(a/2)*row.size(),row.size(),row.begin());
+        pos+=(paired ? 2 : 1)*row.size();
+        Label seed;
+        if constexpr (Small) seed=rows::compact::decrypt(sk,a%2,du,offsets,row);
+        else seed=rows::decrypt(sk,a%2,du,offsets,row);
+        if constexpr (paired) {
+            auto pad=oracle.digest("seed-pad",{integer(i,2),integer(a,1),seed},68);
+            sum(pad,packet.subspan(pos+68*a,68));
+            for (unsigned j=0;j<2;++j) {
+                std::copy_n(pad.begin()+34*j,34,c[2*i+j].begin());
+                if ((a>>(1-j))&1) sum(c[2*i+j],gamma);
+            }
+            pos+=272;
+        } else {
+            c[i]=seed;
+            if (a) sum(c[i],gamma);
+        }
     }
     return c;
 }
@@ -247,16 +273,17 @@ void check_tags(const Oracle& oracle, Input rho, Input eta, Input tags, const st
     }
 }
 
-template<bool Small,bool FS=false,unsigned outputs=128>
+template<bool Small,bool FS=false,unsigned outputs=128,bool paired=false>
 void exercise() {
     static_assert(outputs==128 || (outputs==256 && FS));
-    constexpr unsigned raw=outputs+41;
+    constexpr unsigned raw=outputs+(paired ? 64 : 41);
+    constexpr unsigned groups=paired ? raw/2 : raw;
     Session sid;
     const auto name=pattern(sid.size(),0x95,3);
     std::copy(name.begin(),name.end(),sid.begin());
-    Oracle oracle(sid,Small,raw);
-    const auto first=first_flight(oracle,raw);
-    require(first.size()==raw*(Small ? 2693 : 3216),"wrong first flight length");
+    Oracle oracle(sid,Small,raw,paired);
+    const auto first=first_flight(oracle,groups,paired);
+    require(first.size()==groups*(Small ? 2693 : 3216),"wrong first flight length");
 #ifndef QROM_OT_BATCH_BLAKE3
     // SHAKE-suite fixture: hashlib's SHA-256 of an independently generated Python/struct.pack transcript.
     constexpr std::array<Byte,32> expected{
@@ -264,13 +291,15 @@ void exercise() {
         0xd0,0x01,0x79,0x36,0xbe,0x5a,0x26,0x54,0x9b,0x8c,0x31,0xba,0xb5,0x7c,0x19,0x90};
     std::array<Byte,32> md;
     unsigned length=0;
-    if constexpr (!Small && outputs==128) require(EVP_Digest(first.data(),first.size(),md.data(),&length,EVP_sha256(),nullptr)==1 &&
+    if constexpr (!Small && outputs==128 && !paired) require(EVP_Digest(first.data(),first.size(),md.data(),&length,EVP_sha256(),nullptr)==1 &&
             length==md.size() && md==expected,"first flight KAT failed");
 #endif
 
-    std::conditional_t<outputs==128,Sender,Sender256> sender(sid,Small ? Profile::compact : Profile::reference);
-    constexpr unsigned body_size=Small ? 34+1052+raw*1104 : 34+2*281*2+raw*1298;
-    constexpr unsigned count=FS ? (outputs==256 ? 4608 : 3200) : interactive_checks;
+    using BinarySender=std::conditional_t<outputs==128,Sender,Sender256>;
+    std::conditional_t<paired,four_way::Sender<outputs>,BinarySender> sender(sid,Small ? Profile::compact : Profile::reference);
+    constexpr unsigned body_size=(Small ? 34+1052+raw*1104 : 34+2*281*2+raw*1298)
+                                 + (paired ? 272*groups : 0);
+    constexpr unsigned count=paired ? (outputs==256 ? 4864 : 3456) : FS ? (outputs==256 ? 4608 : 3200) : interactive_checks;
     Packet rho,opening;
     if constexpr (FS) {
         opening=sender.respond(first);
@@ -285,7 +314,7 @@ void exercise() {
         require(opening.size()==body_size+(2*count+7)/8,"wrong opening length");
         require(oracle.digest("bind",{Input(opening).first(body_size)},52)==hash,"digest mismatch");
     }
-    auto c=decode<Small,raw>(oracle,opening,rho);
+    auto c=decode<Small,raw,paired>(oracle,opening,rho);
     check_tags<count>(oracle,rho,Input(opening).first(34),Input(opening).subspan(body_size),c);
 
     Packet correction=pattern(outputs/8,0x98,31);
@@ -297,7 +326,7 @@ void exercise() {
     for (unsigned j=0;j<outputs;++j) {
         mixed[j]=c[j];
         Word extra=mul(seed[j/64],Word(1)<<(j%64));
-        for (unsigned k=0;k<41;++k)
+        for (unsigned k=0;k<raw-outputs;++k)
             if ((extra>>k)&1) sum(mixed[j],c[outputs+k]);
         correction[outputs/8+j/8]^=Byte((mixed[j][0]&1)<<(j%8));
     }
@@ -323,5 +352,9 @@ int main() {
     exercise<true,true>();
     exercise<false,true,256>();
     exercise<true,true,256>();
+    exercise<false,true,128,true>();
+    exercise<true,true,128,true>();
+    exercise<false,true,256,true>();
+    exercise<true,true,256,true>();
     std::cout << "batch wire reference passed\n";
 }

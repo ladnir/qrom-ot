@@ -4,11 +4,11 @@ The four-round Fiat-Shamir implementation transfers 128 or 256 chosen 16-byte st
 
 | Implementation | Transfer | Setup and proof scope |
 |---|---|---|
-| [Fiat–Shamir correlated-label batch](batch.hpp) | 128 or 256 chosen strings, 4 messages | Both lattice profiles implement the [session-local QROM construction](../../lean/QromOT/Protocol/FiatShamirProtocol.lean). The parties derive 3,200 or 4,608 checks from the first packet and the encrypted-label body. |
+| [FiatÃ¢â‚¬â€œShamir correlated-label batch](batch.hpp) | 128 or 256 chosen strings, 4 messages | Both lattice profiles implement the [session-local QROM construction](../../lean/QromOT/Protocol/FiatShamirProtocol.lean). The parties derive 3,200 or 4,608 checks from the first packet and the encrypted-label body. |
 | [Interactive correlated-label batch](batch.hpp) | 128 chosen strings, 6 messages, 768,770 bytes | Implements the concrete rank-two module-LWE protocol. BLAKE3 XOF instantiates all session-local oracle domains by default. |
 | [Correlated-label batch, soft decoder](compact_rows.hpp) | 128 chosen strings, 6 messages, 647,525 bytes | Rank two over the degree-512 ring with modulus 9,901. Uses the shorter ciphertext and BCH decoder of the compact-batch theorem. |
 | [Common-challenge echo](echo.hpp) | 1 chosen string, 4 messages, 68,073 bytes plus the proof | Packed plain-LWE encryption and the full protocol around a required external common-plaintext NIZK. The library supplies the statement and witness relation. The test uses a private ideal-proof registry. |
-| [PVW lattice OT](baseline_pvw.hpp) | One choice between two 1–16 byte strings, 2 messages | Independent reference implementation of the common-reference-string approach. It uses no random oracle. See [setup, parameter choices, and limitations](baseline_pvw.md) before comparing costs. |
+| [PVW lattice OT](baseline_pvw.hpp) | One choice between two 1Ã¢â‚¬â€œ16 byte strings, 2 messages | Independent reference implementation of the common-reference-string approach. It uses no random oracle. See [setup, parameter choices, and limitations](baseline_pvw.md) before comparing costs. |
 
 The batch and echo operate with ordinary classical messages. QROM describes the adversary's oracle access in the security argument. Running the code checks the classical protocol and its encodings. It does not verify the underlying hardness assumption, establish a security level for a hash instantiation, or certify side-channel resistance.
 
@@ -24,7 +24,7 @@ ctest --test-dir /tmp/qrom-ot-build --output-on-failure
 
 `QROM_OT_NATIVE` enables the ISA available to the build host, including the AVX2 row kernel and carryless multiplication on supported x86 CPUs. The default build uses portable arithmetic on compilers supporting 128-bit integers.
 
-The default batch build uses BLAKE3 1.8.2. On AVX2, it processes eight check tags or output pads together and squeezes long single-chunk XOF outputs eight blocks at a time. Large transcripts use the upstream tree implementation. Set `-DQROM_OT_BATCH_BLAKE3=OFF` to reproduce the SHAKE256 results below. Both endpoints must agree on the hash suite. The security theorem models the packet commitment as a 416-bit random oracle. BLAKE3 has a 256-bit internal chaining value, so its 52-byte output does not directly instantiate the theorem’s ideal collision bound.
+The default batch build uses BLAKE3 1.8.2. On AVX2, it processes eight check tags or output pads together and squeezes long single-chunk XOF outputs eight blocks at a time. Large transcripts use the upstream tree implementation. Set `-DQROM_OT_BATCH_BLAKE3=OFF` to reproduce the SHAKE256 results below. Both endpoints must agree on the hash suite. The security theorem models the packet commitment as a 416-bit random oracle. BLAKE3 has a 256-bit internal chaining value, so its 52-byte output does not directly instantiate the theoremÃ¢â‚¬â„¢s ideal collision bound.
 
 ## Batch call order
 
@@ -44,6 +44,29 @@ Choice bit `j` is bit `j % 8` of byte `j / 8`. Receiver output `out[j]` equals `
 
 For 256 transfers, use `Sender256`, `Receiver256`, `Messages256` and `Choices256`. Both endpoints use the same four-round call sequence as FS-128. The new domain prefixes are `qrom-ot/batch297/v1` (reference) and `qrom-ot/batch297/v2` (compact).
 
+### Experimental four-way batches
+
+Use `four_way::Receiver<128>` and `four_way::Sender<128>` with the same four calls and final `finish` as above. For 256 transfers use `<256>` and the 256-bit choice and message types. The caller must select the same variant and profile on both sides. This experiment has a separate paper proof sketch. The existing Lean theorem covers the binary construction only.
+
+The receiver uses one public-key shift for each pair of raw choices, following the grouping idea of [AESOP, Section 5](https://eprint.iacr.org/2026/3223). We use 96 or 160 pairs, 64 extra raw bits, and 3,456 or 4,864 checks. The output map uses all 64 bits of each field product. The four-way prefixes are `qrom-ot/four-192/v1` and `qrom-ot/four-320/v1` for reference, with `v2` for compact. The encoding conventions below apply with the following changes.
+
+- A group uses matrix `A` indexed by the group. Its first packet entry is the encoded shift `t` and two 72-byte pads `x,y`. For branch `a = 2*b0 + b1`, compute `l = x + a*y`, `z = y XOR H(i,a,t,l)`, and the key `t + F(i,a,z)`. Pad arithmetic uses two-bit elements of GF(4) in the polynomial basis modulo XÂ² + X + 1, low coefficient first.
+- After the opening salt and shared offsets, each group contains two two-tail ciphertexts and four 68-byte masked label pairs. Head `b0` and tail `b1` encrypt an independent 34-byte seed. Both heads use fresh encryption randomness. The pad is the first 68 XOF bytes for `seed-pad` with the session prefix, LE16 group index, branch byte and seed. The two labels correspond to raw positions `2*i` and `2*i+1`. The challenge tweak is added according to `b0` and `b1`, respectively. The packet digest covers both heads and all four masks in each group.
+- The receiver checks both packed ciphertexts for canonical encoding before decoding its selected seed. As with the binary protocol, these measurements use variable-time research code.
+
+Run `taskset -c 2 /tmp/qrom-ot-build/qrom_ot_bench compare-branches 32` for a serial comparison. Each pair shares the requested messages and choices, with independent session IDs and protocol randomness. Two warmups precede 32 measured trials per configuration. The order alternates. Timings below are independent medians in milliseconds on the i7-13700H with native BLAKE3, excluding network latency. Total time is the median of the per-trial sums. [Raw results](../../output/qrom-ot-four-way-i7-13700h.csv) and [build details](../../output/qrom-ot-four-way-i7-13700h.txt) accompany the experiment.
+
+| Profile | OTs | Branches | Sender bytes | Receiver bytes | Sender ms | Receiver ms | Total ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Compact | 128 | 2 | 192,592 | 455,149 | 26.50 | 25.92 | 52.35 |
+| Compact | 128 | 4 | 244,160 | 258,560 | 23.31 | 15.43 | 38.67 |
+| Compact | 256 | 2 | 338,352 | 799,885 | 46.01 | 45.60 | 92.86 |
+| Compact | 256 | 4 | 407,328 | 430,944 | 38.17 | 25.82 | 63.98 |
+| Reference | 128 | 2 | 225,450 | 543,536 | 13.35 | 16.79 | 30.17 |
+| Reference | 128 | 4 | 281,480 | 308,768 | 15.08 | 10.19 | 25.48 |
+| Reference | 256 | 2 | 396,042 | 955,216 | 23.77 | 30.57 | 54.54 |
+| Reference | 256 | 4 | 469,480 | 514,624 | 25.88 | 17.58 | 43.47 |
+
 ### Encoding the local oracle
 
 Each 128-transfer reference batch oracle input begins with the ASCII string `qrom-ot/batch169/v1` including its terminating NUL, the 32 session bytes, and the NUL-terminated domain. The following fields have fixed lengths within each domain. Row and check indices are unsigned 16-bit little endian, a branch or slot is one byte, and field coefficients are 16-bit little endian. All bit vectors are least-significant-bit first.
@@ -52,7 +75,7 @@ Each 128-transfer reference batch oracle input begins with the ASCII string `qro
 |---|---|
 | `fs-first` | Entire canonical first packet. Read 52 bytes. |
 | `fs-challenge` | The 52-byte first-packet digest followed by the 52-byte `bind` digest of the body. Read 34 bytes. |
-| `A`, `DU`, `F` | row index for `A`; no index for `DU`; row, branch, 72-byte address for `F`. Append a 32-bit little-endian block counter starting at zero. Read 2,048 XOF bytes per counter and reject 16-bit words ≥65,437. |
+| `A`, `DU`, `F` | row index for `A`; no index for `DU`; row, branch, 72-byte address for `F`. Append a 32-bit little-endian block counter starting at zero. Read 2,048 XOF bytes per counter and reject 16-bit words Ã¢â€°Â¥65,437. |
 | `H` | row, branch, encoded key offset, 72-byte pad |
 | `bind` | complete opening packet body (excluding check bits) |
 | `checks`, `tweak` | the 34-byte receiver challenge. For `checks`, read one little-endian 64-bit word per check (1,989 interactive, 3,200 at FS-128, or 4,608 at FS-256) and replace each zero by one. For `tweak`, clear the low bit. |
@@ -158,12 +181,12 @@ Each layout transfers 256 chosen 16-byte strings. One FS-256 session generates 2
 
 | Profile | Layout | Sender bytes | Receiver bytes | Sender ms | Receiver ms | Total ms |
 |---|---|---:|---:|---:|---:|---:|
-| Compact | 2 × 128 | 385,184 | 910,298 | 53.40 | 53.13 | 106.70 |
-| Compact | 1 × 256 | 338,352 | 799,885 | 47.80 | 47.91 | 97.10 |
-| Reference | 2 × 128 | 450,900 | 1,087,072 | 27.25 | 34.85 | 62.17 |
-| Reference | 1 × 256 | 396,042 | 955,216 | 24.37 | 30.37 | 54.81 |
+| Compact | 2 Ãƒâ€” 128 | 385,184 | 910,298 | 53.40 | 53.13 | 106.70 |
+| Compact | 1 Ãƒâ€” 256 | 338,352 | 799,885 | 47.80 | 47.91 | 97.10 |
+| Reference | 2 Ãƒâ€” 128 | 450,900 | 1,087,072 | 27.25 | 34.85 | 62.17 |
+| Reference | 1 Ãƒâ€” 256 | 396,042 | 955,216 | 24.37 | 30.37 | 54.81 |
 
-Reproduce with `taskset -c 2 build/qrom_ot_bench compare-fs 40`. All timings use a single thread. [First run](../../output/fs256-compare-i7-13700h.csv) · [Second run](../../output/fs256-compare-i7-13700h-repeat.csv)
+Reproduce with `taskset -c 2 build/qrom_ot_bench compare-fs 40`. All timings use a single thread. [First run](../../output/fs256-compare-i7-13700h.csv) Ã‚Â· [Second run](../../output/fs256-compare-i7-13700h-repeat.csv)
 
 ### Lattice estimate at 297 rows
 

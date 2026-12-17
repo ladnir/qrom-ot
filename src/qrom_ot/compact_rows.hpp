@@ -17,6 +17,7 @@ struct Bins {
 Code encode(const Label&);
 Label decode(const Residues&);
 Packed pack(const Bins&);
+bool is_canonical(const Packed&);
 Bins unpack(const Packed&);
 void write_key(std::span<std::uint8_t,2549>, const Key&);
 Key read_key(std::span<const std::uint8_t,2549>);

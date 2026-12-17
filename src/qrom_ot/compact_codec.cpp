@@ -135,6 +135,17 @@ Packed pack(const Bins& b) {
     std::memcpy(wire.data(),words.data(),wire.size());
     return wire;
 }
+bool is_canonical(const Packed& wire) {
+    static const Packed maximum = [] {
+        Bins bins;
+        for (auto& h : bins.head) h.fill(head_bins - 1);
+        for (auto& t : bins.tail) t.fill(tail_bins - 1);
+        return pack(bins);
+    }();
+    return !std::lexicographical_compare(maximum.rbegin(), maximum.rend(),
+                                         wire.rbegin(), wire.rend());
+}
+
 Bins unpack(const Packed& wire) {
     std::array<Limb,138> words;
     static_assert(sizeof(words)==sizeof(Packed));

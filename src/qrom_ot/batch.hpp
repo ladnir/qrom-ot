@@ -87,4 +87,32 @@ private:
     std::unique_ptr<State> state_;
 };
 
+// Experimental four-way FS only. Each public-key shift covers two raw bits.
+// Independent sessions and fresh coins are required just as for binary FS.
+namespace four_way {
+template<unsigned N> class Receiver {
+    static_assert(N == 128 || N == 256);
+public:
+    explicit Receiver(const Session&, Profile = Profile::reference);
+    ~Receiver();
+    Packet start_fs();
+    Packet correct(Input, const std::array<Byte,N/8>&);
+    std::array<Block,N> finish(Input);
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
+
+template<unsigned N> class Sender {
+    static_assert(N == 128 || N == 256);
+public:
+    explicit Sender(const Session&, Profile = Profile::reference);
+    ~Sender();
+    Packet respond(Input);
+    Packet deliver(Input, const std::array<std::array<Block,2>,N>&);
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
+} // namespace four_way
 } // namespace qrom_ot::batch

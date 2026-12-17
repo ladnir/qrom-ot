@@ -1,0 +1,9 @@
+Run (UTC): Thu Dec 17 05:13:34 UTC 2026
+Baseline before uncommitted four-way changes: 18c64748c481a70f6d8e40810540c0377fe3e7ed
+Compiler: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+OpenSSL: OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+BLAKE3 revision: df610ddc3b93841ffc59a87e3da659a15910eb46
+Build: CXX_FLAGS = -O3 -DNDEBUG -std=gnu++20 -march=native
+Benchmark SHA-256: 9f2cb0e259d6a397d08aadf7a39a7f7ccb6419158d41ea64414d9b69915aa438  /root/qrom-four/qrom_ot_bench
+Platform: Ubuntu 24.04 (WSL), Intel Core i7-13700H, logical CPU 2
+Command: taskset -c 2 ~/qrom-four/qrom_ot_bench compare-branches 32

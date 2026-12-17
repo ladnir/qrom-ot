@@ -26,7 +26,7 @@
 namespace qrom_ot::batch {
 namespace {
 
-constexpr unsigned slack = 41, interactive_checks = 1989;
+constexpr unsigned interactive_checks = 1989;
 using rows::Key;
 using rows::Label;
 using Address = std::array<Byte, 72>;
@@ -40,26 +40,29 @@ template<bool Soft> struct Wire {
     static constexpr std::size_t offset_bytes=Soft ? 1052 : sizeof(TailOffsets);
 };
 
-template<unsigned outputs>
+template<unsigned outputs, bool paired = false>
 struct Dimensions {
     static_assert(outputs == 128 || outputs == 256);
-    static constexpr unsigned raw = outputs + slack;
-    static constexpr unsigned checks = outputs == 128 ? fs_checks : fs256_checks;
+    static constexpr unsigned raw = outputs + (paired ? 64 : 41);
+    static constexpr unsigned groups = paired ? raw/2 : raw;
+    static constexpr unsigned checks = paired ? (outputs == 128 ? 3456 : 4864)
+                                              : (outputs == 128 ? fs_checks : fs256_checks);
     static constexpr unsigned seed_bytes = 8 * (outputs / 64);
     static constexpr unsigned correction_bytes = seed_bytes + outputs / 8;
     static constexpr unsigned payload_bytes = sizeof(Label) + 2 * outputs * sizeof(Block);
 };
 
-template<bool Soft, unsigned outputs> struct PacketLayout : Wire<Soft> {
-    using D = Dimensions<outputs>;
-    static constexpr auto first_bytes = D::raw * Wire<Soft>::first_row;
+template<bool Soft, unsigned outputs, bool paired> struct PacketLayout : Wire<Soft> {
+    using D = Dimensions<outputs,paired>;
+    static constexpr auto first_bytes = D::groups * Wire<Soft>::first_row;
     static constexpr auto body_bytes = sizeof(Label) + Wire<Soft>::offset_bytes +
-                                       D::raw * sizeof(typename Wire<Soft>::Packed);
+                                       D::raw * sizeof(typename Wire<Soft>::Packed) +
+                                       (paired ? D::groups * 8 * sizeof(Label) : 0);
     static constexpr auto sizes = std::array<std::size_t,4>{
         first_bytes, body_bytes + (2 * D::checks + 7) / 8, D::correction_bytes, D::payload_bytes};
-    static_assert(sizes == (outputs == 128 ? (Soft ? compact_fs_flight_bytes : fs_flight_bytes)
+    static_assert(paired || sizes == (outputs == 128 ? (Soft ? compact_fs_flight_bytes : fs_flight_bytes)
                                           : (Soft ? compact_fs256_flight_bytes : fs256_flight_bytes)));
-    static_assert(outputs != 128 || body_bytes + (2*interactive_checks+7)/8 ==
+    static_assert(paired || outputs != 128 || body_bytes + (2*interactive_checks+7)/8 ==
                   (Soft ? compact_flight_bytes : flight_bytes)[3]);
 };
 
@@ -69,7 +72,13 @@ static_assert(sizeof(reference_domain) == sizeof(compact_domain) &&
               sizeof(reference_domain) == sizeof(reference256_domain) &&
               sizeof(reference_domain) == sizeof(compact256_domain));
 
-template<unsigned outputs> const char* domain(Profile profile) {
+template<unsigned outputs, bool paired = false> const char* domain(Profile profile) {
+    if constexpr (paired) {
+        static_assert(sizeof("qrom-ot/four-192/v1") == sizeof(reference_domain));
+        if constexpr (outputs == 128)
+            return profile == Profile::compact ? "qrom-ot/four-192/v2" : "qrom-ot/four-192/v1";
+        return profile == Profile::compact ? "qrom-ot/four-320/v2" : "qrom-ot/four-320/v1";
+    }
     if constexpr (outputs == 128) return profile == Profile::compact ? compact_domain : reference_domain;
     return profile == Profile::compact ? compact256_domain : reference256_domain;
 }
@@ -231,6 +240,26 @@ Address inner(Xof& h, unsigned i, unsigned a, Input t, const Address& d) {
     h("H", {row_branch(i,a), t, d}, result);
     return result;
 }
+// x + a*y in GF(4)^288, four two-bit coefficients per byte.
+// Multiplication by X sends (lo,hi) to (hi,lo^hi) modulo X^2+X+1.
+Address project_pad(Address x, const Address& y, unsigned a) {
+    const auto lo = Byte(0u - (a & 1));
+    const auto hi = Byte(0u - (a >> 1));
+    for (unsigned k=0;k<x.size();++k) {
+        const auto xy = ((y[k]&0xaa)>>1) ^ ((y[k]&0x55)<<1) ^ (y[k]&0xaa);
+        x[k] ^= (lo & y[k]) ^ (hi & xy);
+    }
+    return x;
+}
+
+using LabelPair = std::array<Label,2>;
+LabelPair seed_pad(Xof& h, unsigned i, unsigned a, const Label& seed) {
+    LabelPair pad;
+    static_assert(sizeof(pad)==68);
+    h("seed-pad",{row_branch(i,a),seed},{reinterpret_cast<Byte*>(&pad),sizeof(pad)});
+    return pad;
+}
+
 template<bool Soft>
 void encode_key(Byte* dst, const Key& a, const Key& minus) {
     constexpr unsigned q=Wire<Soft>::q;
@@ -433,14 +462,16 @@ std::vector<Label> check_labels(Xof& h, const Label& rho, const std::array<Label
     OPENSSL_cleanse(table.data(),sizeof(table));
     return sums;
 }
-template<unsigned outputs>
-std::array<Label,outputs> out_labels(Input seed, const std::array<Label,outputs+slack>& labels) {
+template<unsigned outputs, std::size_t raw>
+std::array<Label,outputs> out_labels(Input seed, const std::array<Label,raw>& labels) {
+    static_assert(raw > outputs && raw <= outputs + 64);
+    constexpr auto mask = UINT64_MAX >> (64 - (raw - outputs));
     std::array<Label,outputs> out;
     std::copy_n(labels.begin(),outputs,out.begin());
     for (unsigned block=0; block<outputs/64; ++block) {
         auto word = le64(seed.data()+8*block);
         for (unsigned j=0;j<64;++j,word=times_x(word)) {
-            auto bits = word & ((std::uint64_t{1}<<slack)-1);
+            auto bits = word & mask;
             while (bits) {
                 const unsigned k = std::countr_zero(bits);
                 out[64*block+j] = add(out[64*block+j], labels[outputs+k]);
@@ -501,6 +532,73 @@ auto draw_offsets() {
     }
     return d;
 }
+// Per group the wire holds two ordinary two-tail ciphertexts followed by
+// four masked label pairs. Branch a = 2*b0+b1 chooses head b0 and tail b1.
+template<bool Soft>
+void encrypt_group(Xof& h, unsigned i, Input first, Byte* dst,
+                   const rows::HeadOffset& du, const typename Wire<Soft>::TailOffsets& offsets,
+                   const Label* r, const Label& delta) {
+    constexpr auto key_bytes = Wire<Soft>::key_bytes;
+    const auto t = first.first(key_bytes);
+    const auto base = parse_key<Soft>(t);
+    const auto x = read_bytes<72>(first,key_bytes);
+    const auto y = read_bytes<72>(first,key_bytes+72);
+    const auto A = matrix<Soft>(h,i);
+    std::array<LabelPair,2> seeds;
+    random_bytes({reinterpret_cast<Byte*>(&seeds),sizeof(seeds)});
+    for (unsigned head=0;head<2;++head) {
+        std::array<Key,2> keys;
+        for (unsigned b=0;b<2;++b) {
+            const unsigned a=2*head+b;
+            const auto z=add(y,inner(h,i,a,t,project_pad(x,y,a)));
+            keys[b]=key_offset<Soft>(h,i,a,z);
+            add_base_key<Soft>(keys[b],base);
+        }
+        // The two encryptions draw independent coins, independent of every seed.
+        const auto ct = [&] {
+            if constexpr (Soft) return rows::compact::encrypt(A,keys,du,offsets,seeds[head]);
+            else return rows::encrypt(A,keys,du,offsets,seeds[head]);
+        }();
+        std::memcpy(dst,ct.data(),ct.size());
+        dst+=ct.size();
+    }
+    for (unsigned a=0;a<4;++a) {
+        auto masked=seed_pad(h,i,a,seeds[a/2][a%2]);
+        for (unsigned j=0;j<2;++j) {
+            masked[j]=add(masked[j],r[j]);
+            masked_add(masked[j],delta,(a>>(1-j))&1);
+        }
+        std::memcpy(dst,&masked,sizeof(masked));
+        dst+=sizeof(masked);
+    }
+    OPENSSL_cleanse(&seeds,sizeof(seeds));
+}
+
+template<bool Soft>
+void decrypt_group(Xof& h, unsigned i, Input group, const rows::Secret& secret, unsigned a,
+                   const rows::HeadOffset& du, const typename Wire<Soft>::TailOffsets& offsets,
+                   const Label& gamma, Label* r) {
+    using Packed = typename Wire<Soft>::Packed;
+    const std::array<Packed,2> heads{read_bytes<sizeof(Packed)>(group,0),
+                                     read_bytes<sizeof(Packed)>(group,sizeof(Packed))};
+    // Reject malformed encodings independently of the selected head.
+    for (const auto& ct : heads) {
+        if constexpr (Soft) require(rows::compact::is_canonical(ct),"noncanonical compact head");
+        else require(rows::is_canonical(ct),"noncanonical reference head");
+    }
+    auto seed = [&] {
+        if constexpr (Soft) return rows::compact::decrypt(secret,a%2,du,offsets,heads[a/2]);
+        else return rows::decrypt(secret,a%2,du,offsets,heads[a/2]);
+    }();
+    const auto pad=seed_pad(h,i,a,seed);
+    OPENSSL_cleanse(seed.data(),seed.size());
+    for (unsigned j=0;j<2;++j) {
+        const auto pos = 2*sizeof(Packed)+a*sizeof(LabelPair)+j*sizeof(Label);
+        r[j]=add(pad[j],read_bytes<sizeof(Label)>(group,pos));
+        masked_add(r[j],gamma,(a>>(1-j))&1);
+    }
+}
+
 enum class Phase { initial, third, fifth, final, closed };
 void enter(Phase& phase, Phase expected) {
     const auto current = phase;
@@ -508,9 +606,9 @@ void enter(Phase& phase, Phase expected) {
     require(current == expected, "unexpected batch OT flight");
 }
 
-template<unsigned outputs>
+template<unsigned outputs, bool paired = false>
 struct ReceiveState {
-    using D = Dimensions<outputs>;
+    using D = Dimensions<outputs,paired>;
     using Choices = std::array<Byte,outputs/8>;
     using Outputs = std::array<Block,outputs>;
     static constexpr unsigned raw = D::raw;
@@ -525,8 +623,8 @@ struct ReceiveState {
     Session sid;
     Profile profile;
     Phase phase = Phase::initial;
-    std::array<rows::Secret,raw> secrets{};
-    std::array<Byte,raw> choices{};
+    std::array<rows::Secret,D::groups> secrets{};
+    std::array<Byte,D::groups> choices{};
     bool fiat_shamir=false;
     Digest digest{};
     Label rho{};
@@ -535,9 +633,9 @@ struct ReceiveState {
     ReceiveState(const Session& id, Profile p) : sid(id),profile(p) {}
     ~ReceiveState() { OPENSSL_cleanse(this,sizeof(*this)); }
 };
-template<unsigned outputs>
+template<unsigned outputs, bool paired = false>
 struct SendState {
-    using D = Dimensions<outputs>;
+    using D = Dimensions<outputs,paired>;
     using Messages = std::array<std::array<Block,2>,outputs>;
     static constexpr unsigned raw = D::raw;
     Packet respond(Input first);
@@ -559,33 +657,33 @@ struct SendState {
         OPENSSL_cleanse(&delta,sizeof(delta));
     }
 };
-template<unsigned outputs>
-Packet ReceiveState<outputs>::start_fs() {
+template<unsigned outputs, bool paired>
+Packet ReceiveState<outputs,paired>::start_fs() {
     auto packet=start();
     auto& s=*this;
-    Xof h(s.sid,domain<outputs>(s.profile));
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
     h("fs-first",{packet},s.digest);
     s.fiat_shamir=true;
     s.phase=Phase::fifth;
     return packet;
 }
-template<unsigned outputs>
-Packet ReceiveState<outputs>::start() {
+template<unsigned outputs, bool paired>
+Packet ReceiveState<outputs,paired>::start() {
     if (profile==Profile::compact) return start_impl<true>();
     return start_impl<false>();
 }
 
-template<unsigned outputs>
+template<unsigned outputs, bool paired>
 template<bool Soft>
-Packet ReceiveState<outputs>::start_impl() {
+Packet ReceiveState<outputs,paired>::start_impl() {
     constexpr auto key_bytes=Wire<Soft>::key_bytes,first_row=Wire<Soft>::first_row;
     auto& s = *this;
     enter(s.phase,Phase::initial);
-    Xof h(s.sid,domain<outputs>(s.profile));
-    Packet packet(PacketLayout<Soft,outputs>::first_bytes);
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
+    Packet packet(PacketLayout<Soft,outputs,paired>::first_bytes);
     random_bytes(s.choices);
-    for (unsigned i=0;i<raw;++i) {
-        unsigned a = s.choices[i] &= 1;
+    for (unsigned i=0;i<D::groups;++i) {
+        unsigned a = s.choices[i] &= (paired ? 3 : 1);
         Byte* dst = packet.data()+i*first_row;
         const auto public_matrix=matrix<Soft>(h,i);
         const Key chosen = [&] {
@@ -595,17 +693,23 @@ Packet ReceiveState<outputs>::start_impl() {
         const Address z = draw<72>();
         encode_key<Soft>(dst,chosen,key_offset<Soft>(h,i,a,z));
         std::array<Address,2> d;
-        d[a] = draw<72>();
-        d[1-a] = add(z,inner(h,i,a,{dst,key_bytes},d[a]));
+        if constexpr (paired) {
+            const Address l = draw<72>();
+            d[1] = add(z,inner(h,i,a,{dst,key_bytes},l));
+            d[0] = project_pad(l,d[1],a);
+        } else {
+            d[a] = draw<72>();
+            d[1-a] = add(z,inner(h,i,a,{dst,key_bytes},d[a]));
+        }
         std::memcpy(dst+key_bytes,d.data(),sizeof(d));
     }
     s.phase = Phase::third;
     return packet;
 }
-template<unsigned outputs>
-Packet SendState<outputs>::respond(Input first) {
+template<unsigned outputs, bool paired>
+Packet SendState<outputs,paired>::respond(Input first) {
     auto digest=commit(first);
-    Xof h(sid,domain<outputs>(profile));
+    Xof h(sid,domain<outputs,paired>(profile));
     Digest first_hash;
     Label rho;
     {
@@ -615,20 +719,20 @@ Packet SendState<outputs>::respond(Input first) {
     }
     return open_impl<D::checks>(rho);
 }
-template<unsigned outputs>
-Packet SendState<outputs>::commit(Input first) {
+template<unsigned outputs, bool paired>
+Packet SendState<outputs,paired>::commit(Input first) {
     if (profile==Profile::compact) return commit_impl<true>(first);
     return commit_impl<false>(first);
 }
 
-template<unsigned outputs>
+template<unsigned outputs, bool paired>
 template<bool Soft>
-Packet SendState<outputs>::commit_impl(Input first) {
-    constexpr auto first_row=Wire<Soft>::first_row,body_bytes=PacketLayout<Soft,outputs>::body_bytes;
+Packet SendState<outputs,paired>::commit_impl(Input first) {
+    constexpr auto first_row=Wire<Soft>::first_row,body_bytes=PacketLayout<Soft,outputs,paired>::body_bytes;
     auto& s = *this;
     enter(s.phase,Phase::initial);
-    require(first.size()==PacketLayout<Soft,outputs>::first_bytes,"wrong key packet length");
-    Xof h(s.sid,domain<outputs>(s.profile));
+    require(first.size()==PacketLayout<Soft,outputs,paired>::first_bytes,"wrong key packet length");
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
     const auto du = head_offset<Soft>(h);
     const auto offsets = draw_offsets<Soft>();
     s.eta = draw<34>();
@@ -645,37 +749,44 @@ Packet SendState<outputs>::commit_impl(Input first) {
         pos += 2;
     }
     random_bytes({reinterpret_cast<Byte*>(s.labels.data()),sizeof(s.labels)});
-    auto encrypt_row = [&](unsigned i, const std::array<Key,2>& keys) {
-        auto public_matrix = [&] {
-            QROM_SENDER_TIMER(matrices);
-            return matrix<Soft>(h,i);
-        }();
-        auto packed = [&] {
-            QROM_SENDER_TIMER(encryption);
-            const std::array pair{s.labels[i],add(s.labels[i],s.delta)};
-            if constexpr (Soft) return rows::compact::encrypt(public_matrix,keys,du,offsets,pair);
-            else return rows::encrypt(public_matrix,keys,du,offsets,pair);
-        }();
-        std::memcpy(s.body.data()+pos,packed.data(),packed.size());
-        pos += packed.size();
-    };
-    unsigned i = 0;
+    if constexpr (paired) {
+        constexpr auto group_bytes=2*sizeof(typename Wire<Soft>::Packed)+4*sizeof(LabelPair);
+        for (unsigned i=0;i<D::groups;++i)
+            encrypt_group<Soft>(h,i,first.subspan(i*first_row,first_row),
+                                s.body.data()+pos+i*group_bytes,du,offsets,s.labels.data()+2*i,s.delta);
+    } else {
+        auto encrypt_row = [&](unsigned i, const std::array<Key,2>& keys) {
+            auto public_matrix = [&] {
+                QROM_SENDER_TIMER(matrices);
+                return matrix<Soft>(h,i);
+            }();
+            auto packed = [&] {
+                QROM_SENDER_TIMER(encryption);
+                const std::array pair{s.labels[i],add(s.labels[i],s.delta)};
+                if constexpr (Soft) return rows::compact::encrypt(public_matrix,keys,du,offsets,pair);
+                else return rows::encrypt(public_matrix,keys,du,offsets,pair);
+            }();
+            std::memcpy(s.body.data()+pos,packed.data(),packed.size());
+            pos += packed.size();
+        };
+        unsigned i = 0;
 #if defined(__AVX2__) && !defined(QROM_OT_BATCH_BLAKE3)
-    for (; i+1 < raw; i+=2) {
-        auto keys = [&] {
-            QROM_SENDER_TIMER(keys);
-            return recover_two_rows<Soft>(h,s.sid,i,first.subspan(i*first_row,2*first_row));
-        }();
-        encrypt_row(i,keys[0]);
-        encrypt_row(i+1,keys[1]);
-    }
+        for (; i+1 < raw; i+=2) {
+            auto keys = [&] {
+                QROM_SENDER_TIMER(keys);
+                return recover_two_rows<Soft>(h,s.sid,i,first.subspan(i*first_row,2*first_row));
+            }();
+            encrypt_row(i,keys[0]);
+            encrypt_row(i+1,keys[1]);
+        }
 #endif
-    for (; i<raw; ++i) {
-        auto keys = [&] {
-            QROM_SENDER_TIMER(keys);
-            return recover_keys<Soft>(h,i,first.subspan(i*first_row,first_row));
-        }();
-        encrypt_row(i,keys);
+        for (; i<raw; ++i) {
+            auto keys = [&] {
+                QROM_SENDER_TIMER(keys);
+                return recover_keys<Soft>(h,i,first.subspan(i*first_row,first_row));
+            }();
+            encrypt_row(i,keys);
+        }
     }
     Packet digest(sizeof(Digest));
     {
@@ -685,8 +796,8 @@ Packet SendState<outputs>::commit_impl(Input first) {
     s.phase = Phase::third;
     return digest;
 }
-template<unsigned outputs>
-Packet ReceiveState<outputs>::challenge(Input digest) {
+template<unsigned outputs, bool paired>
+Packet ReceiveState<outputs,paired>::challenge(Input digest) {
     auto& s = *this;
     enter(s.phase,Phase::third);
     require(digest.size()==s.digest.size(),"wrong digest length");
@@ -695,18 +806,18 @@ Packet ReceiveState<outputs>::challenge(Input digest) {
     s.phase = Phase::fifth;
     return {s.rho.begin(),s.rho.end()};
 }
-template<unsigned outputs>
-Packet SendState<outputs>::open(Input challenge) {
+template<unsigned outputs, bool paired>
+Packet SendState<outputs,paired>::open(Input challenge) {
     return open_impl<interactive_checks>(challenge);
 }
-template<unsigned outputs>
+template<unsigned outputs, bool paired>
 template<unsigned checks>
-Packet SendState<outputs>::open_impl(Input challenge) {
+Packet SendState<outputs,paired>::open_impl(Input challenge) {
     auto& s = *this;
     enter(s.phase,Phase::third);
     require(challenge.size()==sizeof(Label),"wrong challenge length");
     const auto rho = read_bytes<34>(challenge,0);
-    Xof h(s.sid,domain<outputs>(s.profile));
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
     s.delta = add(s.delta,tweak(h,rho));
     auto sums = [&] {
         QROM_SENDER_TIMER(check_maps);
@@ -723,9 +834,9 @@ Packet SendState<outputs>::open_impl(Input challenge) {
     s.phase = Phase::fifth;
     return packet;
 }
-template<unsigned outputs>
-Packet ReceiveState<outputs>::correct(Input opening, const Choices& choices) {
-    if constexpr (outputs == 128) {
+template<unsigned outputs, bool paired>
+Packet ReceiveState<outputs,paired>::correct(Input opening, const Choices& choices) {
+    if constexpr (outputs == 128 && !paired) {
         if (!fiat_shamir) {
             if (profile==Profile::compact) return correct_impl<true,false>(opening,choices);
             return correct_impl<false,false>(opening,choices);
@@ -735,15 +846,15 @@ Packet ReceiveState<outputs>::correct(Input opening, const Choices& choices) {
     return correct_impl<false,true>(opening,choices);
 }
 
-template<unsigned outputs>
+template<unsigned outputs, bool paired>
 template<bool Soft,bool FS>
-Packet ReceiveState<outputs>::correct_impl(Input opening, const Choices& choices) {
+Packet ReceiveState<outputs,paired>::correct_impl(Input opening, const Choices& choices) {
     constexpr unsigned checks=FS ? D::checks : interactive_checks;
-    constexpr auto body_bytes=PacketLayout<Soft,outputs>::body_bytes;
+    constexpr auto body_bytes=PacketLayout<Soft,outputs,paired>::body_bytes;
     auto& s = *this;
     enter(s.phase,Phase::fifth);
     require(opening.size()==body_bytes+(2*checks+7)/8,"wrong opening length");
-    Xof h(s.sid,domain<outputs>(s.profile));
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
     Digest digest;
     h("bind",{opening.first(body_bytes)},digest);
     if constexpr (FS)
@@ -766,13 +877,20 @@ Packet ReceiveState<outputs>::correct_impl(Input opening, const Choices& choices
     const auto du = head_offset<Soft>(h);
     const auto gamma = tweak(h,s.rho);
     std::array<Label,raw> labels;
-    for (unsigned i=0;i<raw;++i) {
-        auto packed = read_bytes<sizeof(typename Wire<Soft>::Packed)>(opening,pos);
-        // decrypt validates the *whole* packed integer before selecting a tail.
-        if constexpr (Soft) labels[i]=rows::compact::decrypt(s.secrets[i],s.choices[i],du,offsets,packed);
-        else labels[i]=rows::decrypt(s.secrets[i],s.choices[i],du,offsets,packed);
-        masked_add(labels[i],gamma,s.choices[i]);
-        pos += packed.size();
+    if constexpr (paired) {
+        constexpr auto group_bytes=2*sizeof(typename Wire<Soft>::Packed)+4*sizeof(LabelPair);
+        for (unsigned i=0;i<D::groups;++i)
+            decrypt_group<Soft>(h,i,opening.subspan(pos+i*group_bytes,group_bytes),s.secrets[i],
+                                s.choices[i],du,offsets,gamma,labels.data()+2*i);
+    } else {
+        for (unsigned i=0;i<raw;++i) {
+            auto packed = read_bytes<sizeof(typename Wire<Soft>::Packed)>(opening,pos);
+            // decrypt validates the *whole* packed integer before selecting a tail.
+            if constexpr (Soft) labels[i]=rows::compact::decrypt(s.secrets[i],s.choices[i],du,offsets,packed);
+            else labels[i]=rows::decrypt(s.secrets[i],s.choices[i],du,offsets,packed);
+            masked_add(labels[i],gamma,s.choices[i]);
+            pos += packed.size();
+        }
     }
     auto sums = check_labels<checks>(h,s.rho,labels);
     unsigned mismatch = 0;
@@ -793,12 +911,12 @@ Packet ReceiveState<outputs>::correct_impl(Input opening, const Choices& choices
     s.phase = Phase::final;
     return correction;
 }
-template<unsigned outputs>
-Packet SendState<outputs>::deliver(Input correction, const Messages& messages) {
+template<unsigned outputs, bool paired>
+Packet SendState<outputs,paired>::deliver(Input correction, const Messages& messages) {
     auto& s = *this;
     enter(s.phase,Phase::fifth);
     require(correction.size()==D::correction_bytes,"wrong correction length");
-    Xof h(s.sid,domain<outputs>(s.profile));
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
     auto mixed = out_labels<outputs>(correction.first(D::seed_bytes),s.labels);
     Packet payload(D::payload_bytes);
     auto salt = std::span<Byte>(payload).first(34);
@@ -813,12 +931,12 @@ Packet SendState<outputs>::deliver(Input correction, const Messages& messages) {
     });
     return payload;
 }
-template<unsigned outputs>
-auto ReceiveState<outputs>::finish(Input payload) -> Outputs {
+template<unsigned outputs, bool paired>
+auto ReceiveState<outputs,paired>::finish(Input payload) -> Outputs {
     auto& s = *this;
     enter(s.phase,Phase::final);
     require(payload.size()==D::payload_bytes,"wrong payload length");
-    Xof h(s.sid,domain<outputs>(s.profile));
+    Xof h(s.sid,domain<outputs,paired>(s.profile));
     Outputs result;
     label_hashes<16>(h,"out",payload.first(34),{},outputs,[&](unsigned j) {
         return HashLabel{j,bit(s.selected,j)^bit(s.correction,j),s.mixed[j]};
@@ -858,5 +976,35 @@ Packet Sender256::respond(Input first) { return state_->respond(first); }
 Packet Receiver256::correct(Input opening, const Choices256& choices) { return state_->correct(opening,choices); }
 Packet Sender256::deliver(Input correction, const Messages256& messages) { return state_->deliver(correction,messages); }
 Outputs256 Receiver256::finish(Input payload) { return state_->finish(payload); }
+
+namespace four_way {
+template<unsigned N>
+struct Receiver<N>::State : ReceiveState<N,true> { using ReceiveState<N,true>::ReceiveState; };
+template<unsigned N>
+Receiver<N>::Receiver(const Session& id, Profile p) : state_(std::make_unique<State>(id,p)) {}
+template<unsigned N> Receiver<N>::~Receiver() = default;
+template<unsigned N> Packet Receiver<N>::start_fs() { return state_->start_fs(); }
+template<unsigned N>
+Packet Receiver<N>::correct(Input response, const std::array<Byte,N/8>& choices) {
+    return state_->correct(response,choices);
+}
+template<unsigned N>
+std::array<Block,N> Receiver<N>::finish(Input payload) { return state_->finish(payload); }
+
+template<unsigned N>
+struct Sender<N>::State : SendState<N,true> { using SendState<N,true>::SendState; };
+template<unsigned N>
+Sender<N>::Sender(const Session& id, Profile p) : state_(std::make_unique<State>(id,p)) {}
+template<unsigned N> Sender<N>::~Sender() = default;
+template<unsigned N> Packet Sender<N>::respond(Input first) { return state_->respond(first); }
+template<unsigned N>
+Packet Sender<N>::deliver(Input correction, const std::array<std::array<Block,2>,N>& messages) {
+    return state_->deliver(correction,messages);
+}
+template class Sender<128>;
+template class Sender<256>;
+template class Receiver<128>;
+template class Receiver<256>;
+} // namespace four_way
 
 } // namespace qrom_ot::batch
