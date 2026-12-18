@@ -46,6 +46,56 @@ local instance (w : ℕ) : Session (BitString w) where
     QromOT.regev_realizes_ot sid hard
 end
 
+-- Grouped reductions on the authenticated global oracle
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.global_reduction
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.binary_reduction
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.four_reduction
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.Decoding.decoding_bound
+
+-- The grouped binary instance recovers the original correction estimate.
+example (d : ℕ) : QromOT.BatchOT.Grouped.Walsh.correctionLoss Unit d =
+    1 / (2 * Real.sqrt (2 ^ d)) := by
+  simp only [QromOT.BatchOT.Grouped.Walsh.correctionLoss,
+    QromOT.BatchOT.Grouped.Walsh.order,Fintype.card_unit,show (1:ℕ) ≠ 2 by decide,
+    ↓reduceIte,Real.inv_rpow (by positivity : (0:ℝ) ≤ 2^d),← Real.sqrt_eq_rpow]
+  simp [div_eq_mul_inv,mul_comm]
+
+#check @QromOT.BatchOT.Grouped.Shape.Encoding.benchmark_reduction
+-- Fourier correction, rank and finite Fiat–Shamir counts
+#print axioms QromOT.BatchOT.Grouped.Walsh.dual_rank
+#print axioms QromOT.BatchOT.Grouped.Walsh.passing_bound
+#print axioms QromOT.BatchOT.Grouped.Walsh.four_loss
+#print axioms QromOT.BatchOT.Grouped.FieldOutput.row
+#print axioms QromOT.BatchOT.Grouped.FieldOutput.output128
+#print axioms QromOT.BatchOT.Grouped.FieldOutput.output256
+#print axioms QromOT.BatchOT.Grouped.Shape.Benchmark.rate
+#print axioms QromOT.BatchOT.Grouped.Shape.Benchmark.query_cap
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.benchmark_sender
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.benchmark_sender_at_cap
+#print axioms QromOT.BatchOT.Grouped.Shape.Encoding.benchmark_reduction
+
+-- Four-way encryption and the actual Gaussian decision-LWE word tests
+open QromOT.BatchOT.Grouped.Lattice in
+#check @gaussian_execution
+#print axioms QromOT.BatchOT.Grouped.Lattice.rowBound
+#print axioms QromOT.BatchOT.Grouped.Lattice.both_tails
+#print axioms QromOT.BatchOT.Grouped.Lattice.decoding
+#print axioms QromOT.BatchOT.Grouped.Lattice.column_bound
+#print axioms QromOT.BatchOT.Grouped.Lattice.context_polynomial
+#print axioms QromOT.BatchOT.Grouped.Lattice.charge_negligible
+#print axioms QromOT.BatchOT.Grouped.Lattice.residual_small
+#print axioms QromOT.BatchOT.Grouped.Lattice.gaussian_reduction
+#print axioms QromOT.BatchOT.Grouped.Lattice.gaussian_execution
+
+-- Existence check for the generic oracle encoding. Rank is used only
+-- in this check and carries no claim about circuit cost.
+open QromOT.BatchOT.Grouped.Lattice in
+example (k : ℕ) (Sid : Type) [Fintype Sid] : Nonempty ((shape k).Encoding Sid) := by
+  let code := BitCode.rank (Sigma (shape k).Value)
+  refine ⟨BitCode.rank _, code.width, fun a => ?_⟩
+  exact (show (shape k).Value a ↪ Sigma (shape k).Value from
+    ⟨fun x => ⟨a,x⟩,by intro x y e; simpa using e⟩).trans code.enc
+
 -- Concrete reductions
 #print axioms QromOT.BatchOT.FS.Final.fourRound_reference_reduction
 #print axioms QromOT.BatchOT.FS.Final.fourRound_compact_reduction

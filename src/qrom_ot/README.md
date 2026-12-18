@@ -46,7 +46,7 @@ For 256 transfers, use `Sender256`, `Receiver256`, `Messages256` and `Choices256
 
 ### Experimental four-way batches
 
-Use `four_way::Receiver<128>` and `four_way::Sender<128>` with the same four calls and final `finish` as above. For 256 transfers use `<256>` and the 256-bit choice and message types. The caller must select the same variant and profile on both sides. This experiment has a separate paper proof sketch. The existing Lean theorem covers the binary construction only.
+Use `four_way::Receiver<128>` and `four_way::Sender<128>` with the same four calls and final `finish` as above. For 256 transfers use `<256>` and the 256-bit choice and message types. The caller must select the same variant and profile on both sides. The [grouped Lean proof](../../lean/README.md#four-way-benchmark-bounds) covers both layouts and the four-way correction and Fiat-Shamir bounds. The [Gaussian LWE proof](../../lean/README.md#growing-four-way-gaussian-lwe-family) uses a separate growing family. The fixed-profile bounds still take the encryption hypotheses as inputs and do not certify this C++ code.
 
 The receiver uses one public-key shift for each pair of raw choices, following the grouping idea of [AESOP, Section 5](https://eprint.iacr.org/2026/3223). We use 96 or 160 pairs, 64 extra raw bits, and 3,456 or 4,864 checks. The output map uses all 64 bits of each field product. The four-way prefixes are `qrom-ot/four-192/v1` and `qrom-ot/four-320/v1` for reference, with `v2` for compact. The encoding conventions below apply with the following changes.
 

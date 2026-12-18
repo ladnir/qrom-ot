@@ -1,0 +1,71 @@
+module
+
+public import QromOT.Grouped.Protocol
+public import CslibFrontier.Languages.Probabilistic.Oracle.Interaction
+
+/-! # Finite programs of individual oracle reads -/
+
+@[expose] public noncomputable section
+namespace QromOT.BatchOT.Grouped.Shape
+
+open Cslib
+
+abbrev Code {P : Params} (S : Shape P) := ProbOracleComp S.Value
+
+namespace Reads
+
+variable {P : Params} {S : Shape P} {α β : Type}
+
+/-- The deterministic lookup semantics, retaining the table as state. -/
+def lookup (x : S.Address) (T : S.Table) : PMF (S.Value x × S.Table) := PMF.pure (T x,T)
+
+def Returns (T : S.Table) (p : S.Code α) (a : α) : Prop :=
+  ProbOracleComp.runWith lookup p T = PMF.pure (a,T)
+
+def get (x : S.Address) : S.Code (S.Value x) := ProbOracleComp.query x
+
+theorem read (T : S.Table) (x : S.Address) : Returns T (get x) (T x) := by
+  simp [Returns, get, lookup]
+
+theorem done (T : S.Table) (v : α) : Returns T (pure v) v := by simp [Returns]
+
+theorem Returns.bind {T : S.Table} {p : S.Code α} {k : α → S.Code β} {a : α} {b : β}
+    (h : Returns T p a) (h' : Returns T (k a) b) : Returns T (p >>= k) b := by
+  unfold Returns at *
+  rw [ProbOracleComp.runWith_bind,h,PMF.pure_bind]
+  exact h'
+
+def vector : (n : ℕ) → (Fin n → S.Code α) → S.Code (Fin n → α)
+  | 0, _ => pure Fin.elim0
+  | n+1, f => do
+      let x ← f 0
+      let xs ← vector n (fun i => f i.succ)
+      return Fin.cons x xs
+
+theorem vector_returns (T : S.Table) (n : ℕ) (f : Fin n → S.Code α) (v : Fin n → α)
+    (h : ∀ i, Returns T (f i) (v i)) : Returns T (vector n f) v := by
+  induction n with
+  | zero =>
+    rw [vector]
+    exact (show (Fin.elim0 : Fin 0 → α) = v by ext i; exact Fin.elim0 i) ▸ done T Fin.elim0
+  | succ n ih =>
+    rw [vector]
+    refine (h 0).bind ?_
+    refine (ih (fun i => f i.succ) (fun i => v i.succ) (fun i => h _)).bind ?_
+    change Returns T (pure (Fin.cons (v 0) (Fin.tail v))) v
+    rw [Fin.cons_self_tail]
+    exact done T v
+
+def gather {ι : Type} [Fintype ι] (f : ι → S.Code α) : S.Code (ι → α) := do
+  let xs ← vector (Fintype.card ι) (fun i => f ((Fintype.equivFin ι).symm i))
+  return xs ∘ Fintype.equivFin ι
+
+theorem gather_returns {ι : Type} [Fintype ι] (T : S.Table) (f : ι → S.Code α) (v : ι → α)
+    (h : ∀ i, Returns T (f i) (v i)) : Returns T (gather f) v := by
+  unfold gather
+  refine (vector_returns T _ _ (fun i => v ((Fintype.equivFin ι).symm i))
+    (fun i => h _)).bind ?_
+  simp [Returns, Function.comp_def]
+
+end Reads
+end QromOT.BatchOT.Grouped.Shape

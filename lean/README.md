@@ -41,12 +41,110 @@ lake build Checks
 lake env lean -DwarningAsError=true Verify.lean
 ```
 
-[Checks](Checks.lean) imports the public theorem, the two fixed-profile
-reductions and auxiliary lemmas outside those dependency trees.
+[Checks](Checks.lean) imports the public theorem, the grouped and fixed-profile
+reductions, and auxiliary lemmas outside those dependency trees.
 [Verify](Verify.lean) audits every imported OT and CSLib Frontier declaration,
 including generated and private declarations. It rejects axioms other than
 `propext`, `Classical.choice` and `Quot.sound`, checks the public signature
 at a word-valued session identifier and prints selected axiom reports.
+
+## Binary and four-way batch OT
+
+```lean
+import QromOT.Grouped
+open QromOT.BatchOT.Grouped.Shape.Encoding
+
+#check @binary_reduction
+#check @four_reduction
+#check @benchmark_reduction
+#print Reduction
+#print loss
+```
+
+Both [instances](QromOT/Grouped/Instances.lean) use the same four-round
+[protocol](QromOT/Grouped/Protocol.lean) and [authenticated global
+execution](QromOT/Grouped/Native.lean). The [four-way layout](QromOT/Grouped/Shape.lean)
+pairs two raw binary coordinates per group and pairs the pad coordinates.
+The application still receives ordinary chosen binary transfers.
+
+[Reduction](QromOT/Grouped/Security.lean) fixes one simulator per adversary
+before quantifying over the static corruption set, environment and input.
+Its loss bounds the difference in output probabilities for those executions.
+The cap `Q` counts public oracle evaluations by the adversary and environment,
+including coherent queries across sessions. The key terms are advantages
+of the actual tests derived from this context. Running time `T` is separate.
+The grouped proof supplies no QPT certificates for these tests or the simulator.
+
+The generic reductions take the encryption law, row hiding, two-tail replacement,
+soundness and [dimension conditions](QromOT/Grouped/Parameters.lean) as
+hypotheses. [Decoding.decoding_bound](QromOT/Grouped/Decryption.lean)
+bounds the honest decoding term by the original batch failure bound given
+the specified key and encryption laws and valid packet formats. The
+binary theorem at the top of this guide also covers efficiency.
+
+### Growing four-way Gaussian LWE family
+
+```lean
+open QromOT.BatchOT.Grouped.Lattice
+#check @gaussian_reduction
+#check @gaussian_execution
+#print TestTime
+#print Implemented
+```
+
+At security parameter `k ≥ 2`, [the family](QromOT/Grouped/LatticeParams.lean)
+uses `k + 1` groups, `2(k + 1)` raw bits and `k + 1` output OTs. Each group
+uses one public matrix and two independently randomized ciphertext heads.
+[Soundness](QromOT/Grouped/LatticeSound.lean) and
+[decoding](QromOT/Grouped/LatticeReduction.lean) give zero honest decoding
+error. The conditional leftover-hash estimate gives
+`τ = (3k + 7) / 2^(2(k + 1))` for every matrix and fixed sibling key.
+
+[gaussian_reduction](QromOT/Grouped/LatticeGlobal.lean) bounds the actual
+authenticated global executions for every joint caller with query cap `Q`.
+The key comparison uses three column tests for a corrupt sender, two for
+honest parties and none for a corrupt receiver. Each column costs at most
+`(k + 1) × (Adv_LWE + samples(k) × samplerError(k))`.
+[The test](QromOT/Grouped/LatticeKey.lean) receives one ordinary CSLib
+decision-LWE word. Its fixed row context has polynomial length. The test
+samples the other sessions' oracle table and the protocol tapes internally.
+
+[gaussian_execution](QromOT/Grouped/LatticeExecution.lean) proves negligible
+distinguishing advantage under CSLib's quantum-advice Gaussian decision-LWE
+assumption, a polynomial joint query bound and [TestTime](QromOT/Grouped/LatticeExecution.lean).
+The last condition requires [uniform QPT implementations](QromOT/Grouped/LatticeAdvice.lean) of the derived word
+tests with polynomial classical and quantum advice. Proving those implementations
+from efficient callers and certifying the simulator's running time remain open.
+[The non-lattice terms](QromOT/Grouped/LatticeResidual.lean) are negligible for
+every polynomial query cap independently of that timing work.
+
+### Four-way benchmark bounds
+
+[benchmark_reduction](QromOT/Grouped/ProfileReduction.lean) specializes the
+global bound to both [parameter sets](QromOT/Grouped/FourProfile.lean).
+It derives the [Fiat–Shamir counts](QromOT/Grouped/Benchmark.lean) from
+the dimensions, with a 272-bit challenge and 416-bit digests.
+
+| Profile | Transfers | Groups | Packed words | Checks | Output seed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `.ot128` | 128 | 96 | 3 | 3,456 | 16 bytes |
+| `.ot256` | 256 | 160 | 5 | 4,864 | 32 bytes |
+
+For both sizes the correction term is bounded by `2^(-213/5)` with 64 extra
+bits. The [passing slots](QromOT/Grouped/WalshPass.lean) form a product of
+subsets of two-bit words intersected with parity constraints. Their
+[Walsh mass](QromOT/Grouped/WalshLocal.lean) at exponent 20/13 is at most
+one. [Extraction](QromOT/Grouped/WalshHash.lean) uses the
+[rank bound](QromOT/Grouped/DualRank.lean) from `OutputFamily`.
+[FieldOutput](QromOT/Grouped/FieldOutput.lean) constructs such families
+using two or four uniform words over the benchmark field.
+
+The Fiat–Shamir term is `((2Q + 1)^2 + 2) / 2^252`. The sender bound also
+includes the correction term, the oracle programming term and the actual
+key-test advantages. With 72-byte address pads and at most `2^80` joint
+public queries, `benchmark_sender_at_cap` bounds the sum of the three
+non-key terms by `2^(-42)`. The fixed module-lattice encryption profiles and C++ code
+remain separate from the growing Gaussian LWE proof above.
 
 ## Fixed profiles
 

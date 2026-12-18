@@ -1,5 +1,6 @@
 import QromOT
 import QromOT.Concrete
+import QromOT.Grouped
 import QromOT.Efficiency.Execution.HonestChallenge
 import QromOT.Efficiency.Execution.HonestMLWE
 import QromOT.Efficiency.Execution.ReplayMeter
