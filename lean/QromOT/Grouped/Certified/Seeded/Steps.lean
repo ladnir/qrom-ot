@@ -24,13 +24,13 @@ def startReads : ℕ := 3 * Fintype.card S.G + 1
 /-- Reads of `Reads.check`: five fixed cells, one pad per group, one tag per check. -/
 def checkReads : ℕ := 5 + Fintype.card S.G + Fintype.card P.Check
 /-- Reads of `Reads.finish`: one output mask per payload. -/
-def finishReads : ℕ := Fintype.card (Fin P.n) + 0 * Fintype.card S.G
+def finishReads (_ : Shape P) : ℕ := P.n
 /-- Reads of `Reads.reply`: the body (shared key, matrices, two cells per branch key, one pad
 per branch), five fixed cells, and two tags per check. -/
 def replyReads : ℕ :=
   6 + Fintype.card S.G + 3 * (Fintype.card S.G * Fintype.card S.A) + 2 * Fintype.card P.Check
 /-- Reads of `Reads.payload`: two output masks per payload. -/
-def payloadReads : ℕ := 2 * Fintype.card (Fin P.n) + 0 * Fintype.card S.G
+def payloadReads (_ : Shape P) : ℕ := 2 * P.n
 
 /-- **All classical table reads of both honest parties in one execution.** -/
 def honestReads : ℕ :=
@@ -91,7 +91,7 @@ theorem check_reads (r : S.Receiver) (d : BitVec P.wb) (R : S.Response) :
 omit [LocalCodec S.codec] in
 theorem finish_reads (r : S.Receiver) (σ : P.Choice) (x : P.Row → P.L) (Y : Payload P) :
     ReadsTo (fun _ => True) (finishReads S) (Reads.finish r σ x Y) := by
-  refine .mono (le_of_eq (by simp only [finishReads]; ring)) ((gather (m := 1) fun _ => fetch _ _).bind
+  refine .mono (le_of_eq (by simp [finishReads])) ((gather (m := 1) fun _ => fetch _ _).bind
     (m := 0) fun _ => .pure _ trivial)
 
 theorem reply_reads (s : S.Sender) (k : S.First) :
@@ -120,6 +120,9 @@ section Steps
 variable [LocalCodec S.codec]
 open ReadsTo
 
+set_option linter.unusedTactic false in
+set_option linter.unnecessarySeqFocus false in
+set_option linter.unreachableTactic false in
 theorem sender_step (st : S.Memory) :
     ∃ n, ReadsTo (fun b : S.Step => n + budget S b.2 ≤ budget S st) n (senderStep st) := by
   rcases st with ⟨r, s, choice, pairs, phase, delta, sent, fS, fR⟩
@@ -133,6 +136,9 @@ theorem sender_step (st : S.Memory) :
     | exact ⟨_, (payload_reads s M δ u).bind (m := 0) fun _ =>
         .pure _ (by simp [budget] <;> omega)⟩
 
+set_option linter.unusedTactic false in
+set_option linter.unnecessarySeqFocus false in
+set_option linter.unreachableTactic false in
 theorem receiver_step (start : Bool) (st : S.Memory) :
     ∃ n, ReadsTo (fun b : S.Step => n + budget S b.2 ≤ budget S st) n
       (receiverStep start st) := by
