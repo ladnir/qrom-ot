@@ -9,11 +9,15 @@ import QromOT.Grouped.Certified.Reduction.Gate.Scratch
   (`HonestSlot/Main.lean`) from the lazy programs `P : LazyPrograms Sid (DeviceOperation ⊕ Empty)`
   and the word facts `H : ∀ fake, HonestWords Sid fake`; the binders after `H` are the stub's.
 * `honest_machine_closed H …`: the same at the closed programs `lazyPrograms Sid _`
-  (`FinalAux/Programs.lean`), so only `H` remains in front of the stub's binders.
+  (`FinalAux/Programs.lean`), so only `H` remains in front of the stub's binders. `H` bundles the
+  two remaining word facts: `boot` (the boot state word is uniform polynomial time) and
+  `step : StepWords Sid fake` (X5w). The table words and the static normalization are proved.
 
 At budgets `q`, `limit`: the gate family `G` is any (`exists_gateCircuit`), the scratch `w` is
 `honest_scratch` at `q`, `limit`. The machine is X5m1's `honestMachine G sid w fake`, booted by
-`honestBoot`, with side word `formatWord (q k)`. The certificate is `honestCert`, the reply bound
+`honestBoot`, with side word `sideWord Sid (q k) k` (the tape format `q k` in unary and the 24 true
+modulus words: non-uniform advice, audit 4, fix (b); polynomially long, `sideWord_poly`). The
+certificate is `honestCert`, the reply bound
 `honest_bounded`, the boot `honest_hboot`; the run is `honestMachine_run` at `joint_allowed … ∅`
 and the write budget.
 -/
@@ -62,14 +66,14 @@ theorem honest_machine_of_programs (P : LazyPrograms Sid (DeviceOperation ⊕ Em
   exact ⟨{
     O := fun k => Fin (w.eval k)
     Mach := fun k C => honestMachine G sid w fake k C
-    side := fun k => formatWord (q k)
-    side_poly := formatWord_poly hq
+    side := fun k => sideWord Sid (q k) k
+    side_poly := sideWord_poly Sid hq
     boot := fun k x => honestBoot Sid k x
     cert := honestCert G sid w fake external (H fake) P
     hboot := honest_hboot G sid w fake external (H fake) P
     bounded := honest_bounded G sid w fake external
     run := fun k t x => honestMachine_run G sid w fake (z := z) (c := c)
-      (side := fun k => formatWord (q k)) (fun k => length_formatWord (q k)) k t x
+      (side := fun k => sideWord Sid (q k) k) (fun _ => rfl) k t x
       (fun cache hc => hpw k sid (nodup_rowList k) (nodup_indexList k) t _ cache hc)
       (joint_allowed (encoding (Sid := Sid) k) sid ∅ (A k) (Z k) k (z k)) (hwrite k) _ }⟩
 

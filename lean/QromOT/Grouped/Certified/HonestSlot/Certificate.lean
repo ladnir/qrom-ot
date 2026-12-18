@@ -9,10 +9,13 @@ against the caller's imports at the concrete instance, from
 * the two programs `P : LazyPrograms Sid (DeviceOperation ⊕ Empty)` (X1p2b, X1p4; closed instance
   `HonestSlotMachine.lazyPrograms` in `FinalAux/Programs.lean`), and
 * **`HonestWords Sid fake`** (explicit hypotheses, word-level facts not yet landed):
-  - `table : TableWords Sid` (X4o's entry pairs, the static normalization; as X4m2's
-    `SenderWords`),
-  - `boot`: the boot state word `stateEnc Sid k (bootState Sid k w)` is uniform polynomial time,
+  - `boot`: the boot state word `stateEnc Sid k (bootState Sid k w)` is uniform polynomial time
+    (no modulus is computed: the boot copies the modulus words of the side word and normalizes
+    the banks, audit 4, fix (b)),
   - `step : StepWords Sid fake`: the live step (clock and lazy cache) on words.
+
+The table words (`tableWords`: X4o's entry pairs) and the static normalization
+(`static_norm_ppt`) are proved.
 
 Results:
 
@@ -43,8 +46,6 @@ open FS.Seeded FS.Growing Direct Gate HonestSlotMachine
 variable (Sid : Type) [Global.Session Sid] in
 /-- **The word-level hypotheses of the certificate** (not yet landed; see the module docstring). -/
 structure HonestWords (fake : Bool) : Prop where
-  /-- X4o's entry pairs and the static normalization. -/
-  table : TableWords Sid
   /-- The boot state word is uniform polynomial time. -/
   boot : ComputableInPolyTime (fun x : ℕ × List Bool => stateEnc Sid x.1 (bootState Sid x.1 x.2))
     (encProd encUnary encBits) encBits
@@ -79,11 +80,11 @@ theorem handle_ppt :
     (branch := fun ch x => step G sid w fake external x.1 (ch, x.2.1.2) x.2.2) htag ?_).of_eq
     fun x => rfl
   rintro ((⟨⟩ | ⟨⟩) | (_ | _))
-  · exact party_ppt G sid w fake external hk hr hs H.table H.step
+  · exact party_ppt G sid w fake external hk hr hs (tableWords Sid) H.step
   · have hcond := bitsHeadDWithInput hr (const false)
     have hr' := bitsDropWithInput hr (const 1)
-    have hyes := net_ppt G sid w fake external hk hr' hs H.table H.step P
-    have hno := control_ppt G sid w fake external (r := fun x => x.2.1.2.drop 1) hk hs H.table
+    have hyes := net_ppt G sid w fake external hk hr' hs (tableWords Sid) H.step P
+    have hno := control_ppt G sid w fake external (r := fun x => x.2.1.2.drop 1) hk hs (tableWords Sid)
     refine (hyes.cond hcond hno).of_eq fun x => ?_
     rcases x with ⟨q, ⟨ch, r⟩, s⟩
     rcases r with _ | ⟨_ | _, t⟩
@@ -91,8 +92,8 @@ theorem handle_ppt :
         rfl).trans (step_routed_control G sid w fake external q [] s rfl).symm
     · rfl
     · rfl
-  · exact eval_ppt G sid w fake external hk hs H.table
-  · exact program_ppt G sid w fake external hk hr hs H.table
+  · exact eval_ppt G sid w fake external hk hs (tableWords Sid)
+  · exact program_ppt G sid w fake external hk hr hs (tableWords Sid)
 
 /-! ### The certificate -/
 
@@ -125,7 +126,7 @@ def honestCert :
       (hsec.prod (const []))).isPPTOn
   handle := handle_ppt G sid w fake external H P
   normalize := norm_ppt (k := fun x : PPTParam 0 × List Bool => x.1.secParam)
-    (by fun_prop) (snd _ _) H.table
+    (by fun_prop) (snd _ _) (tableWords Sid)
   lendCard := imports_card sid external
   growth _ r := growthOf Sid r
   growth_poly := growthOf_poly

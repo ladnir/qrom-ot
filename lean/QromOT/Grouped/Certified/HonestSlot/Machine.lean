@@ -9,14 +9,15 @@ The analogue of X4m1 (`Sender/Machine.lean`) for the both-honest slot. `honestMa
 fake k C` is one machine per security parameter `k` (the corruption set `C : Finset (Fin 0)` of
 the reduction is ignored), with private register `Fin (w.eval k)` (the scratch of the clean gate,
 `honest_scratch`), the ports of `encoding k` (`XL`, `XR`) and state `HonestState Sid k`
-(`MachineAux/State.lean`: seeds, boot patch, programmed cache, tape coins, lazy clock and cache).
+(`MachineAux/State.lean`: stored descriptor banks, boot patch, programmed cache, tape coins, lazy
+clock and cache).
 Its handles are those of X5g's clean book machine `gateHonest` (`cleanBook` of `honestAct`), with
 the tape data moved from the machine into the state:
 
 * classical call `i` (party, control, network): `st.classical fake i`, W8's lazy step
   `val st.table (Lazy.lazyStep st.sender st.first st.receiver.choice st.receiver.matrix fake i
-  (st.clock, st.lazy))` on the table the parties read (`st.table`, the patch over the seeded
-  table); the clock and lazy cache are updated, the rest of the state is kept;
+  (st.clock, st.lazy))` on the table the parties read (`st.table`, the patch over the table of
+  the stored local bank); the clock and lazy cache are updated, the rest of the state is kept;
 * eval: the issue of `compile G (st.param sid)` on the `w.eval k` scratch wires, where
   `st.param sid = viewParam sid (st.view sid) st.rows` (the form of `view_guarded_ppt`);
 * program `(c, ws)`: `CacheList.program c ws st.cache`.
@@ -26,14 +27,16 @@ empty word).
 
 * **`honestMachine_gate`**: booted at `tapeState t ch`, the machine has the run of
   `gateHonest G sid (rowList k) (indexList k) fake t ch (w.eval k)` for every caller and device
-  (`QMachine.run_eq_of_map` along `ofGate`, `table_tapeState`).
-* **`honestMachine_fixedHonest`**: booted from the input word `honestInput (tapeWord t) cw z side x`
-  with `side.length = Q`, the machine has the law of X5t's `fixedHonest … fake t (assembleWord (k,
+  (`QMachine.run_eq_of_map` along `ofGate`, `table_tapeState` by `ofSeeds_table`; the stored banks
+  of `tapeState` are `localBank k t.seed`, `foreignBank k t.foreign`, so the gate parameter is
+  `cacheParam` of the seeds by definition).
+* **`honestMachine_fixedHonest`**: booted from the input word `honestInput (tapeWord t) cw z
+  (sideWord Sid Q k) x`, the machine has the law of X5t's `fixedHonest … fake t (assembleWord (k,
   encProd (cw, x)))`, for every allowed caller within the write budget `limit` when the scratch
   covers the gate's work (`fixedHonest_gate`, `bootState_input`).
-* **`honestMachine_run`**: the same at `slotInput z side c k (tapeWord t) x` with `(side k).length
-  = q k`: verbatim the `run` field of `HonestMachineAt` (hence the `run` hypothesis of
-  `honest_mixture_aux`), given `E.allowed sid ∅` of the caller (`joint_allowed … ∅`).
+* **`honestMachine_run`**: the same at `slotInput z side c k (tapeWord t) x` with `side k =
+  sideWord Sid (q k) k`: verbatim the `run` field of `HonestMachineAt` (hence the `run`
+  hypothesis of `honest_mixture_aux`), given `E.allowed sid ∅` of the caller (`joint_allowed … ∅`).
 
 ## Word lemmas of the classical steps
 
@@ -47,13 +50,13 @@ empty word).
 ## Interface for X5m2 (the certificate)
 
 * `Mach k C := honestMachine G sid w fake k C`, `boot k w := honestBoot Sid k w`,
-  `side k := formatWord (q k)` (`formatWord_poly`), `O k := Fin (w.eval k)` with `w` from
+  `side k := sideWord Sid (q k) k` (`sideWord_poly`), `O k := Fin (w.eval k)` with `w` from
   `honest_scratch` (at `rowList`, `indexList`: `nodup_rowList`, `nodup_indexList`).
 * `run` of `HonestMachineAt`: `honestMachine_run` with `ok := joint_allowed (E k) sid ∅ (A k) (Z k)
   k (z k)` and `hY` from the write budget `limit`.
-* State: `HonestState Sid k`. The codec must encode `m`, `m'` (unary), the seeds
-  (`TapeCode.seedCode k m`, `TapeCode.foreignSeedCode Sid k m'`), the patch (entry words), the cache
-  (session and entry words), the coins (`State.sender k`, `Wire.first k`, the receiver code), the
+* State: `HonestState Sid k`. The codec encodes the two stored banks (plain bank words), the patch
+  (entry words), the cache (session and entry words), the coins (`State.sender k`, `Wire.first k`,
+  the receiver code), the
   clock and the lazy cache (`Option (Response × L)`, `Option Payload`: presence bit and
   `(Wire.response k).prod (bitsCode (label k))`, `flight6`). `HonestState.view`,
   `HonestState.readView` and `HonestState.rows` must be polynomial time in the codec.
@@ -67,9 +70,11 @@ empty word).
   the programs have the same runs as the `pure` words against every oracle). Eval by
   `view_guarded_ppt G sid w` with `f := fun st => st.view sid`, `rows := HonestState.rows`.
 * Boot: `bootState` is total and deterministic (`MachineAux/State.lean`); its parts are
-  `undelimit`/`dropDelimited` projections, the length of the side part (`formatOf`), `readSome
-  (tapeCode …)`, `challengeOf`, `assembleWord`, `honestPatch` over `rowList`, `indexList`, and the
-  explicit default `SimState.tapeDefault` (all-zero word).
+  `undelimit`/`dropDelimited` projections, the tape format and the modulus words of the side word
+  (`formatOf`, `localModsOf`, `foreignModsOf`: copied, never computed), `readSome (tapeCode …)`,
+  `challengeOf`, `assembleWord`, `honestPatch` over `rowList`, `indexList`, the bank
+  normalization `normBanks` (`normBanks_ppt`), and the explicit defaults `SimState.tapeDefault`
+  (all-zero word), `defaultLoc`, `defaultFor` (zero modulus words, `defaultBanks_ppt`).
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
@@ -266,8 +271,7 @@ theorem honestMachine_gate (t : HonestTape Sid k Q) (ch : Switch.Challenge (shap
 test**, for every allowed caller programming at most `limit` cells when the `w.eval k` scratch
 wires cover the gate's work at every cache of at most `limit` cells (`honest_scratch`) and the side
 word carries the tape format `Q`. -/
-theorem honestMachine_fixedHonest (t : HonestTape Sid k Q) (cw z side x : List Bool)
-    (hside : side.length = Q) {limit : ℕ}
+theorem honestMachine_fixedHonest (t : HonestTape Sid k Q) (cw z x : List Bool) {limit : ℕ}
     (hs : ∀ cache : CacheList (shape k) Sid, cache.length ≤ limit →
       G.work (cacheParam k sid t.seed t.foreign (honestPatch (rowList k) (indexList k) t
         (challengeOf k (assembleWord (k, encProd encBits encBits (cw, x)))))
@@ -276,12 +280,12 @@ theorem honestMachine_fixedHonest (t : HonestTape Sid k Q) (cw z side x : List B
     (ok : (encoding (Sid := Sid) k).allowed sid ∅ Y)
     (hY : OracleComp.IsCostBounded (portCost writePrice) Y limit) (ρ : Encoding.Device W Ref) :
     ({honestMachine G sid w fake k ∅ with
-        init := honestBoot Sid k (honestInput (tapeWord Sid k Q t) cw z side x)} :
+        init := honestBoot Sid k (honestInput (tapeWord Sid k Q t) cw z (sideWord Sid Q k) x)} :
         QMachine _ _ _ _ _).run Y ρ =
       fixedHonest (encoding (Sid := Sid) k) sid Y ρ fake t
         (assembleWord (k, encProd encBits encBits (cw, x))) := by
   rw [fixedHonest_gate G sid (mem_rowList k) (mem_indexList k) fake t _ hs ok hY ρ, honestBoot,
-    bootState_input t cw z side x hside]
+    bootState_input t cw z x]
   exact honestMachine_gate G sid w fake t _ Y ρ
 
 omit [Session Sid] [DecidableEq Sid] in
@@ -290,10 +294,11 @@ theorem slotInput_eq (z side : ℕ → List Bool) (c : ∀ k, Context k) (k : �
     slotInput z side c k τ x = honestInput τ (contextWord k (c k)) (z k) (side k) x := rfl
 
 /-- **X5m1 in the form of `HonestMachineAt.run`**: booted from `slotInput z side c k (tapeWord t)
-x` with a side word of the tape format, the machine has the law of `fixedHonest` at the challenge
-word of `honest_mixture_aux`. -/
+x` with the side word `sideWord Sid (q k) k` (tape format and true modulus words), the machine has
+the law of `fixedHonest` at the challenge word of `honest_mixture_aux`. -/
 theorem honestMachine_run {z side : ℕ → List Bool} {c : ∀ k, Context k} {q : ℕ → ℕ}
-    (hside : ∀ k, (side k).length = q k) (k : ℕ) (t : HonestTape Sid k (q k)) (x : List Bool)
+    (hside : ∀ k, side k = sideWord Sid (q k) k) (k : ℕ) (t : HonestTape Sid k (q k))
+    (x : List Bool)
     {limit : ℕ}
     (hs : ∀ cache : CacheList (shape k) Sid, cache.length ≤ limit →
       G.work (cacheParam k sid t.seed t.foreign (honestPatch (rowList k) (indexList k) t
@@ -306,8 +311,9 @@ theorem honestMachine_run {z side : ℕ → List Bool} {c : ∀ k, Context k} {q
         init := honestBoot Sid k (slotInput z side c k (tapeWord Sid k (q k) t) x)} :
         QMachine _ _ _ _ _).run Y ρ =
       fixedHonest (encoding (Sid := Sid) k) sid Y ρ fake t
-        (assembleWord (k, encProd encBits encBits (contextWord k (c k), x))) :=
-  honestMachine_fixedHonest G sid w fake t _ _ _ x (hside k) hs ok hY ρ
+        (assembleWord (k, encProd encBits encBits (contextWord k (c k), x))) := by
+  rw [slotInput_eq, hside k]
+  exact honestMachine_fixedHonest G sid w fake t _ _ x hs ok hY ρ
 
 end Run
 
