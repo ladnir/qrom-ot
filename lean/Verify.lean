@@ -27,8 +27,12 @@ open QromOT.BatchOT QromOT.BatchOT.Global QromOT.BatchOT.FS.Growing
 
 #check @RegevInstance.gaussian_global_ot
 #check @QromOT.regev_realizes_ot
+#check @QromOT.BatchOT.Grouped.Lattice.FourWay.gaussian_global_four_way_ot
+#check @QromOT.regev_realizes_four_way_ot
 #print axioms RegevInstance.gaussian_global_ot
 #print axioms QromOT.regev_realizes_ot
+#print axioms QromOT.BatchOT.Grouped.Lattice.FourWay.gaussian_global_four_way_ot
+#print axioms QromOT.regev_realizes_four_way_ot
 #print axioms Regev.sampled_of_gaussian_lwe
 #print axioms RegevRate.rates
 #print axioms RegevInstance.publicWords
@@ -44,6 +48,10 @@ local instance (w : ℕ) : Session (BitString w) where
 #check fun (w : ℕ) (sid : BitString w)
   (hard : QuantumAdviceDecisionLWE n samples width Regev.gaussianNoise) =>
     QromOT.regev_realizes_ot sid hard
+
+#check fun (w : ℕ) (sid : BitString w)
+  (hard : QuantumAdviceDecisionLWE n samples width Regev.gaussianNoise) =>
+    QromOT.regev_realizes_four_way_ot sid hard
 end
 
 -- Grouped reductions on the authenticated global oracle

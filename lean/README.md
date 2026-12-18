@@ -7,6 +7,8 @@ import QromOT
 
 #check @QromOT.regev_realizes_ot
 #print axioms QromOT.regev_realizes_ot
+#check @QromOT.regev_realizes_four_way_ot
+#print axioms QromOT.regev_realizes_four_way_ot
 ```
 
 For security parameter `k`, the theorem covers `k + 1` chosen transfers of
@@ -15,6 +17,13 @@ quantum algorithms with independent quantum advice. It gives an honest-party
 QPT certificate and CSLib's `Computational.Global.EmulatesOn` for the real
 batch protocol and the wrapped ideal OT. The wrapper forwards programming
 requests with the ideal functionality's authenticated session identity.
+
+`QromOT.regev_realizes_four_way_ot` gives the same two conclusions for the
+grouped four-way protocol on the same control interface, under the same
+assumption. Its [statement](QromOT/Grouped/Certified/Theorem.lean) is about the
+elementary real family `realL`, the lowered `(encoding k).real`, just as the binary
+theorem is about `CertifiedRealExec.lowerProtocol`. Its execution law equals
+that of the unlowered protocol (`run_realL`).
 
 ## Reading the proof
 
