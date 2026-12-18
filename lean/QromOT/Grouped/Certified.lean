@@ -1,0 +1,9 @@
+import QromOT.Grouped.Certified.Theorem
+
+/-!
+# Certified four-way OT
+
+Work in progress toward `QromOT.regev_realizes_four_way_ot`: an honest-party QPT certificate
+and CSLib `Computational.Global.EmulatesOn` for the grouped four-way protocol. See
+`FOUR-WAY-QPT.md` (handoff) and `FOUR-WAY-AUDIT.md` (audit and work plan).
+-/
