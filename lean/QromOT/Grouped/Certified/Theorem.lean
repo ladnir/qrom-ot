@@ -12,7 +12,9 @@ import QromOT.Grouped.Certified.Assembly.Caps
 
 `gaussian_global_four_way_ot` is `emulates_of_testsL` at the concrete encoding and ports, with
 the honest certificate (`honest_certificateL`), the controller certificate and its state bound
-(`controller_certificateL`, `controller_boundedL`), the slot reductions (`slots_reduce`), the
+(`controller_certificateL`, `controller_boundedL`), the slot reductions (`slots_reduce`, at the
+concrete instance with the control cap `hcap`, `control`; its leaves reduce to the machine
+obligations `sender_machine` and `honest_machine`), the
 port facts (`setup_*`, `Wire.party_*`) and the reply caps of `Assembly/Caps.lean`.
 
 Both theorems are about the elementary real family `realL` (`Lowered.lean`), exactly as the
@@ -61,7 +63,7 @@ theorem gaussian_global_four_way_ot
     (exports_fit sid external control) (imports_fit sid external)
     (controller_certificateL sid external) setup_cardCost capP fitsP size hsize bounded
     (fun A hA C Z hZ z hz i =>
-      slots_reduce encoding sid setupPort external partyPort rawReal routedReal A hA C Z hZ z hz i)
+      slots_reduce sid external hcap control A hA C Z hZ z hz i)
 
 open Global.RegevInstance (ControlLend control) in
 /-- Public theorem on the same concrete control interface as the binary theorem. As there, the
