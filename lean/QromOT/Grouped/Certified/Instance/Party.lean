@@ -1,6 +1,11 @@
 import QromOT.Grouped.Certified.Family
+import QromOT.Grouped.Certified.Codes.WireParty
 
-/-! # W4: party-port word presentation (STUB) -/
+/-! # W4: party-port word presentation
+
+The party port is the W2b presentation `Wire.party` (binary party codecs at the four-way
+parameters; nothing is lent). Its normalization and lend card are `Wire.party_norm` and
+`Wire.party_card`; its replies have width `2 + n k * n k` (`Wire.party_reply_le`). -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 1600000
@@ -12,8 +17,8 @@ open QromOT.BatchOTq QromOT.BatchOT.Grouped.Shape QromOT.BatchOT.Grouped.Shape.E
 open FS.Growing FS.Growing.Regev Certified
 open scoped Classical
 
-variable {Sid : Type} [Global.Session Sid] [DecidableEq Sid] (sid : Sid)
+def partyPort : PartyPort := Wire.party
 
-def partyPort : PartyPort := sorry
+theorem partyPort_eq : partyPort = Wire.party := rfl
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay

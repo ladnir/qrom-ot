@@ -4,8 +4,16 @@ import QromOT.Grouped.Certified.Instance.Setup
 import QromOT.Grouped.Certified.Instance.Party
 import QromOT.Grouped.Certified.Instance.RealNet
 import QromOT.Grouped.Certified.Instance.IdealNet
+import QromOT.Grouped.Certified.Honest.Main
+import QromOT.Grouped.Certified.Controller.Main
+import QromOT.Grouped.Certified.Assembly.Caps
 
-/-! # Four-way public theorems (F: final assembly; currently STUB) -/
+/-! # Four-way public theorems (F: final assembly)
+
+`gaussian_global_four_way_ot` is `emulates_of_tests` at the concrete encoding and ports, with
+the honest certificate (`honest_certificate`), the controller certificate and its state bound
+(`controller_certificate`, `controller_bounded`), the slot reductions (`slots_reduce`), the
+port facts (`setup_*`, `Wire.party_*`) and the reply caps of `Assembly/Caps.lean`. -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 1600000
@@ -35,7 +43,16 @@ theorem gaussian_global_four_way_ot
       (source encoding sid setupPort (LA := LA) external partyPort rawReal routedReal)
       (target encoding sid setupPort (LA := LA) external partyPort rawIdeal routedIdeal)
       (real encoding sid setupPort (LA := LA) external partyPort)
-      (ideal encoding sid setupPort (LA := LA) external partyPort) := sorry
+      (ideal encoding sid setupPort (LA := LA) external partyPort) := by
+  refine ⟨honest_certificate sid external, ?_⟩
+  obtain ⟨size, hsize, bounded⟩ := controller_bounded sid external
+  obtain ⟨capP, fitsP⟩ := routed_fit (Sid := Sid) external
+  exact emulates_of_tests encoding sid setupPort external partyPort rawReal rawIdeal routedReal
+    routedIdeal hard Wire.party_norm setup_norm Wire.party_card setup_card (commonCap_poly hcap)
+    (exports_fit sid external control) (imports_fit sid external)
+    (controller_certificate sid external) setup_cardCost capP fitsP size hsize bounded
+    (fun A hA C Z hZ z hz i =>
+      slots_reduce encoding sid setupPort external partyPort rawReal routedReal A hA C Z hZ z hz i)
 
 open Global.RegevInstance (ControlLend control) in
 /-- Public theorem on the same concrete control interface as the binary theorem. -/
