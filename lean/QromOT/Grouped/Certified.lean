@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Context
+import QromOT.Grouped.Certified.Seeded.ForeignPoly
 import QromOT.Grouped.Certified.Seeded.HonestDegree
 import QromOT.Grouped.Certified.Codes.SimEntry
 import QromOT.Grouped.Certified.Codes.SimIdeal
