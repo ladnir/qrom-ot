@@ -39,7 +39,7 @@ def tailProg {k : ℕ} (r : (shape k).Receiver) (R : (shape k).Response) (ρ : (
     (v : (batch k).TweakVal) (A : (batch k).CheckVal)
     (y : (shape k).G → (shape k).I → (batch k).L) :
     (shape k).Code (Option ((batch k).Row → (batch k).L)) :=
-  Reads.gather (fun j : (batch k).Check => Reads.fetch (shape k) .tag
+  Reads.gather (shape k).enumCheck (fun j : (batch k).Check => Reads.fetch (shape k) .tag
       (R.1.1, ρ, j, (batch k).π (zOf A (xOf r y v) j), zOf A (xOf r y v) j)) >>= fun expected =>
     pure (verdict R (xOf r y v) A expected)
 
@@ -47,7 +47,7 @@ def tailProg {k : ℕ} (r : (shape k).Receiver) (R : (shape k).Response) (ρ : (
 def coreProg {k : ℕ} (r : (shape k).Receiver) (R : (shape k).Response) (ρ : (batch k).Seed)
     (v : (batch k).TweakVal) (A : (batch k).CheckVal) (DU : (batch k).SharedPub) :
     (shape k).Code (Option ((batch k).Row → (batch k).L)) :=
-  Reads.gather (Reads.decrypt r R.1 DU) >>= fun y => tailProg r R ρ v A y
+  Reads.gather (shape k).enumG (Reads.decrypt r R.1 DU) >>= fun y => tailProg r R ρ v A y
 
 theorem NoSample.tailProg {k : ℕ} (r : (shape k).Receiver) (R : (shape k).Response)
     (ρ : (batch k).Seed) (v : (batch k).TweakVal) (A : (batch k).CheckVal)

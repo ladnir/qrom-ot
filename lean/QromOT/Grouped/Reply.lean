@@ -57,7 +57,7 @@ theorem reply_returns (T : S.Table) (s : S.Sender) (k : S.First) :
   exact done T _
 
 def payload (s : S.Sender) (M : P.Pairs) (δ : P.L) (u : Correction P) : S.Code (Payload P) := do
-  let masks ← gather (Equiv.refl (Fin P.n)) fun j => gather bitEnum fun b =>
+  let masks ← gather (enumFin P.n) fun j => gather bitEnum fun b =>
     fetch S .output (s.finalSalt,j,b + u.2 j,lam P.π δ (b + u.2 j) (mix (P.outRow u.1 j) s.base))
   return (s.finalSalt, fun j b => M j b + masks j b)
 

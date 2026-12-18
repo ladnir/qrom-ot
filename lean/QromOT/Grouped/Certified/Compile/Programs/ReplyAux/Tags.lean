@@ -10,7 +10,7 @@ tweak answer `v` and the check answer `A` in hand,
 
 ```
 let δ := s.difference.val + P.tweak v
-let tags ← gather fun j => gather fun b =>
+let tags ← gather S.enumCheck fun j => gather bitEnum fun b =>
   fetch S .tag (s.salt, ρ, j, b, lam P.π δ b (mix (P.column A j) s.base))
 return ((L, tags), δ)
 ```

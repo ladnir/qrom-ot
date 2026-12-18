@@ -67,8 +67,11 @@ theorem gather_eq_vector {ι : Type} {m : ℕ} (e : ι ≃ Fin m) (f : ι → S.
   rw [map_eq_bind_pure_comp]
   rfl
 
-/-- The enumeration of a bit in `ZMod 2`. -/
-def bitEnum : ZMod 2 ≃ Fin 2 := Equiv.refl _
+/-- The index order of `Fin m` (the same map as the compiler's `finEnum m`). -/
+def enumFin (m : ℕ) : Fin m ≃ Fin (Fintype.card (Fin m)) := finCongr (Fintype.card_fin m).symm
+
+/-- The order of a bit in `ZMod 2 = Fin 2` (the compiler's `finEnum 2`). -/
+def bitEnum : ZMod 2 ≃ Fin (Fintype.card (ZMod 2)) := finCongr (ZMod.card 2).symm
 
 theorem gather_returns {ι : Type} {m : ℕ} {e : ι ≃ Fin m} (T : S.Table) (f : ι → S.Code α)
     (v : ι → α) (h : ∀ i, Returns T (f i) (v i)) : Returns T (gather e f) v := by

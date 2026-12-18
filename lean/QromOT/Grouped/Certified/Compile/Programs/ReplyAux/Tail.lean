@@ -145,7 +145,7 @@ theorem card_check_ppt :
 /-- **The tag reads, compiled.** -/
 def tags :
     Compiled F (fun a => tagsCode (κ a))
-      (fun a => Reads.gather fun j => Reads.gather fun b =>
+      (fun a => Reads.gather (shape (κ a)).enumCheck fun j => Reads.gather Reads.bitEnum fun b =>
         tagRead (κ a) (s a) (ρ a) (A a) (tagDelta (κ a) (s a) (v a)) j b) :=
   Compiled.gather₂ F (ι := fun a => (batch (κ a)).Check) (ι' := fun _ => ZMod 2)
     (card_check_ppt hκ) (ComputableInPolyTime.const _)
@@ -171,7 +171,7 @@ def tail (L : (a : α) → (shape (κ a)).Body)
     Compiled F (fun a => (Wire.response (κ a)).prod (bitsCode (label (κ a))))
       (fun a => do
         let δ := tagDelta (κ a) (s a) (v a)
-        let tags ← Reads.gather fun j => Reads.gather fun b =>
+        let tags ← Reads.gather (shape (κ a)).enumCheck fun j => Reads.gather Reads.bitEnum fun b =>
           tagRead (κ a) (s a) (ρ a) (A a) δ j b
         return ((L a, tags), δ)) :=
   Compiled.ofEq F

@@ -59,7 +59,7 @@ theorem check_returns (T : S.Table) (r : S.Receiver) (d : BitVec P.wb) (R : S.Re
   exact done T _
 
 def finish (r : S.Receiver) (σ : P.Choice) (x : P.Row → P.L) (Y : Payload P) : S.Code P.Output := do
-  let masks ← gather (Equiv.refl (Fin P.n)) fun j => fetch S .output (Y.1,j,σ j + (correct r σ x).2 j,
+  let masks ← gather (enumFin P.n) fun j => fetch S .output (Y.1,j,σ j + (correct r σ x).2 j,
     mix (P.outRow r.matrix j) x)
   return fun j => Y.2 j (σ j) + masks j
 

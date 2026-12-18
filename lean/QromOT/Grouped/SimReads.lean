@@ -14,7 +14,7 @@ variable (s : S.Sender) (k : S.First) (h : BitVec P.wb) (noise : P.Check → ZMo
   (u : Correction P) (mask : Hidden.Masks P)
 
 def selectedPayload (v : P.Output) : S.Code (Payload P) := do
-  let hashes ← gather (Equiv.refl (Fin P.n)) fun j =>
+  let hashes ← gather (enumFin P.n) fun j =>
     let y := Hidden.z s u j
     fetch S .output (s.finalSalt,j,P.π y,y)
   return (s.finalSalt,fun j b => if b = recover s u j then v j + hashes j else mask j)
@@ -37,7 +37,7 @@ theorem publicKeys_returns : Returns T (publicKeys K)
   exact (gather_returns T _ _ (fun i => fetched T .matrix i)).bind (done T _)
 
 def unmask (x : S.G × S.I → P.L) (δ : P.L) (Y : Payload P) : S.Code P.Pairs := do
-  let hash ← gather (Equiv.refl (Fin P.n)) fun j => gather bitEnum fun b =>
+  let hash ← gather (enumFin P.n) fun j => gather bitEnum fun b =>
     fetch S .output (Y.1,j,b + u.2 j,
       lam P.π δ (b + u.2 j) (mix (P.outRow u.1 j ∘ S.coord) x))
   return fun j b => Y.2 j b + hash j b

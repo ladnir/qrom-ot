@@ -3,17 +3,17 @@ import QromOT.Grouped.Certified.Codes.AddressInput
 
 /-! # X1g: the gather combinator of the compiler and the order hypotheses
 
-`Reads.gather f` reads `f x` for every `x : ι` in the order of `Fintype.equivFin ι`, which is
-`Trunc.out` and so not computable by a uniform word program. A word program can only follow a
-*chosen* enumeration `e : ι ≃ Fin (card ι)`. The bridge is the hypothesis on the fetcher
+Since D0, `Reads.gather e f` reads `f x` for every `x : ι` in the order of its own enumeration
+`e : ι ≃ Fin m` (`Reads.gather_eq_vector`). The hypothesis on the fetcher
 
-* `Fetcher.GathersAt F e`: under `F`, a `gather` of coin-free codes (`NoSample`) has the same
-  typed law as the `Reads.vector` read in the order of `e`, re-indexed along `e`.
+* `Fetcher.GathersAt F e`: under `F`, a `gather` along `e` has the same typed law as the
+  `Reads.vector` read in the order of `e`, re-indexed along `e`
 
-For a classical table fetcher (`typed a x = pure (T a x)`) the order is not observable, and
-`Fetcher.gathersAt_table` proves `GathersAt` for **every** `e` (no D0). The coherent fetchers
-(`honestFetch`, `simFetch`) obtain it from D0 (package X1g′). The compiled programs (X1p, X1n,
-X1s) take it as the argument `hF : F.Orders`, the bundle of the two canonical orders:
+therefore holds for **every** fetcher (`Fetcher.gathersAt`, `Fetcher.orders`); it is kept as an
+argument so that the compiled programs need not change. The orders of `shape k` are
+`(shape k).enumG = groupEnum k`, `enumCheck = checkEnum k`, `Reads.enumFin P.n`, `Reads.bitEnum`
+(all the map `finEnum`) and `enumA = digitEnum`. The compiled programs (X1p, X1n, X1s) take
+`hF : F.Orders`, the bundle of the two canonical orders:
 
 * `Fetcher.Orders.fin m : F.GathersAt (finEnum m)` for every `Fin m` index (`G = Fin (n k)`,
   `Check = Fin (count k)`, `Fin P.n`, `I = Fin 2`, `ZMod 2 = Fin 2`);
@@ -22,7 +22,9 @@ X1s) take it as the argument `hF : F.Orders`, the bundle of the two canonical or
 Interface (FOUR-WAY-PLAN3.md §2.1, `audit/a3/Gather.lean`, statements unchanged): `NoSample`
 (with `pure`, `bind`, `get`, `vector`, `gather`), `Fetcher.interp_table`, `returns_unique`,
 `Fetcher.GathersAt`, `Fetcher.gathersAt_table`, `Fetcher.GathersAt.comap`, `Compiled.gather`,
-`finEnum`, `digitEnum`, `Fetcher.Orders`, `Fetcher.orders_table`, `Fetcher.Orders.comap`.
+`finEnum`, `digitEnum`, `Fetcher.Orders`, `Fetcher.orders_table`, `Fetcher.Orders.comap`
+(`Reads.gather` now carries the enumeration `e a`). Added with D0: `Fetcher.gathersAt`,
+`Fetcher.orders`, `digitEnum_eq`.
 Added for X1g: `NoSample.fetch`, `NoSample.map`, `Compiled.gatherOf` (polynomial width bound),
 the nested `Compiled.gather₂`, and the usage examples at the end. The table-fetcher instances
 `tableFetch_gathers`, `tableFetch_orders` are in `Compile/GatherAux/Table.lean`, so that the
@@ -92,8 +94,8 @@ theorem NoSample.vector {P : Params} {S : Shape P} {β : Type} :
   | n + 1, f, h => (h 0).bind fun _ =>
       (NoSample.vector n (fun j => f j.succ) fun _ => h _).bind fun _ => NoSample.pure _
 
-theorem NoSample.gather {P : Params} {S : Shape P} {β ι : Type} [Fintype ι] (f : ι → S.Code β)
-    (h : ∀ x, NoSample (f x)) : NoSample (Reads.gather f) :=
+theorem NoSample.gather {P : Params} {S : Shape P} {β ι : Type} {m : ℕ} {e : ι ≃ Fin m}
+    (f : ι → S.Code β) (h : ∀ x, NoSample (f x)) : NoSample (Reads.gather e f) :=
   (NoSample.vector _ _ fun _ => h _).bind fun _ => NoSample.pure _
 
 variable {Op : Type} [DecidableEq Op] {α : Type} {i : α ↪ List Bool} {κ : α → ℕ}
@@ -131,34 +133,30 @@ theorem returns_unique {P : Params} {S : Shape P} {β : Type} {T : S.Table} {p :
 
 /-! ### The order hypothesis -/
 
-/-- **The interface between the compiled programs and D0.** The fetcher reads a `gather` of
-coin-free codes in the order of the given enumeration: its typed law is that of the
-`Reads.vector` read along `e.symm`, re-indexed along `e`. -/
+/-- **The interface between the compiled programs and D0.** The fetcher reads a `gather` along
+`e` as the `Reads.vector` read along `e.symm`, re-indexed along `e`. Since D0 (`Reads.gather e f`
+carries its enumeration, `Reads.gather_eq_vector`) this holds for every fetcher
+(`Fetcher.gathersAt`); the name is kept for the compiled programs. -/
 def Fetcher.GathersAt (F : Fetcher Op i κ) {ι : Type} [Fintype ι] (e : ι ≃ Fin (Fintype.card ι)) :
     Prop :=
   ∀ (a : α) {β : Type} (f : ι → (shape (κ a)).Code β), (∀ x, NoSample (f x)) →
-    F.interp a (Reads.gather f) =
+    F.interp a (Reads.gather e f) =
       (fun v : Fin (Fintype.card ι) → β => v ∘ e) <$>
         F.interp a (Reads.vector (Fintype.card ι) fun j => f (e.symm j))
 
-/-- **A1 (D0-free): a classical table fetcher gathers in every order.** -/
-theorem Fetcher.gathersAt_table (F : Fetcher Op i κ) (T : (a : α) → (shape (κ a)).Table)
-    (hT : ∀ a x, F.typed a x = Pure.pure (T a x)) {ι : Type} [Fintype ι]
+/-- **D0: every fetcher gathers in the order of the gather's own enumeration.** -/
+theorem Fetcher.gathersAt (F : Fetcher Op i κ) {ι : Type} [Fintype ι]
     (e : ι ≃ Fin (Fintype.card ι)) : F.GathersAt e := by
-  intro a β f hf
-  obtain ⟨u, hu, ru⟩ := F.interp_table T hT a _ (NoSample.gather f hf)
-  obtain ⟨w, hw, rw'⟩ := F.interp_table T hT a _
-    (NoSample.vector _ (fun j => f (e.symm j)) fun _ => hf _)
-  have hval : ∀ x, ∃ v, Reads.Returns (T a) (f x) v := fun x =>
-    let ⟨v, _, r⟩ := F.interp_table T hT a _ (hf x); ⟨v, r⟩
-  choose val hval using hval
-  have h1 := returns_unique ru (Reads.gather_returns (T a) f val hval)
-  have h2 := returns_unique rw' (Reads.vector_returns (T a) _ _ (fun j => val (e.symm j))
-    fun j => hval _)
-  rw [hu, hw, map_pure, h1, h2]
-  congr 1
-  funext x
-  simp
+  intro a β f _
+  rw [Reads.gather_eq_vector]
+  exact interp_map F a _ _
+
+/-- **A1: a classical table fetcher gathers in every order** (a special case of
+`Fetcher.gathersAt`). -/
+theorem Fetcher.gathersAt_table (F : Fetcher Op i κ) (T : (a : α) → (shape (κ a)).Table)
+    (_hT : ∀ a x, F.typed a x = Pure.pure (T a x)) {ι : Type} [Fintype ι]
+    (e : ι ≃ Fin (Fintype.card ι)) : F.GathersAt e :=
+  F.gathersAt e
 
 /-- `GathersAt` is stable under reindexing. -/
 theorem Fetcher.GathersAt.comap {F : Fetcher Op i κ} {ι : Type} [Fintype ι]
@@ -182,7 +180,7 @@ def Compiled.gatherOf (F : Fetcher Op i κ) {ι : α → Type} [∀ a, Fintype (
     Compiled F
       (fun a => ((code a).pi (Fintype.card (ι a))).transfer
         (Equiv.arrowCongr (e a) (Equiv.refl (Y a))))
-      (fun a => Reads.gather (p a)) where
+      (fun a => Reads.gather (e a) (p a)) where
   run := (Compiled.vectorOf F code (fun a => Fintype.card (ι a)) hm hw p' body).run
   ppt := (Compiled.vectorOf F code (fun a => Fintype.card (ι a)) hm hw p' body).ppt
   exact a := by
@@ -214,7 +212,7 @@ def Compiled.gather (F : Fetcher Op i κ) {ι : α → Type} [∀ a, Fintype (ι
     Compiled F
       (fun a => ((code a).pi (Fintype.card (ι a))).transfer
         (Equiv.arrowCongr (e a) (Equiv.refl (Y a))))
-      (fun a => Reads.gather (p a)) :=
+      (fun a => Reads.gather (e a) (p a)) :=
   Compiled.gatherOf F hm e hF code width.polyBounded p hp p' hp' body
 
 /-- **A gather of gathers**, compiled from a body over the index extended by both positions
@@ -241,18 +239,18 @@ def Compiled.gather₂ (F : Fetcher Op i κ) {ι ι' : α → Type} [∀ a, Fint
       (fun a => ((((code a).pi (Fintype.card (ι' a))).transfer
           (Equiv.arrowCongr (e' a) (Equiv.refl (Y a)))).pi (Fintype.card (ι a))).transfer
         (Equiv.arrowCongr (e a) (Equiv.refl (ι' a → Y a))))
-      (fun a => Reads.gather fun x => Reads.gather fun x' => p a x x') :=
+      (fun a => Reads.gather (e a) fun x => Reads.gather (e' a) fun x' => p a x x') :=
   Compiled.gatherOf F hm e hF
     (fun a => ((code a).pi (Fintype.card (ι' a))).transfer
       (Equiv.arrowCongr (e' a) (Equiv.refl (Y a))))
     (hn.polyBounded.mul width.polyBounded)
-    (fun a x => Reads.gather fun x' => p a x x')
+    (fun a x => Reads.gather (e' a) fun x' => p a x x')
     (fun a x => NoSample.gather _ fun x' => by
       have h := hp a ((e a) x) ((e' a) x')
       rwa [hp', Equiv.symm_apply_apply, Equiv.symm_apply_apply] at h)
-    (fun a j => Reads.gather fun x' => p' a j ((e' a) x'))
+    (fun a j => Reads.gather (e' a) fun x' => p' a j ((e' a) x'))
     (fun a j => by
-      refine congrArg Reads.gather (funext fun x' => ?_)
+      refine congrArg (Reads.gather (e' a)) (funext fun x' => ?_)
       rw [hp', Equiv.symm_apply_apply])
     (Compiled.gather (F.comap (encProd i encUnary) Prod.fst (ComputableInPolyTime.fst i encUnary))
       (ι := fun b => ι' b.1) (hn.comp (ComputableInPolyTime.fst i encUnary))
@@ -266,25 +264,36 @@ def Compiled.gather₂ (F : Fetcher Op i κ) {ι ι' : α → Type} [∀ a, Fint
 
 /-! ### The canonical enumerations and the order bundle -/
 
-/-- The identity enumeration of `Fin m` (the one `Wire.fields k .checks` already uses). -/
+/-- The identity enumeration of `Fin m` (the one `Wire.fields k .checks` already uses). It is
+the D0 order of every `Fin m` gather: `Reads.enumFin m`, `groupEnum k`, `checkEnum k` and
+`Reads.bitEnum` are this map. -/
 def finEnum (m : ℕ) : Fin m ≃ Fin (Fintype.card (Fin m)) := finCongr (Fintype.card_fin m).symm
 
-/-- The base-two enumeration of the four branches (`digitEquiv`, X1k3/W2b). -/
-def digitEnum : Layout.Digit ≃ Fin (Fintype.card Layout.Digit) :=
-  digitEquiv.trans (finCongr (by simp [Layout.Digit]))
+/-- The base-two enumeration of the four branches (`digitEquiv`, X1k3/W2b): the D0 branch order
+`QromOT.BatchOT.Grouped.digitEnum = (shape k).enumA`. -/
+abbrev digitEnum : Layout.Digit ≃ Fin (Fintype.card Layout.Digit) :=
+  _root_.QromOT.BatchOT.Grouped.digitEnum
+
+theorem digitEnum_eq : digitEnum = digitEquiv.trans (finCongr (by simp [Layout.Digit])) := by
+  ext a
+  rfl
 
 /-- **The order hypotheses of the compiled programs**: the fetcher gathers over every index type
 of `shape k` in the canonical order. `G = Fin (n k)`, `Check = Fin (count k)`, `Fin P.n`,
 `I = Fin 2` and `ZMod 2 = Fin 2` are all `finEnum`; `A = Digit` is `digitEnum`.
 
 Every compiled program takes `hF : F.Orders` and passes `fun a => hF.fin _` (or
-`fun _ => hF.digit`) to `Compiled.gather`. Sources: `Fetcher.orders_table` for a classical table
-fetcher (`tableFetch_orders`, X4/X5), D0 for the coherent fetchers (X1g′). -/
+`fun _ => hF.digit`) to `Compiled.gather`. Since D0 every fetcher has them (`Fetcher.orders`);
+`Fetcher.orders_table` (`tableFetch_orders`, X4/X5) is the special case of a table fetcher. -/
 structure Fetcher.Orders (F : Fetcher Op i κ) : Prop where
   fin : ∀ m, F.GathersAt (finEnum m)
   digit : F.GathersAt digitEnum
 
-/-- A1: every classical table fetcher has the orders, without D0. -/
+/-- **D0: every fetcher has the orders.** -/
+theorem Fetcher.orders (F : Fetcher Op i κ) : F.Orders :=
+  ⟨fun _ => F.gathersAt _, F.gathersAt _⟩
+
+/-- A1: every classical table fetcher has the orders (a special case of `Fetcher.orders`). -/
 theorem Fetcher.orders_table (F : Fetcher Op i κ) (T : (a : α) → (shape (κ a)).Table)
     (hT : ∀ a x, F.typed a x = Pure.pure (T a x)) : F.Orders :=
   ⟨fun _ => F.gathersAt_table T hT _, F.gathersAt_table T hT _⟩
@@ -309,7 +318,7 @@ example (n : ℕ) (m : α → ℕ) (hm : ComputableInPolyTime m i encUnary)
     Compiled F
       (fun a => ((BitCode.bits n).pi (Fintype.card (Fin (m a)))).transfer
         (Equiv.arrowCongr (finEnum (m a)) (Equiv.refl _)))
-      (fun a => Reads.gather fun j : Fin (m a) => pure (x a j)) :=
+      (fun a => Reads.gather (finEnum (m a)) fun j : Fin (m a) => pure (x a j)) :=
   Compiled.gather F (by simpa only [Fintype.card_fin] using hm) (fun a => finEnum (m a))
     (fun a => hF.fin (m a)) (fun _ => BitCode.bits n) (ComputableInPolyTime.const _)
     (fun a j => pure (x a j)) (fun _ _ => NoSample.pure _) (fun a j => pure (x a j))
@@ -324,7 +333,7 @@ example (n : ℕ) (x : α → ℕ → (Fin n → Bool))
     Compiled F
       (fun _ => ((BitCode.bits n).pi (Fintype.card Layout.Digit)).transfer
         (Equiv.arrowCongr digitEnum (Equiv.refl _)))
-      (fun a => Reads.gather fun t : Layout.Digit => pure (x a (digitEnum t))) :=
+      (fun a => Reads.gather digitEnum fun t : Layout.Digit => pure (x a (digitEnum t))) :=
   Compiled.gather F (ComputableInPolyTime.const _) (fun _ => digitEnum) (fun _ => hF.digit)
     (fun _ => BitCode.bits n) (ComputableInPolyTime.const _)
     (fun a t => pure (x a (digitEnum t))) (fun _ _ => NoSample.pure _) (fun a j => pure (x a j))
