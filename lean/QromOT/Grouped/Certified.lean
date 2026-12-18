@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Sender.Machine
 import QromOT.Grouped.Certified.Controller.Codec
 import QromOT.Grouped.Certified.Controller.Mail
 import QromOT.Grouped.Certified.Sender.Assembly
