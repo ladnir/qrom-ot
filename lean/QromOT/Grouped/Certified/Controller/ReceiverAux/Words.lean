@@ -67,11 +67,30 @@ def isKeys (m : Sim.Memory (shape k)) : Bool :=
 def isCorr (m : Sim.Memory (shape k)) : Bool :=
   decide (stageIndex m.stage = 1) && m.fromReceiver.any (fun y => decide (msgIx y = 2))
 
-/-- The keys leaf: split response, programming batch, response message. -/
-def keysLeaf (m : Sim.Memory (shape k)) : Sim.Code (shape k) (Sim.Result (shape k)) := do
-  let R ← Sim.read (Reads.split m.tape.s (keysOf k m.fromReceiver) m.tape.h m.tape.tags)
+/-- The keys leaf after the split response: programming batch, response message. -/
+def keysCont (m : Sim.Memory (shape k)) (R : (shape k).Response) :
+    Sim.Code (shape k) (Sim.Result (shape k)) := do
   Sim.submit [⟨⟨.bind, R.1⟩, m.tape.h⟩]
   return (some (.response R), {m with stage := .check m.tape.h, fromSender := some (.response R)})
+
+/-- The keys leaf: split response, programming batch, response message. -/
+def keysLeaf (m : Sim.Memory (shape k)) : Sim.Code (shape k) (Sim.Result (shape k)) :=
+  Sim.read (Reads.split m.tape.s (keysOf k m.fromReceiver) m.tape.h m.tape.tags) >>= keysCont m
+
+/-- The correction leaf after the payload read: payload message, stage `done`. -/
+def payCont (m : Sim.Memory (shape k)) (u : Correction (batch k)) (v : (batch k).Output) :
+    Sim.Code (shape k) (Sim.Result (shape k)) :=
+  Sim.read (Reads.selectedPayload m.tape.s u m.tape.pads v) >>= fun Y =>
+    pure (some (.payload Y), {m with stage := .done, fromSender := some (.payload Y)})
+
+/-- The correction leaf when the sender input is present. -/
+def lastYes (m : Sim.Memory (shape k)) (u : Correction (batch k)) :
+    Sim.Code (shape k) (Sim.Result (shape k)) :=
+  Sim.selected (recover m.tape.s u) >>= payCont m u
+
+theorem receiverLast_eq (m : Sim.Memory (shape k)) (u : Correction (batch k)) :
+    Sim.receiverLast m u =
+      Sim.status >>= fun st => if st.1 = true then lastYes m u else pure (none, m) := rfl
 
 theorem receiver_eq (m : Sim.Memory (shape k)) :
     Sim.receiver m = if isKeys m then keysLeaf m else
