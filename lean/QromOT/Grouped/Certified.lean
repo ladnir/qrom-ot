@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Compile.Vector
 import QromOT.Grouped.Certified.Compile.Kernel.Regev
 import QromOT.Grouped.Certified.Sample.Init
 import QromOT.Grouped.Certified.Sample.Kernel
