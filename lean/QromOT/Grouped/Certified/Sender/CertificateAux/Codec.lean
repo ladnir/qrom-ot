@@ -60,15 +60,13 @@ structure Static (k : ℕ) where
 
 /-- The table view of boot data, with an empty cache. -/
 def Static.view {k : ℕ} (s : Static Sid k) : TableView Sid :=
-  ⟨k, s.m, s.m', s.seed, s.foreign, s.patch, []⟩
+  TableView.ofSeeds k s.seed s.foreign s.patch []
 
 theorem Static.view_injective (k : ℕ) : Function.Injective (Static.view (Sid := Sid) (k := k)) := by
   rintro ⟨m, m', c, f, P⟩ ⟨m₂, m₂', c₂, f₂, P₂⟩ h
-  simp only [Static.view, TableView.mk.injEq, true_and] at h
-  obtain ⟨rfl, rfl, hc, hf, hP, -⟩ := h
+  obtain ⟨rfl, hc, rfl, hf, rfl, -⟩ := TableView.ofSeeds_inj h
   obtain rfl := eq_of_heq hc
   obtain rfl := eq_of_heq hf
-  obtain rfl := eq_of_heq hP
   rfl
 
 variable (Sid) in
@@ -320,7 +318,7 @@ omit hpe in
 theorem enc_view_cache (v : TableView Sid) :
     TableView.enc Sid v = TableView.enc Sid { v with cache := [] } ++
       TableWords.pairsEnc (v.cache.map (TableWords.entryPair v.k)) := by
-  obtain ⟨k, m, m', c, f, P, C⟩ := v
+  obtain ⟨k, l, f, P, C⟩ := v
   change TableView.dataEnc _ = TableView.dataEnc _ ++ _
   simp [TableView.data, Cslib.Encoding.encProd_apply]
 

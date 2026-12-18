@@ -36,38 +36,6 @@ abbrev fetchWidth (k : ℕ) : ℕ := (@encoding Unit formatSession k).address.wi
 theorem fetchWidth_ppt : ComputableInPolyTime fetchWidth encUnary encUnary :=
   @addressWidth_ppt Unit formatSession
 
-/-- The answer width of the first purpose of `l` whose tag heads the word `p.2`. -/
-def answerWidthOf : List Purpose → ℕ × List Bool → ℕ
-  | [], _ => 0
-  | d :: l, p =>
-    if decide (tagKey p.2 = tagWord (purposeIndex d)) then (answerCode p.1 d).width
-    else answerWidthOf l p
-
-theorem answerWidthOf_ppt (l : List Purpose) :
-    ComputableInPolyTime (answerWidthOf l) (encProd encUnary encBits) encUnary := by
-  induction l with
-  | nil => exact const 0
-  | cons d l ih =>
-    have hk := fst encUnary encBits
-    have hw := snd encUnary encBits
-    have hc : ComputableInPolyTime (fun p : ℕ × List Bool =>
-        decide (tagKey p.2 = tagWord (purposeIndex d))) (encProd encUnary encBits) encBool :=
-      decide_eq' (bitsTakeWithInput hw (const _)) (const _)
-    exact hc.ite ((answerWidth d).comp hk) ih
-
-theorem answerWidthOf_eq (k : ℕ) (w : List Bool) (d : Purpose)
-    (hw : tagKey w = tagWord (purposeIndex d)) :
-    ∀ l : List Purpose, d ∈ l → answerWidthOf l (k, w) = (answerCode k d).width
-  | [], h => absurd h List.not_mem_nil
-  | e :: l, h => by
-    by_cases he : d = e
-    · subst he
-      simp [answerWidthOf, hw]
-    · have hne : tagKey w ≠ tagWord (purposeIndex e) := fun h' =>
-        he (tagWord_injective (hw.symm.trans h'))
-      simp only [answerWidthOf, hne, decide_false, Bool.false_eq_true, ↓reduceIte]
-      exact answerWidthOf_eq k w d hw l ((List.mem_cons.mp h).resolve_left he)
-
 /-- **The word pair of an entry word**: the address part and the cut answer part. -/
 def pairOf (p : ℕ × List Bool) : List Bool × List Bool :=
   (p.2.take (fetchWidth p.1), (p.2.drop (fetchWidth p.1)).take (answerWidthOf purposes p))
