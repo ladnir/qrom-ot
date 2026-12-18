@@ -1,5 +1,9 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Compile.Programs.Start
+import QromOT.Grouped.Certified.Compile.Programs.Payload
+import QromOT.Grouped.Certified.Compile.Programs.Body
+import QromOT.Grouped.Certified.HonestSlot.Machine
 import QromOT.Grouped.Certified.Compile.Programs.Check
 import QromOT.Grouped.Certified.Compile.Programs.Reply
 import QromOT.Grouped.Certified.Controller.Init
