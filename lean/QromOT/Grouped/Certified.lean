@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Context
+import QromOT.Grouped.Certified.Seeded.SenderDegree
 
 /-!
 # Certified four-way OT
