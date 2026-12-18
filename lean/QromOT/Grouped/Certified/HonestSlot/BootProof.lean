@@ -11,7 +11,7 @@ import QromOT.Grouped.Certified.HonestSlot.Final
   difference, `inRange_tape`), the word `goodW` of the state booted from it (`goodW_eq`: the
   normalized banks of the seed slices with the side word's modulus words, the patch word, the live
   word); otherwise the word `defaultW` of the default state (`defaultW_eq`).
-* **`honest_machine_final`**: the statement of the `FourWay.honest_machine` stub
+* **`honest_machine_final`**: the statement of the `FourWay.honest_machine` obligation
   (`HonestSlot/Main.lean`), with its binders and no hypothesis: X5f's `honest_machine_closed` at
   `honestBootWords`.
 -/
@@ -99,7 +99,7 @@ variable {Sid : Type} [Global.Session Sid] [DecidableEq Sid] (sid : Sid)
 variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
   (external : Presentation (fun k => LA k k) (fun k => netSpec (AQ k) (AR k)))
 
-/-- **X5: the honest-slot machine**, the statement of the `honest_machine` stub
+/-- **X5: the honest-slot machine**, the statement of the `honest_machine` obligation
 (`HonestSlot/Main.lean`) with its binders and no hypothesis. -/
 theorem honest_machine_final {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
     (control : ∀ k q r, (external.words.reply k q r).length ≤ cap k)

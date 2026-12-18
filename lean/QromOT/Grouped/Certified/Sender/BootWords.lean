@@ -14,9 +14,9 @@ irreducible moduli) is gone and its statements are deleted; X4w's `static_modulu
 
 * `pair`, proved: `entryPair_words` (`Reduction/TableWordsAux/Pair.lean`);
 * `boot`, the statement `BootWord Sid` below: `fun (k, w) => stateEnc Sid k (bootFrom Sid k w)` in
-  uniform polynomial time. **Not yet proved** (X4b′). On a word whose tape part decodes at the
-  format read from the side word it is `stateEnc` of `modState (modsFrom w) t b A a ch`, so a
-  proof needs, in uniform polynomial time from `(k, w)`:
+  uniform polynomial time, proved by X4b′ (`bootWord`, `Sender/BootProof.lean`). On a word whose
+  tape part decodes at the format read from the side word it is `stateEnc` of
+  `modState (modsFrom w) t b A a ch`, so the proof needs, in uniform polynomial time from `(k, w)`:
   - the fixed-width tape split and its validity (`readSome (tapeCode Sid k (formatOf w))`),
   - the coefficient words of both seeds, with the side moduli (`withMods`), then `normBanks`
     (`normBanks_ppt` is proved),

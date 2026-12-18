@@ -12,9 +12,9 @@ gather orders `hO : F.Orders`:
 * `handle` by X2h's `honest_handle` at the X1n program `Compiled.network` over
   `F.comap callEnc netIndex netIndex_ppt` (orders `hO.comap _ _ _`).
 
-With X2r's `honestFetch sid`, `honestFetch_typed sid` and D0's `Fetcher.orders`, the stub closes
-by `honest_certificate_of sid external (honestFetch sid) (honestFetch_typed sid)
-(honestFetch sid).orders`.
+With X2r's `honestFetch sid`, `honestFetch_typed sid` and D0's `Fetcher.orders`,
+`honest_certificateL` (`Honest/Main.lean`) is
+`honest_certificate_of sid external (honestFetch sid) (honestFetch_typed sid) (Fetcher.orders _)`.
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false

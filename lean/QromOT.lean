@@ -9,5 +9,6 @@ execution and computational quantum UC emulation with authenticated global acces
 The only cryptographic hypothesis is decision LWE with quantum advice.
 
 QromOT.regev_realizes_four_way_ot proves the same for the grouped four-way protocol on the
-same control interface.
+same control interface, for its lowered real family. QromOT.regev_realizes_four_way_ot_real
+states the emulation for the unlowered real family.
 -/

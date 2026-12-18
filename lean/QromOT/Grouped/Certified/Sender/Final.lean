@@ -7,7 +7,7 @@ import QromOT.Grouped.Certified.Compile.GatherAux.Table
 /-! # X4f: the gate-form sender machine from the network program
 
 `sender_machine_of_network hp W …` proves `SenderGateMachine sid external A Z z a B c` (the
-statement of the `FourWay.sender_machine` stub, `Sender/Main.lean`) from X1n's network program
+statement of the `FourWay.sender_machine` obligation, `Sender/Main.lean`) from X1n's network program
 `hp : NetProgram Sid Op` and the word facts `W : SenderWords Sid`.
 
 At budgets `q`, `limit`: the gate family `G` is any (`exists_gateCircuit`), the scratch `p` is
@@ -19,8 +19,9 @@ of polynomial length, `sideWord_poly`; `b = (shape k).bits.symm 0`). The certifi
 `senderMachine_gate_at`, at the lists `rowList k`, `indexList k`.
 
 `sender_machine_closed hboot …` instantiates the network program with X1n's `Compiled.network` at
-`netFetch Sid Unit` (the closed form of `NetworkAux/Test.lean`). It has the binders of the stub
-plus the boot word fact `hboot : BootWord Sid` (X4b′, not yet proved; `Sender/BootWords.lean`).
+`netFetch Sid Unit` (the closed form of `NetworkAux/Test.lean`). It has the binders of the obligation
+plus the boot word fact `hboot : BootWord Sid` (`Sender/BootWords.lean`, proved by X4b′'s
+`bootWord`, `Sender/BootProof.lean`).
 The `pair` field of `SenderWords` is `entryPair_words`.
 -/
 noncomputable section
@@ -97,7 +98,7 @@ theorem sideWord_poly {q : ℕ → ℕ} (hq : PolynomiallyBounded q) (sl : ℕ �
         (PolynomiallyBounded.const 1))).add (PolynomiallyBounded.const 1)))
 
 /-- **X4f: the gate-form sender machine**, from X1n's network program `hp` and the word facts
-`W`. The binders after `W` are those of the `sender_machine` stub. -/
+`W`. The binders after `W` are those of the `sender_machine` obligation. -/
 theorem sender_machine_of_network {Op : Type} [DecidableEq Op] [Finite Op]
     (hp : NetProgram Sid Op) (W : SenderWords Sid)
     {cap : ℕ → ℕ} (_hcap : PolynomiallyBounded cap)
@@ -134,7 +135,7 @@ theorem sender_machine_of_network {Op : Type} [DecidableEq Op] [Finite Op]
         rw [bootFrom_input z c q sl k t x]
         exact senderMachine_gate_at G sid p 0 t _ _ _ _ _ _⟩ }⟩
 
-/-- **X4f, closed in the network program**: the `sender_machine` stub from the boot word fact
+/-- **X4f, closed in the network program**: the `sender_machine` obligation from the boot word fact
 `hboot` (X4b′, open; `pair` is `entryPair_words`), with X1n's compiled network step as the
 program. -/
 theorem sender_machine_closed (hboot : BootWord Sid)

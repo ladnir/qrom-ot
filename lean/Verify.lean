@@ -29,10 +29,12 @@ open QromOT.BatchOT QromOT.BatchOT.Global QromOT.BatchOT.FS.Growing
 #check @QromOT.regev_realizes_ot
 #check @QromOT.BatchOT.Grouped.Lattice.FourWay.gaussian_global_four_way_ot
 #check @QromOT.regev_realizes_four_way_ot
+#check @QromOT.regev_realizes_four_way_ot_real
 #print axioms RegevInstance.gaussian_global_ot
 #print axioms QromOT.regev_realizes_ot
 #print axioms QromOT.BatchOT.Grouped.Lattice.FourWay.gaussian_global_four_way_ot
 #print axioms QromOT.regev_realizes_four_way_ot
+#print axioms QromOT.regev_realizes_four_way_ot_real
 #print axioms Regev.sampled_of_gaussian_lwe
 #print axioms RegevRate.rates
 #print axioms RegevInstance.publicWords

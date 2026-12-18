@@ -23,8 +23,9 @@ import QromOT.Grouped.Certified.Controller.Mail
 replaced by `controller_certificate_of F hF hO P`: its codec is `controllerCodec encoding sid`
 by definition, so it is `controllerCodec_boundedL sid`.
 
-With X3r's `simFetch sid`, `simFetch_typed sid`, D0's `Fetcher.orders` and X1s2's `P`, the stubs
-close by one application each.
+With X3r's `simFetch sid`, `simFetch_typed sid`, D0's `Fetcher.orders` and X1s2's `senderPrograms`,
+`controller_certificateL` and `controller_boundedL` (`Controller/Main.lean`) are one application
+each.
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false

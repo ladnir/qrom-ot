@@ -6,8 +6,8 @@ import QromOT.Grouped.Certified.HonestSlot.BootProof
 Audit 3 (`FOUR-WAY-PLAN3.md` §2.2) restated the leaf at the concrete four-way instance
 (`encoding`, `setupPort`, `partyPort`, `rawReal`, `routedReal`) with the control cap `hcap`,
 `control`: `honest_slot_reducesC`. It is proved from `honest_slot_reducesC_of_machine`
-(`HonestSlot/Assembly.lean`) and **one remaining obligation**, `honest_machine` (STUB, X5m): the
-machine `HonestMachine` for every adversary, tester, auxiliary word, branch and row context the
+(`HonestSlot/Assembly.lean`) and the obligation `honest_machine` (X5m, proved by X5b's
+`honest_machine_final`, `HonestSlot/BootProof.lean`): the machine `HonestMachine` for every adversary, tester, auxiliary word, branch and row context the
 leaf quantifies over. -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
