@@ -1,16 +1,19 @@
+import QromOT.Grouped.Certified.Compile.Programs.Start
+import QromOT.Grouped.Certified.Compile.Programs.Body
 import QromOT.Grouped.Certified.Compile.Programs.Reply
 import QromOT.Grouped.Certified.Compile.Programs.Check
+import QromOT.Grouped.Certified.Compile.Programs.Payload
 import QromOT.Grouped.Certified.Compile.Programs.NetworkAux.Words
 
-/-! # X1n: the sub-programs of the network activation, and the memory slots it uses
+/-! # X1n: the memory slots of the network activation
 
-* `Programs F`: the compiled programs of the still-running packages X1p1 (`start`), X1p2a
-  (`makeBody`) and X1p4 (`payload`, `finish`) at the fetcher `F`, each for every family of
-  arguments with polynomial-time code words (FOUR-WAY-PLAN3.md §4.1, "unlanded inputs are
-  explicit arguments"). The landed `Compiled.reply` (X1p2b) and `Compiled.check` (X1p3) are used
-  directly; `Programs.reply` plugs `makeBody` into `Compiled.reply`.
 * the memory slots read and written by the activation, at their field codes (`rd_fr`, `wr_fs`,
-  ...), and polynomial-time lemmas for the word pieces (`mailWord_lift`, `phaseW_lift`, ...).
+  ...), and polynomial-time lemmas for the word pieces (`mailWord_lift`, `phaseW_lift`, ...);
+* `Compiled.replyFull`: the landed `Compiled.reply` (X1p2b) with the landed `Compiled.makeBody`
+  (X1p2a) as its body.
+
+The sub-programs `Compiled.start` (X1p1), `Compiled.check` (X1p3), `Compiled.payload` and
+`Compiled.finish` (X1p4) are imported here and used directly by `Sender.lean`, `Receiver.lean`.
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
@@ -26,54 +29,12 @@ open CertifiedNetworkCodecs (pairs choice flight5 flight6 output option)
 open CertifiedNetworkPorts (word)
 open FS.Growing FourWay
 
-section Programs
+
+section Reply
 variable {Op : Type} [DecidableEq Op] {α : Type} {i : α ↪ List Bool} {κ : α → ℕ}
 
-/-- **The compiled sub-programs of the network activation** at the fetcher `F`, one field per
-still-running package, each for every family of arguments with polynomial-time code words. -/
-structure Programs (F : Fetcher Op i κ) where
-  /-- X1p1: the receiver's first message and its digest. -/
-  start (r : (a : α) → (shape (κ a)).Receiver)
-    (hr : ComputableInPolyTime (fun a => word (State.receiver (κ a)) (r a)) i encBits) :
-    Compiled F (fun a => (Wire.first (κ a)).prod (bvCode (batch (κ a)).wb))
-      (fun a => Reads.start (r a))
-  /-- X1p2a: the body of the sender's reply. -/
-  makeBody (s : (a : α) → (shape (κ a)).Sender)
-    (hs : ComputableInPolyTime (fun a => word (State.sender (κ a)) (s a)) i encBits)
-    (k : (a : α) → (shape (κ a)).First)
-    (hk : ComputableInPolyTime (fun a => word (Wire.first (κ a)) (k a)) i encBits)
-    (δ : (a : α) → (batch (κ a)).L)
-    (hδ : ComputableInPolyTime (fun a => word (bitsCode (label (κ a))) (δ a)) i encBits) :
-    Compiled F (fun a => Wire.body (κ a)) (fun a => Reads.makeBody (s a) (k a) (δ a))
-  /-- X1p4: the sender's masked payloads. -/
-  payload (s : (a : α) → (shape (κ a)).Sender)
-    (hs : ComputableInPolyTime (fun a => word (State.sender (κ a)) (s a)) i encBits)
-    (M : (a : α) → (batch (κ a)).Pairs)
-    (hM : ComputableInPolyTime (fun a => word (pairs (batch (κ a)) (Wire.fields (κ a))) (M a)) i
-      encBits)
-    (δ : (a : α) → (batch (κ a)).L)
-    (hδ : ComputableInPolyTime (fun a => word (bitsCode (label (κ a))) (δ a)) i encBits)
-    (u : (a : α) → Correction (batch (κ a)))
-    (hu : ComputableInPolyTime (fun a => word (flight5 (batch (κ a)) (Wire.fields (κ a))) (u a)) i
-      encBits) :
-    Compiled F (fun a => flight6 (batch (κ a)) (Wire.fields (κ a)))
-      (fun a => Reads.payload (s a) (M a) (δ a) (u a))
-  /-- X1p4: the receiver's outputs. -/
-  finish (r : (a : α) → (shape (κ a)).Receiver)
-    (hr : ComputableInPolyTime (fun a => word (State.receiver (κ a)) (r a)) i encBits)
-    (σ : (a : α) → (batch (κ a)).Choice)
-    (hσ : ComputableInPolyTime (fun a => word (choice (batch (κ a))) (σ a)) i encBits)
-    (x : (a : α) → (batch (κ a)).Row → (batch (κ a)).L)
-    (hx : ComputableInPolyTime (fun a => word ((bitsCode (label (κ a))).pi (rawRows (κ a))) (x a))
-      i encBits)
-    (Y : (a : α) → Payload (batch (κ a)))
-    (hY : ComputableInPolyTime (fun a => word (flight6 (batch (κ a)) (Wire.fields (κ a))) (Y a)) i
-      encBits) :
-    Compiled F (fun a => output (batch (κ a)) (Wire.fields (κ a)))
-      (fun a => Reads.finish (r a) (σ a) (x a) (Y a))
-
-/-- X1p2b with the body of `Programs`: `Compiled.reply` at `δ = s.difference.val`. -/
-def Programs.reply {F : Fetcher Op i κ} (P : Programs F) (hF : F.Orders)
+/-- X1p2b with the X1p2a body: `Compiled.reply` at `δ = s.difference.val`. -/
+def Compiled.replyFull (F : Fetcher Op i κ) (hF : F.Orders)
     (hκ : ComputableInPolyTime κ i encUnary) (s : (a : α) → (shape (κ a)).Sender)
     (hs : ComputableInPolyTime (fun a => word (State.sender (κ a)) (s a)) i encBits)
     (k : (a : α) → (shape (κ a)).First)
@@ -81,9 +42,10 @@ def Programs.reply {F : Fetcher Op i κ} (P : Programs F) (hF : F.Orders)
     Compiled F (fun a => (Wire.response (κ a)).prod (bitsCode (label (κ a))))
       (fun a => Reads.reply (s a) (k a)) :=
   Compiled.reply F hF hκ s hs k hk
-    (P.makeBody s hs k hk (fun a => (s a).difference.val) (ReplyAux.differenceVal_ppt hκ s hs))
+    (Compiled.makeBody F hF hκ s hs k hk (fun a => (s a).difference.val)
+      (ReplyAux.differenceVal_ppt hκ s hs))
 
-end Programs
+end Reply
 
 namespace NetworkAux
 open HonestQPTFrame (slice put slice_lift put_lift)

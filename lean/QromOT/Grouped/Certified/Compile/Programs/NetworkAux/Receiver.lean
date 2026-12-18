@@ -285,7 +285,7 @@ open NetworkAux
 section Compile
 variable {Op : Type} [DecidableEq Op] {α : Type} {i : α ↪ List Bool} {κ : α → ℕ}
   (F : Fetcher Op i κ) (hF : F.Orders) (hκ : ComputableInPolyTime κ i encUnary)
-  (P : Programs F) (m : (a : α) → (shape (κ a)).Memory)
+  (m : (a : α) → (shape (κ a)).Memory)
   (hm : ComputableInPolyTime (fun a => word (memoryCodeX2.code (κ a)) (m a)) i encBits)
 
 local notation "fst" => ComputableInPolyTime.fst i encBits
@@ -307,7 +307,7 @@ theorem NetworkAux.choiceOf_ppt :
 def Compiled.startLeaf :
     Compiled F (fun a => (Wire.realReply (κ a)).prod (memoryCodeX2.code (κ a)))
       (fun a => startB (m a)) :=
-  Compiled.map F (P.start (fun a => (m a).r) (receiver_ppt hκ m hm))
+  Compiled.map F (Compiled.start F hF hκ (fun a => (m a).r) (receiver_ppt hκ m hm))
     (fun a => startPost (m a))
     (fun x => startPostW (κ x.1) (word (memoryCodeX2.code (κ x.1)) (m x.1)) x.2)
     (startPostW_lift (hκ.comp fst) (hm.comp fst) snd)
@@ -335,7 +335,7 @@ def Compiled.finishLeaf :
     Compiled F (fun a => (Wire.realReply (κ a)).prod (memoryCodeX2.code (κ a)))
       (fun a => finishB (m a)) :=
   Compiled.map F
-    (P.finish (fun a => (m a).r) (receiver_ppt hκ m hm) (fun a => choiceOf (m a))
+    (Compiled.finish F hF hκ (fun a => (m a).r) (receiver_ppt hκ m hm) (fun a => choiceOf (m a))
       (choiceOf_ppt hκ m hm) (fun a => labelsOf (κ a) (m a).phase)
       (decAt_lift (fun a => (bitsCode (label (κ a))).pi (rawRows (κ a)))
         (fun _ => Wire.full_pi (Wire.full_bits _) _)
@@ -358,7 +358,7 @@ def Compiled.receiverStep (b : α → Bool) (hb : ComputableInPolyTime b i encBo
     (Compiled.ite F (fun a => isStart (b a) (m a) = true)
       ((isStartW_lift hκ hm hb).of_enc_eq fun a => congrArg encBool
         ((Bool.decide_eq_true).trans (isStartW_word (m a) (b a)).symm))
-      (Compiled.startLeaf F hκ P m hm)
+      (Compiled.startLeaf F hF hκ m hm)
       (Compiled.ite F (fun a => isCheck (m a) = true)
         ((isCheckW_lift hκ hm).of_enc_eq fun a => congrArg encBool
           ((Bool.decide_eq_true).trans (isCheckW_word (m a)).symm))
@@ -366,7 +366,7 @@ def Compiled.receiverStep (b : α → Bool) (hb : ComputableInPolyTime b i encBo
         (Compiled.ite F (fun a => isFinish (m a) = true)
           ((isFinishW_lift hκ hm).of_enc_eq fun a => congrArg encBool
             ((Bool.decide_eq_true).trans (isFinishW_word (m a)).symm))
-          (Compiled.finishLeaf F hκ P m hm)
+          (Compiled.finishLeaf F hF hκ m hm)
           (Compiled.pure F (fun a => (none, m a)) (idle_ppt hκ m hm)))))
     fun a => (receiverStep_eq (b a) (m a)).symm
 

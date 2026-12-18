@@ -1,4 +1,4 @@
-import QromOT.Grouped.Certified.Compile.Programs.NetworkAux.Programs
+import QromOT.Grouped.Certified.Compile.Programs.NetworkAux.Slots
 
 /-! # X1n: the sender activation, compiled
 
@@ -192,7 +192,7 @@ open NetworkAux
 section Compile
 variable {Op : Type} [DecidableEq Op] {α : Type} {i : α ↪ List Bool} {κ : α → ℕ}
   (F : Fetcher Op i κ) (hF : F.Orders) (hκ : ComputableInPolyTime κ i encUnary)
-  (P : Programs F) (m : (a : α) → (shape (κ a)).Memory)
+  (m : (a : α) → (shape (κ a)).Memory)
   (hm : ComputableInPolyTime (fun a => word (memoryCodeX2.code (κ a)) (m a)) i encBits)
 
 local notation "fst" => ComputableInPolyTime.fst i encBits
@@ -228,7 +228,7 @@ def Compiled.replyLeaf :
     Compiled F (fun a => (Wire.realReply (κ a)).prod (memoryCodeX2.code (κ a)))
       (fun a => replyB (m a)) :=
   Compiled.map F
-    (P.reply hF hκ (fun a => (m a).s) (sender_ppt hκ m hm)
+    (Compiled.replyFull F hF hκ (fun a => (m a).s) (sender_ppt hκ m hm)
       (fun a => keysOf (κ a) (m a).fromReceiver)
       (decAt_lift (fun a => Wire.first (κ a)) (fun a => Wire.full_first (κ a))
         (Wire.width_first.comp hκ) (const 3) (fr_ppt hκ m hm)))
@@ -241,7 +241,7 @@ def Compiled.payLeaf :
     Compiled F (fun a => (Wire.realReply (κ a)).prod (memoryCodeX2.code (κ a)))
       (fun a => payB (m a)) :=
   Compiled.map F
-    (P.payload (fun a => (m a).s) (sender_ppt hκ m hm) (fun a => pairsOf (m a))
+    (Compiled.payload F hF hκ (fun a => (m a).s) (sender_ppt hκ m hm) (fun a => pairsOf (m a))
       (decAt_lift (fun a => pairs (batch (κ a)) (Wire.fields (κ a)))
         (fun a => Wire.full_pi (Wire.full_pi (Wire.full_plain (κ a)) 2) _)
         (State.uniform_pairs.width.comp hκ) (const 1)
@@ -267,11 +267,11 @@ def Compiled.senderStep :
     (Compiled.ite F (fun a => isReply (m a) = true)
       ((isReplyW_lift hκ hm).of_enc_eq fun a => congrArg encBool
         ((Bool.decide_eq_true).trans (isReplyW_word (m a)).symm))
-      (Compiled.replyLeaf F hF hκ P m hm)
+      (Compiled.replyLeaf F hF hκ m hm)
       (Compiled.ite F (fun a => isPayload (m a) = true)
         ((isPayloadW_lift hκ hm).of_enc_eq fun a => congrArg encBool
           ((Bool.decide_eq_true).trans (isPayloadW_word (m a)).symm))
-        (Compiled.payLeaf F hκ P m hm)
+        (Compiled.payLeaf F hF hκ m hm)
         (Compiled.pure F (fun a => (none, m a)) (idle_ppt hκ m hm))))
     fun a => (senderStep_eq (m a)).symm
 

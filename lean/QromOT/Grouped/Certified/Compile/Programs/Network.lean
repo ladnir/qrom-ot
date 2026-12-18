@@ -16,17 +16,16 @@ mailbox read by `read`. All four are word functions of the corruption bits, the 
 and the memory word (`netSenderW`, ..., exact on canonical words: `netSenderW_word`, ...). Every
 case that matches nothing is `pure (none, st)`.
 
-**Interface** (FOUR-WAY-PLAN3.md §4.1, row X1n; statement of `audit/a3/Gather.lean` with the
-sub-programs bundled in `Programs F`, `NetworkAux/Programs.lean`):
+**Interface** (FOUR-WAY-PLAN3.md §4.1, row X1n; statement of `audit/a3/Gather.lean`; the
+sub-programs are the landed `Compiled.start`, `makeBody`, `reply`, `check`, `payload`, `finish`):
 
 ```
-Compiled.network F (hF : F.Orders) (P : Programs F) hκ C hC q hq st hst :
+Compiled.network F (hF : F.Orders) hκ C hC q hq st hst :
   Compiled F (fun a => (Wire.realReply (κ a)).prod (memoryCodeX2.code (κ a)))
     (fun a => network (C a) (q a) (st a))
 ```
 
-and the corollaries `Compiled.senderStep F hF hκ P m hm`, `Compiled.receiverStep F hF hκ P m hm b
-hb` (`NetworkAux/Sender.lean`, `NetworkAux/Receiver.lean`). The output is
+and the corollaries `Compiled.senderStep F hF hκ m hm`, `Compiled.receiverStep F hF hκ m hm b hb` (`NetworkAux/Sender.lean`, `NetworkAux/Receiver.lean`). The output is
 `(reply word, memory word)`, the order of `qWordHandleDep`. The consumer forms (X2h `NetCompiled`,
 X4m1 `NetProgram`) are elaborated in `NetworkAux/Test.lean`.
 -/
@@ -222,9 +221,9 @@ section Compile
 variable {Op : Type} [DecidableEq Op] {α : Type} {i : α ↪ List Bool} {κ : α → ℕ}
 
 /-- **X1n: one network activation of the four-way real protocol, compiled**, over the
-corruption set, the schedule and the memory, for every fetcher with the canonical gather orders
-and every family of sub-programs `P`. Output `(reply, memory)`. -/
-def Compiled.network (F : Fetcher Op i κ) (hF : F.Orders) (P : Programs F)
+corruption set, the schedule and the memory, for every fetcher with the canonical gather orders.
+Output `(reply, memory)`. -/
+def Compiled.network (F : Fetcher Op i κ) (hF : F.Orders)
     (hκ : ComputableInPolyTime κ i encUnary)
     (C : α → Finset (Fin 2)) (hC : ComputableInPolyTime C i (encFinite (Finset (Fin 2))))
     (q : (a : α) → (shape (κ a)).Schedule)
@@ -245,11 +244,11 @@ def Compiled.network (F : Fetcher Op i κ) (hF : F.Orders) (P : Programs F)
     (Compiled.ite F (fun a => netSender (C a) (q a) = true)
       ((netSenderW_lift hc₀ hc₁ hq).of_enc_eq fun a => congrArg encBool
         ((Bool.decide_eq_true).trans (netSenderW_word (C a) (q a)).symm))
-      (Compiled.senderStep F hF hκ P (fun a => netMem (C a) (q a) (st a)) hmem)
+      (Compiled.senderStep F hF hκ (fun a => netMem (C a) (q a) (st a)) hmem)
       (Compiled.ite F (fun a => netReceiver (C a) (q a) = true)
         ((netReceiverW_lift hc₀ hc₁ hq).of_enc_eq fun a => congrArg encBool
           ((Bool.decide_eq_true).trans (netReceiverW_word (C a) (q a)).symm))
-        (Compiled.receiverStep F hF hκ P (fun a => netMem (C a) (q a) (st a)) hmem
+        (Compiled.receiverStep F hF hκ (fun a => netMem (C a) (q a) (st a)) hmem
           (fun a => netStart (q a))
           ((schedIs_lift hq 1).of_enc_eq fun a => congrArg encBool (netStartW_word (q a)).symm))
         (Compiled.pure F (fun a => (netOut (q a) (st a), netMem (C a) (q a) (st a)))
