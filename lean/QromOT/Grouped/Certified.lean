@@ -1,5 +1,7 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Sender.Assembly
+import QromOT.Grouped.Certified.HonestSlot.Assembly
 import QromOT.Grouped.Certified.Compile.Gather
 import QromOT.Grouped.Certified.Compile.GatherAux.Table
 import QromOT.Grouped.Certified.Reduction.Gate.Scratch
