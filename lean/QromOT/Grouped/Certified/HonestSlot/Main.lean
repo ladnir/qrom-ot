@@ -1,4 +1,4 @@
-import QromOT.Grouped.Certified.HonestSlot.Assembly
+import QromOT.Grouped.Certified.HonestSlot.BootProof
 
 /-! # X5: one honest-honest column reduces to a QPT word test
 
@@ -24,7 +24,7 @@ variable {Sid : Type} [Global.Session Sid] [DecidableEq Sid] (sid : Sid)
 variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
   (external : Presentation (fun k => LA k k) (fun k => netSpec (AQ k) (AR k)))
 
-/-- **X5m's obligation (STUB)**: the both-honest slot machine, at the concrete instance, for
+/-- **X5m's obligation** (closed by X5b, `honest_machine_final`): the both-honest slot machine, at the concrete instance, for
 every adversary, tester, auxiliary word, branch and row context of the leaf. -/
 theorem honest_machine {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
     (control : ∀ k q r, (external.words.reply k q r).length ≤ cap k)
@@ -38,7 +38,8 @@ theorem honest_machine {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
     (z : ℕ → List Bool) (hz : PolynomiallyBounded fun k => (z k).length)
     (fake : Bool) (c : ∀ k, Context k) :
     HonestMachine encoding sid setupPort (LA := LA) external partyPort rawReal routedReal
-      A Z z fake c := sorry
+      A Z z fake c :=
+  honest_machine_final sid external hcap control A hA Z hZ z hz fake c
 
 /-- **T-H, restated X5 leaf** (audit 3): one honest-honest column at the concrete instance. -/
 theorem honest_slot_reducesC {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
