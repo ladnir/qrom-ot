@@ -1,4 +1,4 @@
-import QromOT.Grouped.Certified.Sender.Assembly
+import QromOT.Grouped.Certified.Sender.BootProof
 
 /-! # X4: one corrupt-sender column reduces to a QPT word test
 
@@ -24,7 +24,7 @@ variable {Sid : Type} [Global.Session Sid] [DecidableEq Sid] (sid : Sid)
 variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
   (external : Presentation (fun k => LA k k) (fun k => netSpec (AQ k) (AR k)))
 
-/-- **X4m2's obligation (STUB)**: the gate-form sender machine, at the concrete instance, for
+/-- **X4m2's obligation** (closed by X4b′, `sender_machine_final`): the gate-form sender machine, at the concrete instance, for
 every adversary, tester, auxiliary word, column, hybrid set and row context of the leaf. -/
 theorem sender_machine {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
     (control : ∀ k q r, (external.words.reply k q r).length ≤ cap k)
@@ -37,7 +37,8 @@ theorem sender_machine {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
       A {0} Z)
     (z : ℕ → List Bool) (hz : PolynomiallyBounded fun k => (z k).length)
     (a : ∀ k, (shape k).A) (B : ∀ k, Finset (shape k).A) (c : ∀ k, Context k) :
-    SenderGateMachine sid external A Z z a B c := sorry
+    SenderGateMachine sid external A Z z a B c :=
+  sender_machine_final sid external hcap control A hA Z hZ z hz a B c
 
 /-- **T-S, restated X4 leaf** (audit 3): one corrupt-sender column at the concrete instance,
 for arbitrary column, hybrid set and row context. -/
