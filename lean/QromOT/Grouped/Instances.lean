@@ -29,19 +29,20 @@ theorem binary_reduction [∀ x, Nonempty ((binary P).Value x)]
   exact of_dimensions E sid enc key H (Transcript.seed_binary P) law both D a (binaryTranslation P) A
 
 variable {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [DecidableEq U]
-  (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U)
+  (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U) (eG : G ≃ Fin (Fintype.card G))
+  (eC : P.Check ≃ Fin (Fintype.card P.Check))
 
-instance four_local : LocalCodec (four P idx e).codec := masked_local _ _
-instance four_data : Nonempty (four P idx e).D := ⟨(0,0)⟩
-instance four_coins : Nonempty (four P idx e).codec.Random :=
+instance four_local : LocalCodec (four P idx e eG eC).codec := masked_local _ _
+instance four_data : Nonempty (four P idx e eG eC).D := ⟨(0,0)⟩
+instance four_coins : Nonempty (four P idx e eG eC).codec.Random :=
   ⟨(0 : P.L)⟩
 
 include law both in
-theorem four_reduction [∀ x, Nonempty ((four P idx e).Value x)]
-    (E : (four P idx e).Encoding Sid) (a : Dimensions (four P idx e) D sec) :
+theorem four_reduction [∀ x, Nonempty ((four P idx e eG eC).Value x)]
+    (E : (four P idx e eG eC).Encoding Sid) (a : Dimensions (four P idx e eG eC) D sec) :
     E.Reduction sid enc key H D.s sec := by
   intro AQ AR LA A
-  exact of_dimensions E sid enc key H (Transcript.seed_four P idx e) law both D a
-    (fourTranslation idx e) A
+  exact of_dimensions E sid enc key H (Transcript.seed_four P idx e eG eC) law both D a
+    (fourTranslation idx e eG eC) A
 
 end QromOT.BatchOT.Grouped.Shape.Encoding

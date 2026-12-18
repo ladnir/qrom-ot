@@ -63,7 +63,7 @@ theorem verify_eq (r : S.Receiver) (b : S.G → S.A) :
 
 def offer (anchor : S.G → S.A) (u : Correction P) (Y : Payload P) : P.Pairs :=
   let c := effective T d R K
-  let δ := extract c anchor
+  let δ := extract c anchor S.cands
   fun j h => Y.2 j h + output T Y.1 j (h + u.2 j)
     (lam P.π δ (h + u.2 j) (mix (P.outRow u.1 j ∘ S.coord) (selected c anchor)))
 
@@ -80,7 +80,7 @@ theorem offer_correct_or_small
         offer T d R K anchor (correct (branch K r b) σ x) Y j (σ j) =
           receive T (branch K r b) σ x Y j := by
   classical
-  rcases extract_or_small hc hs (T := R.2) (anchor := anchor) (Finset.mem_filter.mp ha).2 with
+  rcases extract_or_small S.cands hc hs (T := R.2) (anchor := anchor) (Finset.mem_filter.mp ha).2 with
     sm | ⟨hd,he⟩
   · exact Or.inl sm
   right

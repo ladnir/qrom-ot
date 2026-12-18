@@ -15,7 +15,7 @@ def allLabels : S.Code (S.G → S.A → S.I → P.L) := do
   let c ← fetch S .challenge (d,h)
   let γ ← fetch S .tweak c
   let DU ← fetch S .shared ()
-  let y ← gather fun i => gather fun a =>
+  let y ← gather S.enumG fun i => gather S.enumA fun a =>
     decrypt (branch K r (fun _ => a)) R.1 DU i
   return fun i a j => y i a j + S.bits a j • P.tweak γ
 
@@ -37,12 +37,12 @@ def inspect : S.Code (Option ((S.G × S.I → P.L) × P.L)) := do
   | none => pure none
   | some x =>
     let c ← allLabels K r d R
-    return some (x ∘ S.coord,extract c r.choice)
+    return some (x ∘ S.coord,extract c r.choice S.cands)
 
 theorem inspect_returns : Returns T (inspect K r d R)
     ((verify T (branch K r r.choice) d R).map fun _ =>
       let c := effective T d R K
-      (selected c r.choice,extract c r.choice)) := by
+      (selected c r.choice,extract c r.choice S.cands)) := by
   unfold inspect
   refine (check_returns T _ _ _).bind ?_
   cases e : verify T (branch K r r.choice) d R with

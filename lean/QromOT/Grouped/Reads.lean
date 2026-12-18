@@ -56,15 +56,27 @@ theorem vector_returns (T : S.Table) (n : ℕ) (f : Fin n → S.Code α) (v : Fi
     rw [Fin.cons_self_tail]
     exact done T v
 
-def gather {ι : Type} [Fintype ι] (f : ι → S.Code α) : S.Code (ι → α) := do
-  let xs ← vector (Fintype.card ι) (fun i => f ((Fintype.equivFin ι).symm i))
-  return xs ∘ Fintype.equivFin ι
+/-- Read `f i` for every `i`, in the order of the enumeration `e`. -/
+def gather {ι : Type} {m : ℕ} (e : ι ≃ Fin m) (f : ι → S.Code α) : S.Code (ι → α) := do
+  let xs ← vector m (fun i => f (e.symm i))
+  return xs ∘ e
 
-theorem gather_returns {ι : Type} [Fintype ι] (T : S.Table) (f : ι → S.Code α) (v : ι → α)
-    (h : ∀ i, Returns T (f i) (v i)) : Returns T (gather f) v := by
+/-- `gather` is the index-order `vector` of the reindexed reads. -/
+theorem gather_eq_vector {ι : Type} {m : ℕ} (e : ι ≃ Fin m) (f : ι → S.Code α) :
+    gather e f = (· ∘ e) <$> vector m (f ∘ e.symm) := by
+  rw [map_eq_bind_pure_comp]
+  rfl
+
+/-- The index order of `Fin m` (the same map as the compiler's `finEnum m`). -/
+def enumFin (m : ℕ) : Fin m ≃ Fin (Fintype.card (Fin m)) := finCongr (Fintype.card_fin m).symm
+
+/-- The order of a bit in `ZMod 2 = Fin 2` (the compiler's `finEnum 2`). -/
+def bitEnum : ZMod 2 ≃ Fin (Fintype.card (ZMod 2)) := finCongr (ZMod.card 2).symm
+
+theorem gather_returns {ι : Type} {m : ℕ} {e : ι ≃ Fin m} (T : S.Table) (f : ι → S.Code α)
+    (v : ι → α) (h : ∀ i, Returns T (f i) (v i)) : Returns T (gather e f) v := by
   unfold gather
-  refine (vector_returns T _ _ (fun i => v ((Fintype.equivFin ι).symm i))
-    (fun i => h _)).bind ?_
+  refine (vector_returns T _ _ (fun i => v (e.symm i)) (fun i => h _)).bind ?_
   simp [Returns, Function.comp_def]
 
 end Reads

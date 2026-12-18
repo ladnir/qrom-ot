@@ -22,7 +22,8 @@ binary theorem is about `CertifiedRealExec.lowerProtocol`: `realL` is `lowerProt
 `(encoding k).real`, in which every constant-XOR load is replaced by single-wire X flips, and
 its execution law equals that of `real` (`run_realL`); the simulator is built from the lowered
 controller and has the same execution law as `simulator` (`run_simulatorL`). The unlowered
-`real` admits no QPT certificate, since its reads apply a wide constant-XOR gate. -/
+`real` admits no QPT certificate, since its reads apply a wide constant-XOR gate.
+`regev_realizes_four_way_ot_real` states the emulation for `real` itself, from `run_realL`. -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 1600000
@@ -82,5 +83,28 @@ theorem _root_.QromOT.regev_realizes_four_way_ot
       (ideal encoding sid setupPort (LA := ControlLend) control partyPort) :=
   gaussian_global_four_way_ot sid (LA := ControlLend) control n_ppt.polynomiallyBounded
     (fun _ _ _ => le_of_eq List.length_ofFn) hard
+
+open Global.RegevInstance (ControlLend control) in
+/-- The emulation of `regev_realizes_four_way_ot` for the original, unlowered real family
+`real`: `realL` and `real` have the same execution law (`run_realL`). The QPT certificate is
+only for `realL`, since the reads of `real` apply a wide constant-XOR gate. -/
+theorem _root_.QromOT.regev_realizes_four_way_ot_real
+    (hard : QuantumAdviceDecisionLWE n samples width gaussianNoise) :
+    Computational.Global.EmulatesOn (setup encoding sid setupPort)
+      (source encoding sid setupPort (LA := ControlLend) control partyPort rawReal routedReal)
+      (target encoding sid setupPort (LA := ControlLend) control partyPort rawIdeal routedIdeal)
+      (Certified.real encoding sid setupPort (LA := ControlLend) control partyPort)
+      (ideal encoding sid setupPort (LA := ControlLend) control partyPort) := by
+  intro A hA
+  obtain ⟨S, h⟩ := (QromOT.regev_realizes_four_way_ot sid hard).2 A hA
+  refine ⟨S, h.eligible, h.carry, fun C Z hZ => ?_⟩
+  have e : Computational.Global.run (setup encoding sid setupPort)
+        (Certified.real encoding sid setupPort (LA := ControlLend) control partyPort) A C Z =
+      Computational.Global.run (setup encoding sid setupPort)
+        (realL encoding sid setupPort (LA := ControlLend) control partyPort) A C Z := by
+    funext k z
+    exact (run_realL encoding sid setupPort control partyPort A C Z k z).symm
+  rw [e]
+  exact h.close C Z hZ
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay

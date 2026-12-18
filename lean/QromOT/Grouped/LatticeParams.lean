@@ -99,7 +99,14 @@ def padEquiv : (batch k).Pad ≃+ Layout.Pad (Fin (n k)) where
   right_inv v := by funext i j; simp
   map_add' _ _ := rfl
 
-abbrev shape := Shape.four (batch k) (index k) (padEquiv k)
+/-- The groups `Fin (n k)` are visited in index order. -/
+def groupEnum : Fin (n k) ≃ Fin (Fintype.card (Fin (n k))) := finCongr (Fintype.card_fin _).symm
+
+/-- The checks `Fin (count k)` are visited in index order. -/
+def checkEnum : (batch k).Check ≃ Fin (Fintype.card (batch k).Check) :=
+  finCongr (Fintype.card_fin _).symm
+
+abbrev shape := Shape.four (batch k) (index k) (padEquiv k) (groupEnum k) (checkEnum k)
 
 def enc : ProbComp (batch k).EncCoins := ProbComp.uniform (Bits (ecSize k))
 def key : ProbComp (batch k).KeyCoins := ProbComp.uniform (Bits (kcSize k))

@@ -48,6 +48,6 @@ theorem reduction (hk : 2 ≤ k) {Sid : Type} [Fintype Sid] [DecidableEq Sid]
     (E : (shape k).Encoding Sid) (sid : Sid) :
     E.Reduction sid (enc k) (key k) (rowBound k) (n k) k :=
   four_reduction sid (enc k) (key k) (rowBound k)
-    (enc_law k) (both_tails k) (valid k) (index k) (padEquiv k) E (dimensions k hk)
+    (enc_law k) (both_tails k) (valid k) (index k) (padEquiv k) (groupEnum k) (checkEnum k) E (dimensions k hk)
 
 end QromOT.BatchOT.Grouped.Lattice

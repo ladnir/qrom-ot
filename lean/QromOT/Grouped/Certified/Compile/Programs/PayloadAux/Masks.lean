@@ -124,7 +124,8 @@ abbrev maskRead (k : ℕ) (s : (shape k).Sender) (δ : (batch k).L) (u : Correct
 /-- **The payload is the mask reads followed by the masking.** -/
 theorem payload_eq (k : ℕ) (s : (shape k).Sender) (M : (batch k).Pairs) (δ : (batch k).L)
     (u : Correction (batch k)) :
-    Reads.payload s M δ u = Reads.gather (fun j => Reads.gather fun b => maskRead k s δ u j b) >>=
+    Reads.payload s M δ u = Reads.gather (Reads.enumFin (batch k).n) (fun j =>
+      Reads.gather Reads.bitEnum fun b => maskRead k s δ u j b) >>=
       fun masks => pure (s.finalSalt, fun j b => M j b + masks j b) := rfl
 
 /-- The address of the mask read at the outer position `j` and the inner position `j'`. -/
@@ -247,7 +248,8 @@ theorem card_n_ppt :
 /-- **The mask reads, compiled.** -/
 def masks :
     Compiled F (fun a => masksCode (κ a))
-      (fun a => Reads.gather fun j => Reads.gather fun b => maskRead (κ a) (s a) (δ a) (u a) j b) :=
+      (fun a => Reads.gather (Reads.enumFin (batch (κ a)).n) fun j =>
+        Reads.gather Reads.bitEnum fun b => maskRead (κ a) (s a) (δ a) (u a) j b) :=
   Compiled.gather₂ F (ι := fun a => Fin (batch (κ a)).n) (ι' := fun _ => ZMod 2)
     (card_n_ppt hκ) (ComputableInPolyTime.const _)
     (fun a => finEnum (n (κ a))) (fun _ => finEnum 2) (fun _ => hF.fin _) (fun _ => hF.fin 2)

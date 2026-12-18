@@ -50,7 +50,7 @@ abbrev knownRead (k : ℕ) (s : (shape k).Sender) (ρ : (shape k).Answer .challe
 abbrev restTag (k : ℕ) (s : (shape k).Sender) (noise : (batch k).Check → ZMod 2)
     (L : (shape k).Body) (ρ : (shape k).Answer .challenge) (A : (shape k).Answer .check) :
     (shape k).Code (shape k).Response :=
-  Reads.gather (knownRead k s ρ A) >>= fun known =>
+  Reads.gather (shape k).enumCheck (knownRead k s ρ A) >>= fun known =>
     pure (L, fun j b => if b = (batch k).π (mix ((batch k).column A j) s.base) then known j
       else noise j)
 
@@ -177,7 +177,7 @@ theorem knownInput_ppt :
 def knownTags :
     Compiled F (fun a => ((answerCode (κ a) .tag).pi (Fintype.card (batch (κ a)).Check)).transfer
         (Equiv.arrowCongr (finEnum (count (κ a))) (Equiv.refl _)))
-      (fun a => Reads.gather (knownRead (κ a) (s a) (ρ a) (A a))) :=
+      (fun a => Reads.gather (shape (κ a)).enumCheck (knownRead (κ a) (s a) (ρ a) (A a))) :=
   Compiled.gather F (ι := fun a => (batch (κ a)).Check) (card_check_ppt hκ)
     (fun a => finEnum (count (κ a))) (fun _ => hF.fin _)
     (fun a => answerCode (κ a) .tag) ((answerWidth .tag).comp hκ)

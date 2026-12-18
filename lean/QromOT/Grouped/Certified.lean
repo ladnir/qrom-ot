@@ -1,5 +1,9 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Honest.Fetch
+import QromOT.Grouped.Certified.Controller.Fetch
+import QromOT.Grouped.Certified.Compile.Programs.Inspect
+import QromOT.Grouped.Certified.Compile.Programs.InspectAux.Test
 import QromOT.Grouped.Certified.HonestSlot.Words
 import QromOT.Grouped.Certified.Honest.Assembly
 import QromOT.Grouped.Certified.Controller.Assembly
@@ -68,8 +72,9 @@ import QromOT.Grouped.Certified.Seeded.SenderDegree
 /-!
 # Certified four-way OT
 
-Work in progress toward `QromOT.regev_realizes_four_way_ot`: an honest-party QPT certificate
-and CSLib `Computational.Global.EmulatesOn` for the grouped four-way protocol, both about the
-elementary (lowered) real family `realL` of `Certified/Lowered.lean`. See
+The proof of `QromOT.regev_realizes_four_way_ot` (`Certified/Theorem.lean`): an honest-party QPT
+certificate and CSLib `Computational.Global.EmulatesOn` for the grouped four-way protocol, both
+about the elementary (lowered) real family `realL` of `Certified/Lowered.lean`, and
+`QromOT.regev_realizes_four_way_ot_real`, the emulation for the unlowered `real`. See
 `FOUR-WAY-QPT.md` (handoff) and `FOUR-WAY-AUDIT.md` (audit and work plan).
 -/

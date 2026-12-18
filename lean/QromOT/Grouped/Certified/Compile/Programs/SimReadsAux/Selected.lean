@@ -50,7 +50,7 @@ abbrev selRead (k : ℕ) (s : (shape k).Sender) (u : Correction (batch k)) (j : 
 /-- **The selected payload is the hash reads followed by the selection.** -/
 theorem selectedPayload_eq (k : ℕ) (s : (shape k).Sender) (u : Correction (batch k))
     (mask : Hidden.Masks (batch k)) (v : (batch k).Output) :
-    Reads.selectedPayload s u mask v = Reads.gather (selRead k s u) >>= fun hashes =>
+    Reads.selectedPayload s u mask v = Reads.gather (Reads.enumFin (batch k).n) (selRead k s u) >>= fun hashes =>
       pure (s.finalSalt, fun j b => if b = recover s u j then v j + hashes j else mask j) := rfl
 
 /-- The address of the hash read at the position `j`. -/
@@ -100,7 +100,7 @@ theorem selInput_ppt :
 def selHashes :
     Compiled F (fun a => ((answerCode (κ a) .output).pi (Fintype.card (Fin (batch (κ a)).n))).transfer
         (Equiv.arrowCongr (finEnum (n (κ a))) (Equiv.refl _)))
-      (fun a => Reads.gather (selRead (κ a) (s a) (u a))) :=
+      (fun a => Reads.gather (Reads.enumFin (batch (κ a)).n) (selRead (κ a) (s a) (u a))) :=
   Compiled.gather F (ι := fun a => Fin (batch (κ a)).n) (card_n_ppt hκ)
     (fun a => finEnum (n (κ a))) (fun _ => hF.fin _)
     (fun a => answerCode (κ a) .output) ((answerWidth .output).comp hκ)

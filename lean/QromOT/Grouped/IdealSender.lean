@@ -60,7 +60,7 @@ theorem sender_pass (x : P.Row → P.L) (h : validate m.tape (localTable sid g) 
     let msg := some (Message.correction t.u)
     Executes sid {0} (({receiverChoice := some σ} : BatchState P),g)
       (sender start m)
-      (msg,{m with stage := .deliver (Grouped.selected c t.r.choice) (extract c t.r.choice),
+      (msg,{m with stage := .deliver (Grouped.selected c t.r.choice) (extract c t.r.choice S.cands),
                     fromReceiver := msg})
       ({receiverChoice := some σ},g) := by
   unfold sender
@@ -74,7 +74,7 @@ theorem sender_pass (x : P.Row → P.L) (h : validate m.tape (localTable sid g) 
 
 theorem sender_offer (Y : Payload P)
     (stage : let c := effective (localTable sid g) d R m.tape.keys
-             m.stage = .deliver (Grouped.selected c m.tape.r.choice) (extract c m.tape.r.choice))
+             m.stage = .deliver (Grouped.selected c m.tape.r.choice) (extract c m.tape.r.choice S.cands))
     (msg : m.fromSender = some (.payload Y)) :
     let t := m.tape
     let M := offer (localTable sid g) d R t.keys t.r.choice t.u Y

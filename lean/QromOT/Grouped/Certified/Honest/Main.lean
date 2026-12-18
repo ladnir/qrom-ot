@@ -4,7 +4,9 @@ import QromOT.Grouped.Certified.Instance.Setup
 import QromOT.Grouped.Certified.Instance.Party
 import QromOT.Grouped.Certified.Instance.RealNet
 import QromOT.Grouped.Certified.Instance.IdealNet
-/-! # X2: honest-party QPT certificate (L2; STUB)
+import QromOT.Grouped.Certified.Honest.Fetch
+import QromOT.Grouped.Certified.Honest.Assembly
+/-! # X2: honest-party QPT certificate (L2)
 
 The elementary honest real protocol (`realL`: `CertifiedRealExec.lowerProtocol` of
 `(encoding k).real`, see `Lowered.lean`), bound to the setup port, is a dependent QPT family
@@ -14,6 +16,9 @@ This is exactly the first conjunct of `gaussian_global_four_way_ot`.
 
 The unlowered `real` has no such certificate: its reads apply a wide constant-XOR gate, which
 the `elementary` field forbids (`FOUR-WAY-PLAN2.md`, Appendix A).
+
+Closed by X2f0's `honest_certificate_of` at X2r's honest fetcher `honestFetch`, with D0's
+`Fetcher.orders`.
 -/noncomputable section
 set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 1600000
@@ -34,6 +39,7 @@ variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
 theorem honest_certificateL : Nonempty (DepQPTCertificate (fun k C => Quantum.GlobalPort.bindTarget
     ((realL encoding sid setupPort (LA := LA) external partyPort).protocol k) k C)
   (setupPort (Sid := Sid)).words (partyPort.words.sum rawReal.words) (setupPort (Sid := Sid)).lend
-  (DepWordInterface.lendSum partyPort.lend rawReal.lend)) := sorry
+  (DepWordInterface.lendSum partyPort.lend rawReal.lend)) :=
+  honest_certificate_of sid external (honestFetch sid) (honestFetch_typed sid) (Fetcher.orders _)
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay

@@ -43,7 +43,8 @@ abbrev restTag (k : ℕ) (s : (shape k).Sender) (L : (shape k).Body)
     (ρ : (shape k).Answer .challenge) (v : (shape k).Answer .tweak)
     (A : (shape k).Answer .check) : (shape k).Code ((shape k).Response × (batch k).L) := do
   let δ := tagDelta k s v
-  let tags ← Reads.gather fun j => Reads.gather fun b => tagRead k s ρ A δ j b
+  let tags ← Reads.gather (shape k).enumCheck fun j => Reads.gather Reads.bitEnum fun b =>
+    tagRead k s ρ A δ j b
   return ((L, tags), δ)
 
 /-- After the tweak answer. -/

@@ -31,7 +31,7 @@ def afterIdeal (m : After S) : Sim.Memory S :=
   let x := idealRule T t m.req
   {tape := t,fromSender := m.inbox,fromReceiver := decision t.k x
    stage := match x,m.payload with
-     | some _,none => .deliver (Grouped.selected c t.r.choice) (extract c t.r.choice)
+     | some _,none => .deliver (Grouped.selected c t.r.choice) (extract c t.r.choice S.cands)
      | _,_ => .done}
 
 def afterOT (m : After S) : BatchState P :=
@@ -91,7 +91,7 @@ theorem advance_ideal (m : After S) (start : Bool) (ht : localTable sid g = T) :
       | some v =>
         cases v with
         | payload Y =>
-          let m : Sim.Memory S := {tape := t,fromSender := some (.payload Y), fromReceiver := decision t.k (some y), stage := .deliver (Grouped.selected c t.r.choice) (extract c t.r.choice)}
+          let m : Sim.Memory S := {tape := t,fromSender := some (.payload Y), fromReceiver := decision t.k (some y), stage := .deliver (Grouped.selected c t.r.choice) (extract c t.r.choice S.cands)}
           exact Sim.sender_offer sid g m start d R σ Y rfl rfl
         | _ => exact Sim.done _
 

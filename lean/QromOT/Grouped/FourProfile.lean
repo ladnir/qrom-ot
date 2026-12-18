@@ -42,7 +42,8 @@ theorem schedule (p : Profile) :
 end Profile
 
 variable {P : Params} {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [DecidableEq U]
-  (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U) {D : P.Sound} {p : Profile}
+  (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U) (eG : G ≃ Fin (Fintype.card G))
+  (eC : P.Check ≃ Fin (Fintype.card P.Check)) {D : P.Sound} {p : Profile}
 
 /-- Only dimensions are supplied by the instance. Neither a bad-event
 probability nor a rank estimate for this particular passing set is an input. -/
@@ -57,7 +58,7 @@ structure Parameters (D : P.Sound) (p : Profile) : Prop where
   checks : D.m = p.checks
 
 theorem sizes (a : Parameters D p) :
-    Sizes (four P idx e) D p.groups p.words p.checks := by
+    Sizes (four P idx e eG eC) D p.groups p.words p.checks := by
   refine ⟨?_,?_,Fintype.card_fin 2,a.salt,a.label,a.challenge,a.digest,a.packed,a.checks⟩
   · change Fintype.card G = _
     have h := Fintype.card_congr (idx.trans D.rowSplit)

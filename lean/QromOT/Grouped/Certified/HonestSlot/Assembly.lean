@@ -3,7 +3,7 @@ import QromOT.Grouped.Certified.Sender.AssemblyAux.Ports
 
 /-! # X5f: assembly of the both-honest slot
 
-The both-honest leaf (stub `HonestSlot/Main.lean`, restated by audit 3 as
+The both-honest leaf (`HonestSlot/Main.lean`, restated by audit 3 as
 `honest_slot_reducesC`) is reduced to **one machine obligation**.
 
 **General ports** (`HonestSlot/AssemblyAux/Machine.lean`): `honest_slot_of_machine` proves the

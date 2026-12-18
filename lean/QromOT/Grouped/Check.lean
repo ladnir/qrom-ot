@@ -33,12 +33,12 @@ def check (r : S.Receiver) (d : BitVec P.wb) (R : S.Response) : S.Code (Option (
   let v ← fetch S .tweak ρ
   let A ← fetch S .check ρ
   let DU ← fetch S .shared ()
-  let y ← gather (decrypt r L DU)
+  let y ← gather S.enumG (decrypt r L DU)
   let x := fun p : P.Row =>
     let ij := S.coord.symm p
     y ij.1 ij.2 + S.bits (r.choice ij.1) ij.2 • P.tweak v
   let z := fun j => mix (P.column A j) x
-  let expected ← gather fun j => fetch S .tag (L.1,ρ,j,P.π (z j),z j)
+  let expected ← gather S.enumCheck fun j => fetch S .tag (L.1,ρ,j,P.π (z j),z j)
   return if (∀ i a, P.formatValid (L.2.2.2.1 i a) = true) ∧
       (∀ j, R.2 j (P.π (z j)) = expected j) then some x else none
 
@@ -59,7 +59,7 @@ theorem check_returns (T : S.Table) (r : S.Receiver) (d : BitVec P.wb) (R : S.Re
   exact done T _
 
 def finish (r : S.Receiver) (σ : P.Choice) (x : P.Row → P.L) (Y : Payload P) : S.Code P.Output := do
-  let masks ← gather fun j => fetch S .output (Y.1,j,σ j + (correct r σ x).2 j,
+  let masks ← gather (enumFin P.n) fun j => fetch S .output (Y.1,j,σ j + (correct r σ x).2 j,
     mix (P.outRow r.matrix j) x)
   return fun j => Y.2 j (σ j) + masks j
 

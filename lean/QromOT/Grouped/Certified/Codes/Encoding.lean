@@ -9,7 +9,9 @@ import QromOT.Grouped.Certified.Codes.AnswerEntry
   `tagWidth 12 = 4` bits, the purpose's input code `inputCode k d`, zeros up to the widest input
   code (`Codes/Address.lean`, `Codes/AddressInput.lean`);
 * `width := answerSize k`;
-* `answer x v := padBits (answerSize k) ((answerCode k x.1).enc v)` (`Codes/Answer.lean`).
+* `answer x v := padBits (answerSize k) ((answerCode k x.1).enc v)` (`Codes/Answer.lean`);
+* `decode x y := (readAnswer k x y).getD (answerDefault k x)`: the prefix read of the answer
+  register, total on every word (the answer codes are full, so `readAnswer` is always `some`).
 
 Facts for the later packages (setup port W3, compiler X1), all stated about `encoding`:
 
@@ -23,7 +25,8 @@ Facts for the later packages (setup port W3, compiler X1), all stated about `enc
 | `encoding_address_dec` | the decoder returns `some` exactly on code words (invalid words decode to `none`) |
 | `encoding_addressOf_ppt`, `encoding_addressOf` | encoding: from the input's code word to the address word, polynomial time |
 | `encoding_inputPart`, `encoding_sidPart`, `encoding_tagPart` (with `inputPart_ppt`, `sidPart_ppt`, `tagPart_ppt`) | decoding: projections of an address word, polynomial time |
-| `encoding_answer_injective`, `encoding_invFun_answer` | `Function.invFun (E.answer x)` (used by `E.read`) is a left inverse |
+| `encoding_answer_injective`, `encoding_invFun_answer` | `Function.invFun (E.answer x)` is a left inverse |
+| `encoding_decode`, `readAnswer_eq_decode`, `encoding_decode_word`, `encoding_decode_ppt` | the decoder `E.decode` (used by `E.read`) is the prefix read on every word, polynomial time by purpose |
 | `encoding_readAnswer`, `encoding_answer_word`, `encoding_answerPart` (with `answerPart_ppt`) | the left inverse is the polynomial-time prefix read of the answer word |
 | `answerWidth`, `answerValidity`, `inputWidth`, `inputValidity` | per purpose, uniform widths and validators of the answer and input codes |
 | `encoding_entryValid` | uniform validator of programmed-entry words `address ++ answer` for a fixed target session |
@@ -41,10 +44,31 @@ open scoped Classical
 
 variable {Sid : Type} [Global.Session Sid] [DecidableEq Sid] (sid : Sid)
 
+/-- Every word decodes under an answer code (the codes are full). -/
+theorem answerCode_dec_isSome (k : ℕ) (d : Purpose) (w : Fin (answerCode k d).width → Bool) :
+    ((answerCode k d).dec w).isSome := by
+  obtain ⟨v, rfl⟩ := answer_full k d w
+  rw [BitCode.dec_enc]
+  rfl
+
+/-- The answer read from an arbitrary answer register is always defined. -/
+theorem readAnswer_isSome (k : ℕ) (x : (shape k).Address) (y : Fin (answerSize k) → Bool) :
+    (readAnswer k x y).isSome :=
+  answerCode_dec_isSome k x.1 _
+
+/-- A fixed default answer: the value of the all-zero code word. -/
+def answerDefault (k : ℕ) (x : (shape k).Address) : (shape k).Value x :=
+  ((answerCode k x.1).dec fun _ => false).get (answerCode_dec_isSome k x.1 _)
+
 def encoding (k : ℕ) : (shape k).Encoding Sid where
   address := addressCode Sid k
   width := answerSize k
   answer := answerEmb k
+  decode x y := (readAnswer k x y).getD (answerDefault k x)
+  decode_answer x v := by
+    change (readAnswer k x (answerEmb k x v)).getD _ = v
+    rw [readAnswer_answerEmb]
+    rfl
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay
 
@@ -150,6 +174,46 @@ theorem encoding_answerPart (k : ℕ) (d : Purpose) (x : (shape k).Input d)
     answerPart d (k, List.ofFn ((encoding (Sid := Sid) k).answer ⟨d, x⟩ v)) =
       word (answerCode k d) v :=
   answerPart_word k d x v
+
+/-! ### The answer decoder (`E.decode`, used by `E.read`) -/
+
+theorem encoding_decode (k : ℕ) (x : (shape k).Address) (y : Fin (answerSize k) → Bool) :
+    (encoding (Sid := Sid) k).decode x y = (readAnswer k x y).getD (answerDefault k x) := rfl
+
+/-- On every word, `readAnswer` is defined and equals the decoder. -/
+theorem readAnswer_eq_decode (k : ℕ) (x : (shape k).Address) (y : Fin (answerSize k) → Bool) :
+    readAnswer k x y = some ((encoding (Sid := Sid) k).decode x y) := by
+  rw [encoding_decode]
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (readAnswer_isSome k x y)
+  rw [hv]
+  rfl
+
+theorem ofFn_unpadBits {W w : ℕ} (hw : w ≤ W) (z : Fin W → Bool) :
+    List.ofFn (BitCode.unpadBits w hw z) = (List.ofFn z).take w := by
+  apply List.ext_getElem
+  · simp only [List.length_ofFn, List.length_take]
+    omega
+  · intro i h1 h2
+    simp [BitCode.unpadBits]
+
+/-- **The decoder as a word program**: the code word of the decoded value is the prefix of the
+answer word (the answer codes are full, so validation always succeeds). -/
+theorem encoding_decode_word (k : ℕ) (d : Purpose) (x : (shape k).Input d)
+    (y : Fin (answerSize k) → Bool) :
+    word (answerCode k d) ((encoding (Sid := Sid) k).decode ⟨d, x⟩ y) =
+      answerPart d (k, List.ofFn y) := by
+  have h := readAnswer_eq_decode (Sid := Sid) k ⟨d, x⟩ y
+  have he := (answerCode k d).enc_dec _ _ h
+  change List.ofFn ((answerCode k d).enc _) = _
+  rw [he, answerPart, ofFn_unpadBits]
+
+/-- **The decoder is polynomial time**, by purpose: on the word of any answer register it
+returns the code word of the decoded value. -/
+theorem encoding_decode_ppt (d : Purpose) :
+    ∃ f : SizedWord → List Bool, ComputableInPolyTime f encSizedWord encBits ∧
+      ∀ k (x : (shape k).Input d) (y : Fin (encoding (Sid := Sid) k).width → Bool),
+        f (k, List.ofFn y) = word (answerCode k d) ((encoding (Sid := Sid) k).decode ⟨d, x⟩ y) :=
+  ⟨answerPart d, answerPart_ppt d, fun k x y => (encoding_decode_word k d x y).symm⟩
 
 /-! ### Programmed entries -/
 

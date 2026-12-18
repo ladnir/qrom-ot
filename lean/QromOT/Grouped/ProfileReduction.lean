@@ -14,14 +14,15 @@ open Benchmark
 
 variable (D : P.Sound) {p : Benchmark.Profile}
 variable {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [DecidableEq U]
-  (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U)
+  (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U) (eG : G ≃ Fin (Fintype.card G))
+  (eC : P.Check ≃ Fin (Fintype.card P.Check))
 
 /-- The small-set branch is dominated by the Fourier correction cost for both sizes. -/
 theorem benchmark_suffix (a : Benchmark.Parameters D p) :
-    suffixLoss (four P idx e) 64 = (2:ℝ)^(-(213:ℝ)/5) := by
-  have hs := sizes idx e a
+    suffixLoss (four P idx e eG eC) 64 = (2:ℝ)^(-(213:ℝ)/5) := by
+  have hs := sizes idx e eG eC a
   unfold suffixLoss
-  rw [show Walsh.correctionLoss (four P idx e).I 64 = (2:ℝ)^(-(213:ℝ)/5) from four_correction]
+  rw [show Walsh.correctionLoss (four P idx e eG eC).I 64 = (2:ℝ)^(-(213:ℝ)/5) from four_correction]
   refine max_eq_right ?_
   unfold fewLoss tiny
   rw [Fintype.card_fun,hs.groups_eq,hs.branches]
@@ -30,10 +31,10 @@ theorem benchmark_suffix (a : Benchmark.Parameters D p) :
 /-- Only the sender's statistical and oracle terms. The public-key tests
 remain explicit in the real/ideal bound. -/
 theorem benchmark_sender (a : Benchmark.Parameters D p) (Q : ℕ) :
-    senderError (four P idx e) 64 252 Q =
+    senderError (four P idx e eG eC) 64 252 Q =
       General.Realization.AsymFS.loss 252 Q + (2:ℝ)^(-(213:ℝ)/5) +
         Q * 2 / Real.sqrt (Fintype.card P.Pad) := by
-  rw [senderError,benchmark_suffix D idx e a]
+  rw [senderError,benchmark_suffix D idx e eG eC a]
   rfl
 
 set_option maxRecDepth 4000 in
@@ -42,8 +43,8 @@ set_option exponentiation.threshold 600 in
 tests total less than 2⁻⁴² with the 72-byte address pads. -/
 theorem benchmark_sender_at_cap (a : Benchmark.Parameters D p)
     (pads : Fintype.card P.Pad = 2^576) {Q : ℕ} (hq : Q ≤ 2^80) :
-    senderError (four P idx e) 64 252 Q < (2:ℝ)⁻¹ ^ 42 := by
-  rw [benchmark_sender D idx e a, pads, Nat.cast_pow, Nat.cast_ofNat,
+    senderError (four P idx e eG eC) 64 252 Q < (2:ℝ)⁻¹ ^ 42 := by
+  rw [benchmark_sender D idx e eG eC a, pads, Nat.cast_pow, Nat.cast_ofNat,
     show (2:ℝ)^576 = ((2:ℝ)^288)^2 by rw [← pow_mul],
     Real.sqrt_sq (by positivity)]
   have h₁ : (2:ℝ)^(-(213:ℝ)/5) ≤ 3/4 * (2:ℝ)⁻¹ ^ 42 := by
@@ -69,13 +70,13 @@ variable {Sid : Type} [Fintype Sid] [DecidableEq Sid] [Nonempty P.OutSeed]
 include law both in
 /-- Set `p` to `.ot128` or `.ot256`. No dense matrix, counting budget,
 slice error bound or correction-extractor premise is required. -/
-theorem benchmark_reduction [∀ x, Nonempty ((four P idx e).Value x)]
-    (E : (four P idx e).Encoding Sid) (a : Benchmark.Parameters D p) :
+theorem benchmark_reduction [∀ x, Nonempty ((four P idx e eG eC).Value x)]
+    (E : (four P idx e eG eC).Encoding Sid) (a : Benchmark.Parameters D p) :
     E.Reduction sid enc key H 64 252 := by
-  have hs := sizes idx e a
+  have hs := sizes idx e eG eC a
   have h : E.Reduction sid enc key H D.s 252 :=
-    global_reduction E sid enc key H (Transcript.seed_four P idx e) law both D.pad_two
-      (OutputSpec.ofSound D) (fourTranslation idx e)
+    global_reduction E sid enc key H (Transcript.seed_four P idx e eG eC) law both D.pad_two
+      (OutputSpec.ofSound D) (fourTranslation idx e eG eC)
       (Benchmark.counts hs p.schedule) (Benchmark.rate hs p.schedule)
   rwa [a.extra] at h
 

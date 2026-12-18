@@ -60,17 +60,19 @@ theorem finish_exact :
 instance binary_disclosure (P : Params) : Disclosure (binary P).codec := direct_disclosure _
 
 instance four_disclosure (P : Params) {G U : Type} [Fintype G] [DecidableEq G]
-    [Fintype U] [DecidableEq U] (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U) :
-    Disclosure (four P idx e).codec := masked_disclosure _ _
+    [Fintype U] [DecidableEq U] (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U)
+    (eG : G ≃ Fin (Fintype.card G)) (eC : P.Check ≃ Fin (Fintype.card P.Check)) :
+    Disclosure (four P idx e eG eC).codec := masked_disclosure _ _
 
 theorem seed_binary (P : Params) : SeedLaw (binary P) := by
   have : Subsingleton (binary P).codec.Random := inferInstanceAs (Subsingleton Unit)
   exact direct_seed
 
 theorem seed_four (P : Params) {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [DecidableEq U]
-    (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U) :
-    SeedLaw (four P idx e) :=
-  bijective_seed (S := four P idx e) (Function.bijective_id (α := P.L))
+    (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Layout.Pad U)
+    (eG : G ≃ Fin (Fintype.card G)) (eC : P.Check ≃ Fin (Fintype.card P.Check)) :
+    SeedLaw (four P idx e eG eC) :=
+  bijective_seed (S := four P idx e eG eC) (Function.bijective_id (α := P.L))
 
 end Transcript
 

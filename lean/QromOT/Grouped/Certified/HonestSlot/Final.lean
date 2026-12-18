@@ -6,13 +6,13 @@ import QromOT.Grouped.Certified.Reduction.Gate.Scratch
 
 /-! # X5f: the honest-slot machine from the programs
 
-* `honest_machine_of_programs P H …`: the statement of the `FourWay.honest_machine` stub
+* `honest_machine_of_programs P H …`: the statement of the `FourWay.honest_machine` obligation
   (`HonestSlot/Main.lean`) from the lazy programs `P : LazyPrograms Sid (DeviceOperation ⊕ Empty)`
-  and the word facts `H : ∀ fake, HonestWords Sid fake`; the binders after `H` are the stub's.
+  and the word facts `H : ∀ fake, HonestWords Sid fake`; the binders after `H` are the obligation's.
 * `honest_machine_closed hboot …`: the same at the closed programs `lazyPrograms Sid _`
   (`FinalAux/Programs.lean`) and X5w's step words `honest_step_words`, so only
   `hboot : HonestBootWords Sid` (the boot state word is uniform polynomial time) remains in front
-  of the stub's binders. The table words and the static normalization are proved.
+  of the obligation's binders. The table words and the static normalization are proved.
 
 At budgets `q`, `limit`: the gate family `G` is any (`exists_gateCircuit`), the scratch `w` is
 `honest_scratch` at `q`, `limit`. The machine is X5m1's `honestMachine G sid w fake`, booted by
@@ -44,7 +44,7 @@ variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
   (external : Presentation (fun k => LA k k) (fun k => netSpec (AQ k) (AR k)))
 
 /-- **X5f: the honest-slot machine**, from the lazy programs `P` and the word facts `H`. The
-binders after `H` are those of the `honest_machine` stub. -/
+binders after `H` are those of the `honest_machine` obligation. -/
 theorem honest_machine_of_programs (P : LazyPrograms Sid (DeviceOperation ⊕ Empty))
     (H : ∀ fake, HonestWords Sid fake)
     {cap : ℕ → ℕ} (_hcap : PolynomiallyBounded cap)
@@ -78,7 +78,7 @@ theorem honest_machine_of_programs (P : LazyPrograms Sid (DeviceOperation ⊕ Em
       (fun cache hc => hpw k sid (nodup_rowList k) (nodup_indexList k) t _ cache hc)
       (joint_allowed (encoding (Sid := Sid) k) sid ∅ (A k) (Z k) k (z k)) (hwrite k) _ }⟩
 
-/-- **X5f at the closed programs**: the `honest_machine` stub's binders after the boot word fact
+/-- **X5f at the closed programs**: the `honest_machine` obligation's binders after the boot word fact
 `hboot` (no program argument: `lazyPrograms Sid (DeviceOperation ⊕ Empty)`; the step words are
 X5w's `honest_step_words`). -/
 theorem honest_machine_closed (hboot : HonestBootWords Sid)

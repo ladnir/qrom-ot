@@ -24,6 +24,10 @@ structure Encoding (Sid : Type) where
   address : BitCode (Sid × S.Address)
   width : ℕ
   answer : (x : S.Address) → S.Value x ↪ (Fin width → Bool)
+  /-- An explicit decoder of answer words, defined on every word (also off the range of
+  `answer`), so that a read is a fixed function of the measured register. -/
+  decode : (x : S.Address) → (Fin width → Bool) → S.Value x
+  decode_answer : ∀ x v, decode x (answer x v) = v
 
 namespace Encoding
 
@@ -58,7 +62,7 @@ def read (sid : Sid) (i : Fin 2) (x : S.Address) : ProbOracleComp (E.Ports sid) 
     (.inl ⟨w,Function.Embedding.inl,.measure⟩)
   let _ ← ProbOracleComp.query (spec := E.Ports sid)
     (.inl ⟨w,Function.Embedding.inl,.unitary (OracleLayout.xorConstGate y)⟩)
-  return Function.invFun (E.answer x) (fun j => y (Fin.natAdd E.address.width j))
+  return E.decode x (fun j => y (Fin.natAdd E.address.width j))
 
 def active (q : S.Schedule) : Fin 2 :=
   match q with

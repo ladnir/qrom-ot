@@ -5,8 +5,8 @@ import QromOT.Grouped.Certified.Sender.BootProof
 Audit 3 (`FOUR-WAY-PLAN3.md` §2.2) restated the leaf at the concrete four-way instance
 (`encoding`, `setupPort`, `partyPort`, `rawReal`, `routedReal`) with the control cap `hcap`,
 `control`: `sender_slot_reducesC`. It is proved from `sender_slot_reducesC_of_machine`
-(`Sender/Assembly.lean`) and **one remaining obligation**, `sender_machine` (STUB, X4m2): the
-gate-form machine `SenderGateMachine` for every adversary, tester, auxiliary word, column, hybrid
+(`Sender/Assembly.lean`) and the obligation `sender_machine` (X4m2, proved by X4b′'s
+`sender_machine_final`, `Sender/BootProof.lean`): the gate-form machine `SenderGateMachine` for every adversary, tester, auxiliary word, column, hybrid
 set and row context the leaf quantifies over. -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false

@@ -73,7 +73,7 @@ theorem firstGroup_returns (T : S.Table) (r : S.Receiver) (i : S.G) :
   exact done T _
 
 def start (r : S.Receiver) : S.Code (S.First × BitVec P.wb) := do
-  let k ← gather (firstGroup r)
+  let k ← gather S.enumG (firstGroup r)
   let d ← fetch S .first k
   return (k,d)
 

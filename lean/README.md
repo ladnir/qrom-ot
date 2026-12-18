@@ -7,6 +7,9 @@ import QromOT
 
 #check @QromOT.regev_realizes_ot
 #print axioms QromOT.regev_realizes_ot
+#check @QromOT.regev_realizes_four_way_ot
+#print axioms QromOT.regev_realizes_four_way_ot
+#check @QromOT.regev_realizes_four_way_ot_real
 ```
 
 For security parameter `k`, the theorem covers `k + 1` chosen transfers of
@@ -15,6 +18,29 @@ quantum algorithms with independent quantum advice. It gives an honest-party
 QPT certificate and CSLib's `Computational.Global.EmulatesOn` for the real
 batch protocol and the wrapped ideal OT. The wrapper forwards programming
 requests with the ideal functionality's authenticated session identity.
+
+`QromOT.regev_realizes_four_way_ot` gives the same two conclusions for the
+grouped four-way protocol on the same control interface, under the same
+assumption. Its [statement](QromOT/Grouped/Certified/Theorem.lean) is about the
+elementary real family `realL`, the lowered `(encoding k).real`, just as the binary
+theorem is about `CertifiedRealExec.lowerProtocol`. Its execution law equals
+that of the unlowered protocol (`run_realL`), so
+`QromOT.regev_realizes_four_way_ot_real` states the emulation for the unlowered
+`real` as well. The certificate is only for `realL`: the reads of `real` apply
+a constant-XOR gate wider than a certificate's gates may be.
+
+Notes on the four-way proof:
+
+- Each key-comparison test is discharged through
+  [`Reduces`](QromOT/Grouped/Certified/Reduces.lean): its Gaussian
+  decision-LWE advantage is dominated, up to a negligible term, by that of a
+  QPT word test with polynomial advice, which is what the assumption consumes.
+  It does not go through `TestTime`/`Implemented`, and
+  `gaussian_execution` is not used.
+- `Shape.Encoding.finite` (`Resolve.lean`) now also needs
+  `[∀ x, Nonempty (S.Value x)]`, for its explicit answer decoder.
+- `Shape.binary` still orders its checks by `Fintype.equivFin` (choice). It is
+  noncomputable, and the binary theorem does not use it.
 
 ## Reading the proof
 
@@ -73,7 +99,9 @@ Its loss bounds the difference in output probabilities for those executions.
 The cap `Q` counts public oracle evaluations by the adversary and environment,
 including coherent queries across sessions. The key terms are advantages
 of the actual tests derived from this context. Running time `T` is separate.
-The grouped proof supplies no QPT certificates for these tests or the simulator.
+These generic reductions supply no QPT certificates for these tests or the
+simulator. For the four-way Gaussian family the certified proof does (see
+`QromOT.regev_realizes_four_way_ot`).
 
 The generic reductions take the encryption law, row hiding, two-tail replacement,
 soundness and [dimension conditions](QromOT/Grouped/Parameters.lean) as
@@ -84,7 +112,9 @@ binary theorem at the top of this guide also covers efficiency.
 
 ### Growing four-way Gaussian LWE family
 
-See the [QPT certificate handoff](FOUR-WAY-QPT.md) for the remaining efficiency proofs.
+The efficiency proofs are complete in
+[`QromOT.regev_realizes_four_way_ot`](QromOT/Grouped/Certified/Theorem.lean). See the
+[QPT certificate handoff](FOUR-WAY-QPT.md) for its structure.
 
 ```lean
 open QromOT.BatchOT.Grouped.Lattice
@@ -115,8 +145,9 @@ samples the other sessions' oracle table and the protocol tapes internally.
 distinguishing advantage under CSLib's quantum-advice Gaussian decision-LWE
 assumption, a polynomial joint query bound and [TestTime](QromOT/Grouped/LatticeExecution.lean).
 The last condition requires [uniform QPT implementations](QromOT/Grouped/LatticeAdvice.lean) of the derived word
-tests with polynomial classical and quantum advice. Proving those implementations
-from efficient callers and certifying the simulator's running time remain open.
+tests with polynomial classical and quantum advice. The certified four-way theorem
+does not need this condition: it bounds the test advantages through `Reduces`
+and certifies the simulator's running time.
 [The non-lattice terms](QromOT/Grouped/LatticeResidual.lean) are negligible for
 every polynomial query cap independently of that timing work.
 

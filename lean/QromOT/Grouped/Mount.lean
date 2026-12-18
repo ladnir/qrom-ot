@@ -22,7 +22,7 @@ abbrev RealW := E.Scratch ⊕ Empty
 
 def load (W : Type) (x : S.Address) : ProbOracleComp
     (WriteExecution.ClosedPorts (W ⊕ E.RealW)) (S.Value x) :=
-  Function.invFun (E.answer x) <$>
+  E.decode x <$>
     closedRead (Function.Embedding.inl.trans Function.Embedding.inr)
       (E.address.enc (sid,x)) (g.answer E.answer E.address.dec)
 
@@ -43,7 +43,7 @@ theorem load_run [Wires W] [Fintype Ref] [DecidableEq Ref]
     ProbOracleComp.runWith_pure]
   simp [SessionRouting.xorMap]
   rw [State.answer_some E.answer g (E.address.dec_enc (sid,x))]
-  exact congrArg PMF.pure (Prod.ext (Function.leftInverse_invFun (E.answer x).injective _) rfl)
+  exact congrArg PMF.pure (Prod.ext (E.decode_answer x _) rfl)
 
 variable [Fintype Sid] [DecidableEq Sid] (k : ℕ) (e : Empty ↪ W)
 

@@ -10,7 +10,7 @@ either the default state word or, selected by the slot word (`slotSel`), the wor
 the normalized stored banks (`Banks`), the boot patch entry words (`Patch`), the empty cache and the
 memory word (`Memory`). `bootFn_eq`: it is the state word of the boot.
 
-`sender_machine_final`: the `FourWay.sender_machine` stub (`Sender/Main.lean`), with the stub's
+`sender_machine_final`: the `FourWay.sender_machine` obligation (`Sender/Main.lean`), with the obligation's
 binders and no hypothesis (`sender_machine_closed bootWord`).
 -/
 noncomputable section
@@ -213,7 +213,7 @@ variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
   (external : Presentation (fun k => LA k k) (fun k => netSpec (AQ k) (AR k)))
 
 /-- **X4m2, closed**: the gate-form sender machine for every adversary, tester, auxiliary word,
-column, hybrid set and row context of the leaf (the binders of the `sender_machine` stub). -/
+column, hybrid set and row context of the leaf (the binders of the `sender_machine` obligation). -/
 theorem sender_machine_final {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
     (control : ∀ k q r, (external.words.reply k q r).length ≤ cap k)
     (A : Computational.Global.Adversary (deployment encoding sid setupPort)

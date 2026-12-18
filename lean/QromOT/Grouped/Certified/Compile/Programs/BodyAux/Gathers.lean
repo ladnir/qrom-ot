@@ -81,7 +81,8 @@ theorem width_valuesGather :
 /-- The matrices of all groups, gathered in the order of `finEnum`. -/
 def Compiled.matrices :
     Compiled G (fun b => matrixGather (κ b))
-      (fun b => Reads.gather fun x : (shape (κ b)).G => Reads.fetch (shape (κ b)) .matrix x) :=
+      (fun b => Reads.gather (shape (κ b)).enumG fun x : (shape (κ b)).G =>
+        Reads.fetch (shape (κ b)) .matrix x) :=
   Compiled.gather G (ι := fun b => (shape (κ b)).G) (card_group_ppt hκ)
     (fun b => finEnum (n (κ b))) (fun b => hG.fin (n (κ b)))
     (fun b => answerCode (κ b) .matrix) ((answerWidth .matrix).comp hκ)
@@ -99,7 +100,8 @@ def Compiled.matrices :
 def Compiled.keysAll (K : (b : β) → (shape (κ b)).First)
     (hK : ComputableInPolyTime (fun b => word (Wire.first (κ b)) (K b)) e encBits) :
     Compiled G (fun b => keysGather (κ b))
-      (fun b => Reads.gather fun x : (shape (κ b)).G => Reads.gather fun x' : (shape (κ b)).A =>
+      (fun b => Reads.gather (shape (κ b)).enumG fun x : (shape (κ b)).G =>
+        Reads.gather (shape (κ b)).enumA fun x' : (shape (κ b)).A =>
         Reads.key (K b) x x') :=
   have q := (ComputableInPolyTime.fst e encUnary).comp
     (ComputableInPolyTime.fst (encProd e encUnary) encUnary)
@@ -125,7 +127,8 @@ def Compiled.valuesAll (s : (b : β) → (shape (κ b)).Sender)
     (δ : (b : β) → (batch (κ b)).L)
     (hδ : ComputableInPolyTime (fun b => word (bitsCode (label (κ b))) (δ b)) e encBits) :
     Compiled G (fun b => valuesGather (κ b))
-      (fun b => Reads.gather fun x : (shape (κ b)).G => Reads.gather fun x' : (shape (κ b)).A =>
+      (fun b => Reads.gather (shape (κ b)).enumG fun x : (shape (κ b)).G =>
+        Reads.gather (shape (κ b)).enumA fun x' : (shape (κ b)).A =>
         Reads.prepare (s b) (δ b) x x') :=
   have q := (ComputableInPolyTime.fst e encUnary).comp
     (ComputableInPolyTime.fst (encProd e encUnary) encUnary)
@@ -180,20 +183,22 @@ theorem bodyVal_ppt {I : Type} {e : I ↪ List Bool} {κ : I → ℕ}
 def stage₃ {k : ℕ} (s : (shape k).Sender) (δ : (batch k).L) (DU : (batch k).SharedPub)
     (A : (shape k).G → (batch k).RowPub) (K : (shape k).G → (shape k).A → (batch k).Key) :
     (shape k).Code (shape k).Body :=
-  (Reads.gather fun x : (shape k).G => Reads.gather fun x' : (shape k).A =>
-    Reads.prepare s δ x x') >>= fun V => pure (bodyVal s DU A K V)
+  (Reads.gather (shape k).enumG fun x : (shape k).G =>
+    Reads.gather (shape k).enumA fun x' : (shape k).A => Reads.prepare s δ x x') >>=
+    fun V => pure (bodyVal s DU A K V)
 
 /-- After the matrices: gather the keys. -/
 def stage₂ {k : ℕ} (s : (shape k).Sender) (F : (shape k).First) (δ : (batch k).L)
     (DU : (batch k).SharedPub) (A : (shape k).G → (batch k).RowPub) :
     (shape k).Code (shape k).Body :=
-  (Reads.gather fun x : (shape k).G => Reads.gather fun x' : (shape k).A => Reads.key F x x') >>=
+  (Reads.gather (shape k).enumG fun x : (shape k).G =>
+    Reads.gather (shape k).enumA fun x' : (shape k).A => Reads.key F x x') >>=
     fun K => stage₃ s δ DU A K
 
 /-- After the shared value: gather the matrices. -/
 def stage₁ {k : ℕ} (s : (shape k).Sender) (F : (shape k).First) (δ : (batch k).L)
     (DU : (batch k).SharedPub) : (shape k).Code (shape k).Body :=
-  (Reads.gather fun x : (shape k).G => Reads.fetch (shape k) .matrix x) >>= fun A =>
+  (Reads.gather (shape k).enumG fun x : (shape k).G => Reads.fetch (shape k) .matrix x) >>= fun A =>
     stage₂ s F δ DU A
 
 theorem makeBody_eq {k : ℕ} (s : (shape k).Sender) (F : (shape k).First) (δ : (batch k).L) :

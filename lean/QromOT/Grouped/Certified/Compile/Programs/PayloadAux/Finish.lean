@@ -134,7 +134,7 @@ abbrev finishRead (k : ℕ) (r : (shape k).Receiver) (σ : (batch k).Choice)
 /-- **The finish is the reads followed by the unmasking.** -/
 theorem finish_eq (k : ℕ) (r : (shape k).Receiver) (σ : (batch k).Choice)
     (x : (batch k).Row → (batch k).L) (Y : Payload (batch k)) :
-    Reads.finish r σ x Y = Reads.gather (finishRead k r σ x Y) >>=
+    Reads.finish r σ x Y = Reads.gather (Reads.enumFin (batch k).n) (finishRead k r σ x Y) >>=
       fun masks => pure (fun j => Y.2 j (σ j) + masks j) := rfl
 
 /-- The address of the finish read at the position `j`. -/
@@ -247,7 +247,7 @@ theorem finishInput_ppt :
 def finishMasks :
     Compiled F (fun a => ((answerCode (κ a) .output).pi (Fintype.card (Fin (batch (κ a)).n))).transfer
         (Equiv.arrowCongr (finEnum (n (κ a))) (Equiv.refl _)))
-      (fun a => Reads.gather (finishRead (κ a) (r a) (σ a) (x a) (Y a))) :=
+      (fun a => Reads.gather (Reads.enumFin (batch (κ a)).n) (finishRead (κ a) (r a) (σ a) (x a) (Y a))) :=
   Compiled.gather F (ι := fun a => Fin (batch (κ a)).n) (card_n_ppt hκ)
     (fun a => finEnum (n (κ a))) (fun _ => hF.fin _)
     (fun a => answerCode (κ a) .output) ((answerWidth .output).comp hκ)
