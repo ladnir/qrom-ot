@@ -84,6 +84,8 @@ binary theorem at the top of this guide also covers efficiency.
 
 ### Growing four-way Gaussian LWE family
 
+See the [QPT certificate handoff](FOUR-WAY-QPT.md) for the remaining efficiency proofs.
+
 ```lean
 open QromOT.BatchOT.Grouped.Lattice
 #check @gaussian_reduction
