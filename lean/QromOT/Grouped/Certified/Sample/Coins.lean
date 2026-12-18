@@ -11,8 +11,8 @@ parameter:
 * `senderCoins_exact : Exact sendCode (fun k => (shape k).senderCoins (enc k))`
 * `simTape_exact : Exact tapeCode (fun k => Sim.Memory.tape <$> Sim.init (enc k) (key k) (shape k))`
 * `realCoins_exact : Exact coinsCode realCoins`, where `realCoins k` is the pair of coin tapes
-  drawn by `E.real`'s `init` and by the controller's honest branch (`real_init`,
-  `controller_init_honest`).
+  drawn by `E.real`'s `init` and by the controller's honest branch (`Sample.real_init`,
+  `Sample.honest_init` in `Sample/Init.lean`).
 
 `Exact c d` is `IsPPTOn encUnary encBits (fun k => word (c k) <$> d k)`; `Exact.param` turns it
 into the `encPPTParam n` form of `DepQPTCertificate.init`.
