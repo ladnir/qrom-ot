@@ -54,7 +54,7 @@ theorem full_keysCode (k : ℕ) : Wire.Full (keysCode k) :=
 theorem publicKeys_eq (k : ℕ) (K : (shape k).G → (shape k).A → (batch k).KeyCoins) :
     Reads.publicKeys K = (fun A : Fin (n k) → (batch k).RowPub =>
         (fun p => (batch k).pubKey (A p.1) (K p.1 p.2) : (shape k).Keys)) <$>
-      Reads.gather (fun x : (shape k).G => Reads.fetch (shape k) .matrix x) :=
+      Reads.gather (shape k).enumG (fun x : (shape k).G => Reads.fetch (shape k) .matrix x) :=
   (bind_pure_comp _ _)
 
 /-! ### The key loop -/

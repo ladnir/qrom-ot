@@ -76,7 +76,8 @@ abbrev unRead (k : ℕ) (u : Correction (batch k)) (x : (shape k).G × (shape k)
 /-- **The unmasking is the hash reads followed by the XOR.** -/
 theorem unmask_eq (k : ℕ) (u : Correction (batch k)) (x : (shape k).G × (shape k).I → (batch k).L)
     (δ : (batch k).L) (Y : Payload (batch k)) :
-    Reads.unmask u x δ Y = Reads.gather (fun j => Reads.gather fun b => unRead k u x δ Y j b) >>=
+    Reads.unmask u x δ Y = Reads.gather (Reads.enumFin (batch k).n) (fun j =>
+      Reads.gather Reads.bitEnum fun b => unRead k u x δ Y j b) >>=
       fun hash => pure fun j b => Y.2 j b + hash j b := rfl
 
 /-- The address of the hash read at the outer position `j` and the inner position `j'`. -/
@@ -137,8 +138,8 @@ theorem unInput_ppt :
 /-- **The hash reads of the unmasking, compiled.** -/
 def unHashes :
     Compiled F (fun a => masksCode (κ a))
-      (fun a => Reads.gather fun j => Reads.gather fun b =>
-        unRead (κ a) (u a) (x a) (δ a) (Y a) j b) :=
+      (fun a => Reads.gather (Reads.enumFin (batch (κ a)).n) fun j =>
+        Reads.gather Reads.bitEnum fun b => unRead (κ a) (u a) (x a) (δ a) (Y a) j b) :=
   Compiled.gather₂ F (ι := fun a => Fin (batch (κ a)).n) (ι' := fun _ => ZMod 2)
     (card_n_ppt hκ) (ComputableInPolyTime.const _)
     (fun a => finEnum (n (κ a))) (fun _ => finEnum 2) (fun _ => hF.fin _) (fun _ => hF.fin 2)

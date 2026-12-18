@@ -118,7 +118,8 @@ theorem StartAux.card_group_ppt :
 `Wire.first k`. -/
 def StartAux.gatherFirst (r : (a : α) → (shape (κ a)).Receiver)
     (hr : ComputableInPolyTime (fun a => word (receiver (κ a)) (r a)) i encBits) :
-    Compiled F (fun a => Wire.first (κ a)) (fun a => Reads.gather (Reads.firstGroup (r a))) :=
+    Compiled F (fun a => Wire.first (κ a)) (fun a =>
+      Reads.gather (shape (κ a)).enumG (Reads.firstGroup (r a))) :=
   StartAux.recode F
     (Compiled.gather F (ι := fun a => (shape (κ a)).G) (StartAux.card_group_ppt hκ)
       (fun a => finEnum (n (κ a))) (fun a => hF.fin (n (κ a)))
@@ -137,7 +138,7 @@ abbrev StartAux.startRest (k : ℕ) (K : (shape k).First) :
   Reads.fetch (shape k) .first K >>= fun d => pure (K, d)
 
 theorem StartAux.start_eq (k : ℕ) (r : (shape k).Receiver) :
-    Reads.start r = Reads.gather (Reads.firstGroup r) >>= StartAux.startRest k := rfl
+    Reads.start r = Reads.gather (shape k).enumG (Reads.firstGroup r) >>= StartAux.startRest k := rfl
 
 /-- The `.first` digest and the output pair, compiled. -/
 def StartAux.startTail {β : Type} {e : β ↪ List Bool} {κ : β → ℕ} (F : Fetcher Op e κ)

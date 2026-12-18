@@ -149,7 +149,8 @@ theorem digitAt_ppt {I : Type} {e : I ↪ List Bool} {j : I → ℕ}
 
 theorem digitEnum_symm (t : Fin (Fintype.card Layout.Digit)) : digitEnum.symm t = digitAt t.val := by
   have ht : t.val < 4 := card_digit ▸ t.isLt
-  simp only [digitEnum, digitAt, Equiv.symm_trans_apply]
+  rw [digitEnum_eq]
+  simp only [digitAt, Equiv.symm_trans_apply]
   congr 1
   ext
   simp [Nat.mod_eq_of_lt ht]
