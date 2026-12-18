@@ -1,5 +1,7 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.HonestSlot.Tape
+import QromOT.Grouped.Certified.HonestSlot.Spike
 import QromOT.Grouped.Certified.Honest.Party
 import QromOT.Grouped.Certified.Honest.Init
 import QromOT.Grouped.Certified.Reduction.Gate.Budget
