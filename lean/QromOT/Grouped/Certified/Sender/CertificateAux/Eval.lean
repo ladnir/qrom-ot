@@ -38,9 +38,9 @@ theorem eval_ppt :
     IsOraclePPTOn (Operation := DeviceOperation ⊕ Empty) enc (encProd encBits encBits)
       (fun x => step G sid w external (p x) (.inr false, r x) (s x)) := by
   have h := view_guarded_ppt G sid w (f := fun x => (stateDecode Sid (p x).secParam (s x)).view sid)
-    (view_ppt hk W hs sid) (rows_ppt hk W hs) WordInterface.empty (emptyLend 0)
+    (view_ppt hk hs W sid) (rows_ppt hk hs W) WordInterface.empty (emptyLend 0)
     (fun x => (p x).replyBound)
-  have keep := norm_ppt hk W hs
+  have keep := norm_ppt (Sid := Sid) hk hs
   refine (h.map_with (f := fun x _ => (([] : List Bool),
       stateEnc Sid (p x).secParam (stateDecode Sid (p x).secParam (s x))))
     (output := encProd encBits encBits) ((const []).prod (keep.comp (fst enc encUnit)))).of_eq ?_

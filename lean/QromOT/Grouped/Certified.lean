@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.HonestSlot.Words
 import QromOT.Grouped.Certified.Honest.Assembly
 import QromOT.Grouped.Certified.Controller.Assembly
 import QromOT.Grouped.Certified.Controller.Sender

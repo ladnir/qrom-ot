@@ -1,4 +1,5 @@
 import QromOT.Grouped.Certified.HonestSlot.CertificateAux.Live
+import QromOT.Efficiency.Sampling.Parser
 
 /-! # X5m2 (codec): the state words of the uniform honest-slot machine
 
@@ -6,9 +7,14 @@ The state `HonestState Sid k` of X5m1's machine is written as three words,
 
   `stateEnc k st = encProd (staticEnc k (toStatic st), encProd (cacheWord k st.cache, live word))`:
 
-* the **static word** `staticEnc k s`: the index word `TableView.enc` of the table view of the
-  boot data `s = toStatic st` (degrees, seeds, patch) with an empty cache. It is literally the
-  index word of the view the honest parties read (`readView_enc`);
+* the **static word** `staticEnc Sid k s` of the boot data `s = toStatic st : Static Sid k`
+  (`Bank × Bank × patch` with the banks well formed, `WellFormed Sid k`): the two stored banks as
+  plain bank words (`bankEncoding`) and the patch as its entry words (`setupEntry`, like the
+  cache). Decoding **reparses** (`staticDecode`): the banks with the total parser `Gate.bankRead`
+  (frames, `queryOfBits`), normalized by `Gate.normBanks` (the default banks `defaultLoc`,
+  `defaultFor`, zero modulus words, unless well formed; as on the sender side), the patch as the
+  valid entry frames. No modulus value is validated or produced (`staticNorm_eq`; audit 4,
+  fix (b));
 * the **cache word** `encList (cellEnc k) cache`: every programmed cell `⟨(t, x), v⟩` as the
   pair `(word Session.wire t, setupEntry k ⟨x, v⟩)` (`cell`);
 * the **live word** `word (liveCode k) (toLive st)`: coins, clock, lazy cache (`Live.lean`).
@@ -29,60 +35,105 @@ open QromOT.BatchOT.Global.CertifiedSetupWords (inCode partialInv_some inCode_eq
 open Turing.MultiTapeTM
 open Cslib.Encoding (delimit undelimit dropDelimited undelimit_delimit_append
   dropDelimited_delimit_append)
+open QromOT.BatchOT.CertifiedHash (queryEncoding queryOfBits queryOfBits_eq)
 open FS.Seeded FS.Growing Direct Gate HonestSlotMachine
 
 variable {Sid : Type} [Global.Session Sid]
 
+/-! ### Patch words -/
+
+/-- **The patch read off a patch word**: its valid entry frames (`SetupWords.writesDecode`). -/
+abbrev patchDecode (k : ℕ) (w : List Bool) : List (Σ x : (shape k).Address, (shape k).Value x) :=
+  SetupWords.writesDecode setupEntry k w
+
+/-- The entry words of a decoded patch are its valid frames. -/
+theorem patchDecode_entries (k : ℕ) (v : List Bool) :
+    (patchDecode k v).map (setupEntry k) = (frames v).filter (inCode (setupEntry k)) := by
+  unfold patchDecode SetupWords.writesDecode
+  induction frames v with
+  | nil => rfl
+  | cons a xs ih =>
+    rw [List.filter_cons, List.filterMap_cons, inCode_eq_isSome]
+    cases h : Function.partialInv (setupEntry k) a with
+    | none => simpa [h] using ih
+    | some x =>
+      simp only [Option.isSome_some, ite_true, List.map_cons]
+      rw [ih, partialInv_some (setupEntry k) a x h]
+
+/-- **The normalized patch word**: the valid entry frames, re-framed. -/
+theorem patchDecode_norm (k : ℕ) (v : List Bool) :
+    encList (setupEntry k) (patchDecode k v) =
+      encList encBits ((frames v).filter (inCode (setupEntry k))) := by
+  rw [encList_eq_encList_bits_map, patchDecode_entries]
+
 /-! ### The static part -/
 
+/-- The words of boot data: two banks and a patch. -/
+abbrev StaticData (k : ℕ) : Type :=
+  Bank × Bank × List (Σ x : (shape k).Address, (shape k).Value x)
+
 variable (Sid) in
-/-- **The boot data of a state**: degrees, seeds and patch (never changed by an activation). -/
-structure Static (k : ℕ) where
-  /-- The local seed degree. -/
-  m : ℕ
-  /-- The foreign seed degree. -/
-  m' : ℕ
-  /-- The local seed. -/
-  seed : Seed (polyHashes k) m
-  /-- The foreign seed. -/
-  foreign : ForeignSeed (polyForeign Sid k) m'
-  /-- The boot patch. -/
-  patch : List (Σ x : (shape k).Address, (shape k).Value x)
+/-- **The boot data of a state**: the two stored banks, well formed at `k` (`WellFormed`), and
+the patch (never changed by an activation). -/
+abbrev Static (k : ℕ) : Type := {s : StaticData k // WellFormed Sid k s.1 s.2.1 = true}
 
 /-- The table view of boot data, with an empty cache. -/
-def Static.view {k : ℕ} (s : Static Sid k) : TableView Sid :=
-  TableView.ofSeeds k s.seed s.foreign s.patch []
+def Static.view {k : ℕ} (s : Static Sid k) : TableView Sid := ⟨k, s.1.1, s.1.2.1, s.1.2.2, []⟩
 
-theorem Static.view_injective (k : ℕ) : Function.Injective (Static.view (Sid := Sid) (k := k)) := by
-  rintro ⟨m, m', c, f, P⟩ ⟨m₂, m₂', c₂, f₂, P₂⟩ h
-  obtain ⟨rfl, hc, rfl, hf, rfl, -⟩ := TableView.ofSeeds_inj h
-  obtain rfl := eq_of_heq hc
-  obtain rfl := eq_of_heq hf
+/-- The words of boot data: both banks as bank words, then the patch as entry words. -/
+abbrev staticDataEnc (k : ℕ) : StaticData k ↪ List Bool :=
+  encProd bankEncoding (encProd bankEncoding (encList (setupEntry k)))
+
+variable (Sid) in
+/-- **The static word**: both stored banks as bank words, then the patch as entry words. -/
+def staticEnc (k : ℕ) : Static Sid k ↪ List Bool :=
+  ⟨fun s => staticDataEnc k s.1, (staticDataEnc k).injective.comp Subtype.val_injective⟩
+
+theorem staticEnc_apply (k : ℕ) (s : Static Sid k) : staticEnc Sid k s = staticDataEnc k s.1 :=
   rfl
 
 variable (Sid) in
-/-- **The static word**: the index word of the boot data's table view. -/
-def staticEnc (k : ℕ) : Static Sid k ↪ List Bool :=
-  ⟨fun s => TableView.enc Sid s.view, (TableView.enc Sid).injective.comp (Static.view_injective k)⟩
+/-- **The banks read off a static word**: reparsed (`bankRead`, total) and normalized
+(`normBanks`: the default banks unless well formed; as on the sender side). -/
+def staticBanks (k : ℕ) (w : List Bool) : Bank × Bank :=
+  normBanks Sid k (bankRead (undelimit w), bankRead (undelimit (dropDelimited w)))
 
 variable (Sid) in
-/-- The boot data of `defaultState`. -/
-def staticDefault (k : ℕ) : Static Sid k :=
-  ⟨0, 0, fun _ _ i => i.elim0, fun _ _ i => i.elim0, []⟩
-
-variable (Sid) in
-/-- Decoding the static word (`staticDefault` off the range). -/
+/-- **Decoding the static word**: the normalized reparsed banks, the patch by its valid entry
+frames. -/
 def staticDecode (k : ℕ) (w : List Bool) : Static Sid k :=
-  (Function.partialInv (staticEnc Sid k) w).getD (staticDefault Sid k)
+  ⟨((staticBanks Sid k w).1, (staticBanks Sid k w).2,
+    patchDecode k (dropDelimited (dropDelimited w))), wellFormed_normBanks k _⟩
 
 @[simp] theorem staticDecode_enc (k : ℕ) (s : Static Sid k) :
     staticDecode Sid k (staticEnc Sid k s) = s := by
-  rw [staticDecode, Function.partialInv_left (staticEnc Sid k).injective]
-  rfl
+  obtain ⟨⟨l, f, P⟩, hw⟩ := s
+  have hb : staticBanks Sid k (staticEnc Sid k ⟨(l, f, P), hw⟩) = (l, f) := by
+    simp only [staticBanks, staticEnc_apply, Cslib.Encoding.encProd_apply,
+      undelimit_delimit_append, dropDelimited_delimit_append, bankRead_enc]
+    exact normBanks_of hw
+  apply Subtype.ext
+  simp only [staticDecode, hb]
+  simp only [staticEnc_apply, Cslib.Encoding.encProd_apply,
+    dropDelimited_delimit_append, patchDecode, SetupWords.writesDecode_enc]
 
 variable (Sid) in
 /-- The normalized static word. -/
-def staticNorm (k : ℕ) (w : List Bool) : List Bool := staticEnc Sid k (staticDecode Sid k w)
+def staticNorm (k : ℕ) (w : List Bool) : List Bool :=
+  staticEnc Sid k (staticDecode Sid k w)
+
+/-- **Normalizing a static word**: the normalized reparsed banks, then the valid entry frames of
+the patch part, re-framed. -/
+theorem staticNorm_eq (k : ℕ) (w : List Bool) :
+    staticNorm Sid k w = encProd encBits (encProd encBits encBits)
+      (bankEncoding (staticBanks Sid k w).1,
+        (bankEncoding (staticBanks Sid k w).2,
+          encList encBits ((frames (dropDelimited (dropDelimited w))).filter
+            (inCode (setupEntry k))))) := by
+  rw [staticNorm, staticEnc_apply, staticDecode, Cslib.Encoding.encProd_apply,
+    Cslib.Encoding.encProd_apply, Cslib.Encoding.encProd_apply, Cslib.Encoding.encProd_apply,
+    patchDecode_norm]
+  rfl
 
 /-! ### The cache cells -/
 
@@ -201,7 +252,7 @@ theorem cacheDecode_norm (k : ℕ) (w : List Bool) :
 
 /-- The boot data of a state. -/
 def toStatic {k : ℕ} (st : HonestState Sid k) : Static Sid k :=
-  ⟨st.m, st.m', st.seed, st.foreign, st.patch⟩
+  ⟨(st.loc, st.for, st.patch), st.wf⟩
 
 /-- The live data of a state. -/
 def toLive {k : ℕ} (st : HonestState Sid k) : Live k :=
@@ -210,14 +261,13 @@ def toLive {k : ℕ} (st : HonestState Sid k) : Live k :=
 /-- A state from boot data, cache and live data. -/
 def ofParts {k : ℕ} (s : Static Sid k) (c : CacheList (shape k) Sid) (l : Live k) :
     HonestState Sid k :=
-  ⟨s.m, s.m', s.seed, s.foreign, s.patch, c, l.1, l.2.1, l.2.2.1, l.2.2.2.1, l.2.2.2.2⟩
+  ⟨s.1.1, s.1.2.1, s.2, s.1.2.2, c, l.1, l.2.1, l.2.2.1, l.2.2.2.1, l.2.2.2.2⟩
 
 theorem ofParts_parts {k : ℕ} (st : HonestState Sid k) :
     ofParts (toStatic st) st.cache (toLive st) = st := rfl
 
-/-- **The index word of the read view is the static word.** -/
-theorem readView_enc {k : ℕ} (st : HonestState Sid k) :
-    TableView.enc Sid st.readView = staticEnc Sid k (toStatic st) := rfl
+/-- **The read view of a state is the view of its boot data.** -/
+theorem readView_static {k : ℕ} (st : HonestState Sid k) : st.readView = (toStatic st).view := rfl
 
 /-- The three words of a state. -/
 abbrev Words := List Bool × List Bool × List Bool

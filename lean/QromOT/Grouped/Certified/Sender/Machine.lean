@@ -6,7 +6,7 @@ import QromOT.Grouped.Certified.Honest.Party
 `senderMachine G sid w Q k C` is one machine per security parameter `k` (the corruption set
 `C : Finset (Fin 0)` of the reduction is ignored), with private register `Fin (w.eval k)` (the
 scratch of the clean gate, `sender_scratch`), the ports of `encoding k` (`XL`, `XR`) and state
-`SenderState Sid k` (`MachineAux/Boot.lean`: seeds, boot patch, programmed cache, memory). The
+`SenderState Sid k` (`MachineAux/Boot.lean`: stored banks, boot patch, programmed cache, memory). The
 sender is corrupt (`{0}`). Its five handles are those of the clean gate machine `cleanOn`
 (`Reduction/Gate/RunAux/Clean.lean`), with the tape data moved from the machine into the state:
 
@@ -31,9 +31,9 @@ the empty word).
 ## Interface for X4m2 (the certificate)
 
 * `M k C := senderMachine G sid w Q k C`, `boot k w := senderBoot Sid Q k w`, `own k := Fin.valEmbedding`.
-* State: `SenderState Sid k`. The codec must encode `m`, `m'` (unary), the seeds
-  (`TapeCode.seedCode k m`, `TapeCode.foreignSeedCode Sid k m'`: total fixed-width codes), the
-  patch (entry words), the cache (session and entry words) and the memory (`memoryCodeX2`).
+* State: `SenderState Sid k`. The codec encodes the stored banks (plain bank words, re-parsed
+  and normalized to well-formed banks by `normBanks`), the patch (entry words), the cache
+  (session and entry words) and the memory (`memoryCodeX2`).
   `SenderState.view` and `SenderState.rows` must be polynomial time in the codec
   (`hf` of `view_guarded_ppt`, `hr`).
 * Handles, by `rfl` (`machine_party`, `machine_control`, `machine_network`, `machine_eval`,
@@ -168,11 +168,11 @@ theorem view_table_tape (sid : Sid) (t : SenderTape Sid k Q') (b : (shape k).A)
     (A : Finset (shape k).A) (a : (shape k).A) (ch : Switch.Challenge (shape k))
     (s : (shape k).Memory × CacheList (shape k) Sid) :
     ((ofGate t b A a ch s).view sid).table = directTable sid (directBase sid t b A a ch) s.2 := by
-  rw [show ((ofGate t b A a ch s).view sid).table = _ from TableView.ofSeeds_table _ _ _ _ _,
+  rw [show ((ofGate t b A a ch s).view sid).table = _ from TableView.ofSeeds_table k t.seed
+      t.foreign (tapePatch (rowList k) (indexList k) t b A a ch) (localEntries sid s.2),
     directTable_overlay sid _ s.2 (tapePatch (rowList k) (indexList k) t b A a ch)
     (Seeded.table (polyHashes k) t.seed) fun x => ?_]
   · rw [overlay_append]
-    rfl
   · rw [directBase_self, tapePatch, overlay_patch (mem_rowList k) (mem_indexList k)]
     rfl
 

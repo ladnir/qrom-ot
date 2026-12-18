@@ -2,19 +2,19 @@ import QromOT.Grouped.Certified.Sender.CertificateAux.Boot
 
 /-! # X4m2 (words): the word facts of the sender certificate and the state projections
 
-**`SenderWords Sid`** collects the three word-level facts of the certificate that are not yet
-proved anywhere in the development (explicit hypotheses, PLAN3 rule for unlanded inputs):
+**`SenderWords Sid`** collects the two word-level facts of the certificate:
 
 * `pair`: X4o's word pair `entryPair k e` is a uniform polynomial-time function of the programmed
-  entry word `setupEntry k e` (split off the address word, cut the value word to the answer
-  width of its purpose);
-* `static`: normalizing a static word (`staticNorm`: the index word of a table view with an empty
-  cache, at the parameter `k`) is uniform polynomial time (validation of the descriptor banks and
-  of the patch pairs);
+  entry word `setupEntry k e` (proved: `entryPair_words`, `Reduction/TableWordsAux/Pair.lean`);
 * `boot`: the boot `bootFrom` followed by the state code is uniform polynomial time (tape
-  decoding, `challengeOf ∘ assembleWord`, `tapePatch` over the canonical lists).
+  decoding, the moduli copied from the side word, `challengeOf ∘ assembleWord`, `tapePatch` over
+  the canonical lists, the memory).
 
-From them, for any input encoding with a unary parameter `k` and a raw state word `w`:
+The old `static` field (audit 4: unprovable, it computes the least irreducible moduli) is gone:
+the static word now stores plain bank words and is normalized by re-parsing
+(`staticNorm_ppt`, unconditional: `bankRead`, `normBanks`, valid entry frames).
+
+For any input encoding with a unary parameter `k` and a raw state word `w`:
 
 * `norm_ppt`: the normalized state word `stateEnc k (stateDecode k w)`;
 * `view_ppt`: the index word of the table view of the decoded state (`hf` of `view_guarded_ppt`);
@@ -38,15 +38,12 @@ open FS.Seeded FS.Growing Direct Gate SenderMachine
 
 variable (Sid : Type) [Global.Session Sid]
 
-/-- **The word facts of the sender certificate** (explicit hypotheses). -/
+/-- **The word facts of the sender certificate.** -/
 structure SenderWords : Prop where
   /-- Entry words convert to X4o's word pairs in uniform polynomial time. -/
   pair : ∃ pair : ℕ × List Bool → List Bool × List Bool,
     ComputableInPolyTime pair (encProd encUnary encBits) (encProd encBits encBits) ∧
       ∀ k (e : Wire.Entry k), pair (k, setupEntry k e) = TableWords.entryPair k e
-  /-- Static words normalize in uniform polynomial time. -/
-  static : ComputableInPolyTime (fun x : ℕ × List Bool => staticNorm Sid x.1 x.2)
-    (encProd encUnary encBits) encBits
   /-- The boot, followed by the state code, is uniform polynomial time. -/
   boot : ComputableInPolyTime (fun x : ℕ × List Bool => stateEnc Sid x.1 (bootFrom Sid x.1 x.2))
     (encProd encUnary encBits) encBits
@@ -97,6 +94,21 @@ theorem cacheDecode_cells (k : ℕ) (v : List Bool) :
         · rfl
       simp only [hv, ↓reduceIte, Option.some.injEq] at h
       simp only [hv, ↓reduceIte, List.map_cons, h, ih]
+
+/-- **The patch entry words of a decoded patch** are the valid frames. -/
+theorem patch_frames (k : ℕ) (v : List Bool) :
+    (Wire.writesDecode (setupEntry k) v).map (setupEntry k) =
+      (frames v).filter (inCode (setupEntry k)) := by
+  unfold Wire.writesDecode
+  induction frames v with
+  | nil => rfl
+  | cons a xs ih =>
+    rw [List.filter_cons, List.filterMap_cons, inCode_eq_isSome]
+    cases h : Function.partialInv (setupEntry k) a with
+    | none => simpa [h] using ih
+    | some x =>
+      simp only [Option.isSome_some, ite_true, List.map_cons]
+      rw [ih, partialInv_some (setupEntry k) a x h]
 
 /-! ### Polynomial time -/
 
@@ -154,18 +166,43 @@ theorem memNorm_ppt (hv : ComputableInPolyTime v enc encBits) :
   have h2 := h.comp (hk.prod hv)
   exact h2
 
-variable (W : SenderWords Sid) (hw : ComputableInPolyTime w enc encBits)
-include W hw
+/-- The banks read off a static word, normalized. -/
+theorem banks_ppt (hv : ComputableInPolyTime v enc encBits) :
+    ComputableInPolyTime (fun x => staticBanks Sid (k x) (v x)) enc
+      (encProd bankEncoding bankEncoding) :=
+  (normBanks_ppt Sid).comp (hk.prod ((bankRead_ppt.comp (ComputableInPolyTime.undelimit.comp hv)).prod
+    (bankRead_ppt.comp (ComputableInPolyTime.undelimit.comp
+      (ComputableInPolyTime.dropDelimited.comp hv)))))
+
+/-- The entry words of the patch read off a static word: its valid entry frames. -/
+theorem patchWords_ppt (hv : ComputableInPolyTime v enc encBits) :
+    ComputableInPolyTime (fun x => (staticDecode Sid (k x) (v x)).patch.map (setupEntry (k x))) enc
+      (encList encBits) := by
+  have h := filterWith (test := fun q : ℕ × List Bool => inCode (setupEntry q.1) q.2)
+    setupEntry_valid hk (computableInPolyTime_frames.comp (ComputableInPolyTime.dropDelimited.comp
+      (ComputableInPolyTime.dropDelimited.comp hv)))
+  convert h using 1
+  funext x
+  exact patch_frames (k x) _
+
+/-- **Static words normalize in polynomial time** (re-parsing; no modulus is computed). -/
+theorem staticNorm_ppt (hv : ComputableInPolyTime v enc encBits) :
+    ComputableInPolyTime (fun x => staticNorm Sid (k x) (v x)) enc encBits := by
+  have hb := banks_ppt (Sid := Sid) hk hv
+  have hp := patchWords_ppt (Sid := Sid) hk hv
+  exact (hb.fst'.prod (hb.snd'.prod hp)).of_enc_eq (encD := encBits) fun _ => rfl
+
+variable (hw : ComputableInPolyTime w enc encBits)
+include hw
 
 theorem static_ppt' :
-    ComputableInPolyTime (fun x => staticNorm Sid (k x) (undelimit (w x))) enc encBits := by
-  have h := W.static.comp (hk.prod (ComputableInPolyTime.undelimit.comp hw))
-  exact h
+    ComputableInPolyTime (fun x => staticNorm Sid (k x) (undelimit (w x))) enc encBits :=
+  staticNorm_ppt hk (ComputableInPolyTime.undelimit.comp hw)
 
 /-- **The normalized state word.** -/
 theorem norm_ppt :
     ComputableInPolyTime (fun x => stateEnc Sid (k x) (stateDecode Sid (k x) (w x))) enc encBits := by
-  have ha := static_ppt' hk W hw
+  have ha := static_ppt' (Sid := Sid) hk hw
   have hb : ComputableInPolyTime (fun x => cacheNorm Sid (k x) (undelimit (dropDelimited (w x))))
       enc encBits := cacheNorm_ppt hk
     (ComputableInPolyTime.undelimit.comp (ComputableInPolyTime.dropDelimited.comp hw))
@@ -176,17 +213,24 @@ theorem norm_ppt :
   rw [encBits_apply, stateEnc_decode]
   rfl
 
-omit W in
 /-- **The memory word of the decoded state.** -/
 theorem mem_ppt :
     ComputableInPolyTime (fun x => word (memoryCodeX2.code (k x)) (stateDecode Sid (k x) (w x)).memory)
       enc encBits :=
   memNorm_ppt hk (ComputableInPolyTime.dropDelimited.comp (ComputableInPolyTime.dropDelimited.comp hw))
 
+variable (W : SenderWords Sid)
+include W
+
 /-- **The table view of the decoded state** (`hf` of `view_guarded_ppt`). -/
 theorem view_ppt [DecidableEq Sid] (sid : Sid) :
     ComputableInPolyTime (fun x => (stateDecode Sid (k x) (w x)).view sid) enc (TableView.enc Sid) := by
   obtain ⟨pair, hp, hpe⟩ := W.pair
+  have hu := ComputableInPolyTime.undelimit.comp hw
+  have hb := banks_ppt (Sid := Sid) hk hu
+  have hpw := patchWords_ppt (Sid := Sid) hk hu
+  have hpp := mapWithInput (f := fun x e => pair (k x, e)) hpw
+    (hp.comp ((hk.comp (fst _ _)).prod (snd _ _)))
   have hc := cells_ppt (Sid := Sid) hk (ComputableInPolyTime.undelimit.comp
     (ComputableInPolyTime.dropDelimited.comp hw))
   have hsw : ComputableInPolyTime (fun p : X × Cell => decide (p.2.1 ∈ [word Global.Session.wire sid]))
@@ -196,21 +240,25 @@ theorem view_ppt [DecidableEq Sid] (sid : Sid) :
     hc hsw
   have hm := mapWithInput (f := fun x (t : Cell) => pair (k x, t.2)) hl
     (hp.comp ((hk.comp (fst _ _)).prod (snd _ _).snd'))
-  refine (bitsAppend (static_ppt' hk W hw) (hm.of_enc_eq (encD := encBits) fun _ => rfl)).of_enc_eq
-    fun x => ?_
-  have hl : ∀ l : List Cell, localPairs pair (k x) (word Global.Session.wire sid) l =
-      (l.filter fun t => decide (t.1 ∈ [word Global.Session.wire sid])).map
-        fun t => pair (k x, t.2) := by
-    intro l
-    unfold localPairs
-    congr 1
-    refine List.filter_congr fun t _ => ?_
-    simp only [List.mem_singleton]
-    cases h : t.1 == word Global.Session.wire sid
-    · exact (decide_eq_false fun h' => by simp [h'] at h).symm
-    · exact (decide_eq_true (beq_iff_eq.mp h)).symm
-  rw [view_word hpe, hl]
-  rfl
+  have hd : ComputableInPolyTime (fun x => TableView.data ((stateDecode Sid (k x) (w x)).view sid))
+      enc TableView.dataEnc := by
+    convert hk.prod (hb.fst'.prod (hb.snd'.prod (hpp.prod hm))) using 1
+    funext x
+    have hl : ∀ l : List Cell, localPairs pair (k x) (word Global.Session.wire sid) l =
+        (l.filter fun t => decide (t.1 ∈ [word Global.Session.wire sid])).map
+          fun t => pair (k x, t.2) := by
+      intro l
+      unfold localPairs
+      congr 1
+      refine List.filter_congr fun t _ => ?_
+      simp only [List.mem_singleton]
+      cases h : t.1 == word Global.Session.wire sid
+      · exact (decide_eq_false fun h' => by simp [h'] at h).symm
+      · exact (decide_eq_true (beq_iff_eq.mp h)).symm
+    rw [view_data hpe, hl]
+    rfl
+  exact hd.of_enc_eq fun _ => rfl
+
 
 /-- **The foreign rows of the decoded state** (`hr` of `view_guarded_ppt`). -/
 theorem rows_ppt :
