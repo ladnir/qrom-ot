@@ -1,4 +1,4 @@
-import QromOT.Grouped.Certified.Reduction.TableAux.Overlay
+import QromOT.Grouped.Certified.Reduction.TableAux.Bank
 import QromOT.Grouped.Flat
 
 /-! # X4o: the classical table view of the reduction machines
@@ -8,15 +8,22 @@ execution reads `localTable sid g` (`plainReal`, `networkAt`), where `g` starts 
 `fresh sid B T'`, `T'` the seeded local table patched by the challenge and the first packet
 (`Switch.initial`), and later carries the honest parties' programmed batches.
 
-* `TableView Sid`: the security parameter `k`, the two seed degrees, the local seed of
-  `polyHashes k` and the foreign seed of `polyForeign Sid k` (W7b), the patch entries and
-  the programmed cache, each a list of typed entries (first match wins).
-* `TableView.table a = overlay a.cache (overlay a.patch (Seeded.table (polyHashes a.k) a.seed))`.
-* **index word** `TableView.enc`: the unary `(k, m, m')`, the tag-keyed query descriptors of
-  both seeds (`bankOf`, with the modulus words), and the word pairs of patch and cache
-  (`entryPair`). Injective (`data_injective`).
-* `tableWord`: first-match lookup in the cache, then in the patch, else the seeded cell
-  (`seedWord`); polynomial time (`tableWord_ppt`) and exact on fetch words (`tableWord_fetch`).
+* `TableView Sid`: the security parameter `k`, the **stored descriptor banks** `loc` (local) and
+  `for` (foreign) as plain bank words (tag words; widths, modulus and coefficient words), the
+  patch entries and the programmed cache, each a list of typed entries (first match wins).
+  As in the binary `Efficiency/Sampling/Lookup.lean`, the modulus and coefficient words are
+  ordinary input words, never validated: the typed semantics is defined from the stored words
+  (`TableAux/Bank.lean`), total on arbitrary banks.
+* `TableView.table a = overlay a.cache (overlay a.patch (bankTable a.k a.loc))`, where
+  `bankTable k loc x` decodes `seedWord (loc, fetchWord k x)`; `TableView.base a = bankBase a.k a.for`.
+* `TableView.ofSeeds k c c' patch cache`: the view storing the banks of typed seeds;
+  `ofSeeds_table`: its table is `overlay cache (overlay patch (Seeded.table (polyHashes k) c))`,
+  `ofSeeds_base`: its base is `foreignTable (polyForeign Sid k) c'`; `ofSeeds_inj`.
+* **index word** `TableView.enc`: unary `k`, the two stored banks, and the word pairs of patch and
+  cache (`entryPair`). Injective (`data_injective`).
+* `tableWord`: first-match lookup in the cache, then in the patch, else the seeded cell word of
+  the local bank cut or padded to the answer width (`bankWord`); polynomial time
+  (`tableWord_ppt`) and exact on fetch words for every view (`tableWord_fetch`).
 * **`tableFetch Sid Op : Fetcher Op (TableView.enc Sid) TableView.k`** (X1a) with
   `typed a x = pure (a.table x)` and `run p = pure (tableWord (p.1.data, p.2))`.
 
@@ -54,58 +61,47 @@ open QromOT.BatchOT.Global.CertifiedNetworkPorts (word)
 open Turing.MultiTapeTM ComputableInPolyTime
 open FS.Growing FourWay Seeded TableWords
 
-variable (Sid : Type) [Global.Session Sid]
-
-/-- **The classical table view**: seeds of both tables, patch entries and programmed cache. -/
-structure TableView where
+/-- **The classical table view**: the stored descriptor banks of both tables (plain words,
+modulus words included, never validated), patch entries and programmed cache. The session type
+`Sid` indexes the foreign part (`TableView.base`). -/
+structure TableView (Sid : Type) [Global.Session Sid] where
   /-- The security parameter. -/
   k : ℕ
-  /-- The local seed degree. -/
-  m : ℕ
-  /-- The foreign seed degree. -/
-  m' : ℕ
-  /-- The local seed (`polyHashes k`). -/
-  seed : Seed (polyHashes k) m
-  /-- The foreign seed (`polyForeign Sid k`); read by the coherent gate, never by a party. -/
-  foreign : ForeignSeed (polyForeign Sid k) m'
+  /-- The stored local descriptor bank (tag words; widths, modulus and coefficient words). -/
+  loc : Bank
+  /-- The stored foreign descriptor bank; read by the coherent gate, never by a party. -/
+  «for» : Bank
   /-- The patch entries (boot data), first match wins. -/
   patch : List (Σ x : (shape k).Address, (shape k).Value x)
   /-- The programmed cache, newest batch first. -/
   cache : List (Σ x : (shape k).Address, (shape k).Value x)
 
+variable (Sid : Type) [Global.Session Sid]
+
 namespace TableView
 variable {Sid}
 
-/-- **The table the honest parties read.** -/
+/-- **The table the honest parties read**: cache, then patch, over the local bank table. -/
 def table (a : TableView Sid) : (shape a.k).Table :=
-  overlay a.cache (overlay a.patch (Seeded.table (polyHashes a.k) a.seed))
+  overlay a.cache (overlay a.patch (bankTable a.k a.loc))
+
+/-- **The foreign base table** of the view: the foreign bank table (`bankBase`). -/
+def base (a : TableView Sid) : Base (shape a.k) Sid := bankBase a.k a.for
 
 /-- The word data of a view. -/
-abbrev Data := (ℕ × ℕ × ℕ) × Bank × Bank × Pairs × Pairs
+abbrev Data := ℕ × Bank × Bank × Pairs × Pairs
 
 abbrev dataEnc : Data ↪ List Bool :=
-  encProd (encProd encUnary (encProd encUnary encUnary))
-    (encProd bankEnc (encProd bankEnc (encProd pairsEnc pairsEnc)))
+  encProd encUnary (encProd bankEnc (encProd bankEnc (encProd pairsEnc pairsEnc)))
 
-/-- **The index word data**: unary sizes, descriptor banks, word pairs of patch and cache. -/
+/-- **The index word data**: unary `k`, the two stored banks, word pairs of patch and cache. -/
 def data (a : TableView Sid) : Data :=
-  ((a.k, a.m, a.m'), bankOf (localQuery a.k a.m a.seed),
-    bankOf (foreignQuery Sid a.k a.m' a.foreign), a.patch.map (entryPair a.k),
-    a.cache.map (entryPair a.k))
+  (a.k, a.loc, a.for, a.patch.map (entryPair a.k), a.cache.map (entryPair a.k))
 
 theorem data_injective : Function.Injective (data (Sid := Sid)) := by
-  rintro ⟨k, m, m', c, f, P, C⟩ ⟨k₂, m₂, m₂', c₂, f₂, P₂, C₂⟩ h
+  rintro ⟨k, l, f, P, C⟩ ⟨k₂, l₂, f₂, P₂, C₂⟩ h
   simp only [data, Prod.mk.injEq] at h
-  obtain ⟨⟨rfl, rfl, rfl⟩, hc, hf, hP, hC⟩ := h
-  unfold bankOf at hc hf
-  obtain rfl : c = c₂ := by
-    funext d u
-    cases u
-    exact addressQuery_injective _ _ _ (Prod.mk.inj (List.map_inj_left.mp hc d (mem_purposes d))).2
-  obtain rfl : f = f₂ := by
-    funext d u
-    cases u
-    exact addressQuery_injective _ _ _ (Prod.mk.inj (List.map_inj_left.mp hf d (mem_purposes d))).2
+  obtain ⟨rfl, rfl, rfl, hP, hC⟩ := h
   obtain rfl := List.map_injective_iff.mpr (entryPair_injective k) hP
   obtain rfl := List.map_injective_iff.mpr (entryPair_injective k) hC
   rfl
@@ -120,7 +116,49 @@ theorem data_ppt : ComputableInPolyTime (data (Sid := Sid)) (enc Sid) dataEnc :=
 
 /-- The security parameter of a view, in unary. -/
 theorem k_ppt : ComputableInPolyTime (TableView.k (Sid := Sid)) (enc Sid) encUnary :=
-  data_ppt.fst'.fst'
+  data_ppt.fst'
+
+/-! ### The view of typed seeds -/
+
+/-- **The view of typed seeds**: it stores the banks of the seeds (`bankOf`, the modulus words
+included), the patch and the cache. -/
+def ofSeeds (k : ℕ) {m m' : ℕ} (c : Seed (polyHashes k) m)
+    (c' : ForeignSeed (polyForeign Sid k) m')
+    (patch cache : List (Σ x : (shape k).Address, (shape k).Value x)) : TableView Sid :=
+  ⟨k, bankOf (localQuery k m c), bankOf (foreignQuery Sid k m' c'), patch, cache⟩
+
+section OfSeeds
+variable (k : ℕ) {m m' : ℕ} (c : Seed (polyHashes k) m) (c' : ForeignSeed (polyForeign Sid k) m')
+  (patch cache : List (Σ x : (shape k).Address, (shape k).Value x))
+
+@[simp] theorem ofSeeds_k : (ofSeeds k c c' patch cache).k = k := rfl
+
+/-- **The table of a view of typed seeds** is the overlay on the seeded table (`seedWord_local`). -/
+theorem ofSeeds_table :
+    (ofSeeds k c c' patch cache).table =
+      overlay cache (overlay patch (Seeded.table (polyHashes k) c)) := by
+  change overlay cache (overlay patch (bankTable k (bankOf (localQuery k m c)))) = _
+  rw [bankTable_local]
+
+/-- **The foreign base of a view of typed seeds** is the foreign seeded table. -/
+theorem ofSeeds_base :
+    (ofSeeds k c c' patch cache).base = foreignTable (polyForeign Sid k) c' :=
+  bankBase_foreign k m' c'
+
+end OfSeeds
+
+/-- The stored banks determine the typed seeds. -/
+theorem ofSeeds_inj {k m₁ m₁' m₂ m₂' : ℕ} {c₁ : Seed (polyHashes k) m₁}
+    {c₁' : ForeignSeed (polyForeign Sid k) m₁'} {c₂ : Seed (polyHashes k) m₂}
+    {c₂' : ForeignSeed (polyForeign Sid k) m₂'}
+    {P₁ C₁ P₂ C₂ : List (Σ x : (shape k).Address, (shape k).Value x)}
+    (h : ofSeeds k c₁ c₁' P₁ C₁ = ofSeeds k c₂ c₂' P₂ C₂) :
+    m₁ = m₂ ∧ HEq c₁ c₂ ∧ m₁' = m₂' ∧ HEq c₁' c₂' ∧ P₁ = P₂ ∧ C₁ = C₂ := by
+  simp only [ofSeeds, TableView.mk.injEq, true_and, heq_eq_eq] at h
+  obtain ⟨hl, hf, hP, hC⟩ := h
+  obtain ⟨hm, hc⟩ := localBank_inj hl
+  obtain ⟨hm', hc'⟩ := foreignBank_inj hf
+  exact ⟨hm, hc, hm', hc', hP, hC⟩
 
 end TableView
 
@@ -128,9 +166,10 @@ open TableView
 
 /-! ### The word program -/
 
-/-- **The table read on words**: cache, then patch (first match), else the seeded cell. -/
+/-- **The table read on words**: cache, then patch (first match), else the seeded cell word of
+the stored local bank, cut or padded to the answer width (`bankWord`). -/
 def tableWord (p : TableView.Data × List Bool) : List Bool :=
-  (p.1.2.2.2.2.lookup p.2).getD ((p.1.2.2.2.1.lookup p.2).getD (seedWord (p.1.2.1, p.2)))
+  (p.1.2.2.2.2.lookup p.2).getD ((p.1.2.2.2.1.lookup p.2).getD (bankWord ((p.1.1, p.1.2.1), p.2)))
 
 theorem tableWord_ppt :
     ComputableInPolyTime tableWord (encProd TableView.dataEnc encBits) encBits := by
@@ -139,16 +178,16 @@ theorem tableWord_ppt :
   have hlocal := hv.snd'.fst'
   have hpatch := hv.snd'.snd'.snd'.fst'
   have hcache := hv.snd'.snd'.snd'.snd'
-  have hseed := seedWord_ppt.comp (hlocal.prod hw)
+  have hseed := bankWord_ppt.comp ((hv.fst'.prod hlocal).prod hw)
   exact optionGetDWithInput (listLookup_with hcache hw)
     (optionGetDWithInput (listLookup_with hpatch hw) hseed)
 
 variable {Sid}
 
-/-- **Exactness on fetch words.** -/
+/-- **Exactness on fetch words**, for every view (any stored bank, any modulus word). -/
 theorem tableWord_fetch (a : TableView Sid) (x : (shape a.k).Address) :
     tableWord (a.data, fetchWord a.k x) = valueWord a.k x (a.table x) := by
-  simp only [tableWord, TableView.data, lookup_pairs, seedWord_local, Option.getD_map]
+  simp only [tableWord, TableView.data, lookup_pairs, bankWord_fetch, Option.getD_map]
   rfl
 
 variable (Sid) in
@@ -255,15 +294,15 @@ theorem table_program [DecidableEq Sid] (sid : Sid) (a : TableView Sid)
         (⟨sid, none⟩ : Cslib.Crypto.Protocols.UC.ProgrammableRO.Position Sid 2)) w).2 := by
   rw [table_push, local_program, h]
 
-/-- **The boot view of the sender test**: empty cache, patch `patchEntries …` over the seeded
-local table; its table is the local table of the fresh game state. -/
+/-- **The boot view of the sender test**: empty cache, patch `patchEntries …` over the local
+bank table; its table is the local table of the fresh game state. -/
 theorem table_boot [DecidableEq Sid] (sid : Sid) (a : TableView Sid) (hc : a.cache = [])
     {lg : List (shape a.k).G} {li : List (shape a.k).Index} (hg : ∀ j, j ∈ lg)
     (hi : ∀ j, j ∈ li) (kf : (shape a.k).First) (z : (shape a.k).Masks)
     (M : (shape a.k).G → (batch a.k).RowPub) (K : (shape a.k).Keys)
     (hp : a.patch = patchEntries lg li kf z M K) (B : Base (shape a.k) Sid) :
     a.table = localTable sid (fresh sid B
-      (Shape.program kf z ((shape a.k).matrices.write (Seeded.table (polyHashes a.k) a.seed) M) K)) := by
+      (Shape.program kf z ((shape a.k).matrices.write (bankTable a.k a.loc) M) K)) := by
   rw [local_fresh, TableView.table, hc, overlay_nil, hp, overlay_patch hg hi]
 
 end QromOT.BatchOT.Grouped.Lattice.Certified

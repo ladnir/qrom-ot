@@ -84,7 +84,7 @@ omit hpe in
 theorem enc_view_cache (v : TableView Sid) :
     TableView.enc Sid v = TableView.enc Sid { v with cache := [] } ++
       TableWords.pairsEnc (v.cache.map (TableWords.entryPair v.k)) := by
-  obtain ⟨k, m, m', c, f, P, C⟩ := v
+  obtain ⟨k, l, f, P, C⟩ := v
   change TableView.dataEnc _ = TableView.dataEnc _ ++ _
   simp [TableView.data, Cslib.Encoding.encProd_apply]
 

@@ -141,7 +141,7 @@ variable {k : ℕ} (st : HonestState Sid k)
 
 /-- **The gate view of a state** (X4o): the seeds, the patch and the local cells of the cache. -/
 def view [DecidableEq Sid] (sid : Sid) : TableView Sid :=
-  ⟨k, st.m, st.m', st.seed, st.foreign, st.patch, localEntries sid st.cache⟩
+  TableView.ofSeeds k st.seed st.foreign st.patch (localEntries sid st.cache)
 
 @[simp] theorem view_k [DecidableEq Sid] (sid : Sid) : (st.view sid).k = k := rfl
 
@@ -152,14 +152,15 @@ def rows : Gate.Rows := foreignRows k st.cache
 def param [DecidableEq Sid] (sid : Sid) : GateData := viewParam sid (st.view sid) st.rows
 
 /-- **The view the honest parties read**: the patch over the seeded local table, empty cache. -/
-def readView : TableView Sid := ⟨k, st.m, st.m', st.seed, st.foreign, st.patch, []⟩
+def readView : TableView Sid := TableView.ofSeeds k st.seed st.foreign st.patch []
 
 @[simp] theorem readView_k : st.readView.k = k := rfl
 
 /-- **The table the honest parties read.** -/
 def table : (shape k).Table := st.readView.table
 
-theorem table_eq : st.table = overlay st.patch (Seeded.table (polyHashes k) st.seed) := rfl
+theorem table_eq : st.table = overlay st.patch (Seeded.table (polyHashes k) st.seed) :=
+  TableView.ofSeeds_table k st.seed st.foreign st.patch []
 
 end HonestState
 
