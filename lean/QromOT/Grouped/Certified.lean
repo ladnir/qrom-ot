@@ -1,5 +1,7 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Compile.Programs.Network
+import QromOT.Grouped.Certified.Compile.Programs.NetworkAux.Test
 import QromOT.Grouped.Certified.Controller.Typed
 import QromOT.Grouped.Certified.Controller.Ideal
 import QromOT.Grouped.Certified.Controller.TypedAux.Branch
