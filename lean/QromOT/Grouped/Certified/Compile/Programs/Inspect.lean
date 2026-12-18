@@ -1,6 +1,7 @@
 import QromOT.Grouped.Certified.Compile.Programs.InspectAux.Labels
 import QromOT.Grouped.Certified.Compile.Programs.SimReadsAux.Unmask
 import QromOT.Grouped.Certified.Compile.Programs.NetworkAux.Words
+import QromOT.Grouped.Certified.Compile.Programs.InspectAux.Writes
 
 /-! # X1s2: `inspect` compiled
 
@@ -175,5 +176,13 @@ def Compiled.inspect (F : Fetcher Op e κ) (hF : F.Orders)
     fun b => (inspect_eq (K b) (r b) (d b) (R b)).symm
 
 end Programs
+
+/-- **X1s2: the D0 sender programs** of the corrupt-sender controller branch: the compiled
+`inspect` and the request word of the programming batch `submit (Encoding.writes f z K)`. -/
+def senderPrograms : CtrlSender.SenderPrograms where
+  inspect F hF hκ K hK r hr d hd R hR := Compiled.inspect F hF hκ K hK r hr d hd R hR
+  writesReq := InspectAux.writesReq
+  writesReq_ppt := InspectAux.writesReq_ppt
+  writesReq_exact := InspectAux.writesReq_exact
 
 end QromOT.BatchOT.Grouped.Lattice.Certified
