@@ -1,5 +1,7 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Controller.Init
+import QromOT.Grouped.Certified.Controller.Side
 import QromOT.Grouped.Certified.Honest.Handle
 import QromOT.Grouped.Certified.Sender.Machine
 import QromOT.Grouped.Certified.Controller.Codec
