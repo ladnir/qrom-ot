@@ -1,3 +1,4 @@
+import QromOT.Grouped.Certified.HonestSlot.Assembly
 import QromOT.Grouped.Certified.HonestSlot.BootProof
 
 /-! # X5: one honest-honest column reduces to a QPT word test
