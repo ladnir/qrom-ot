@@ -234,7 +234,8 @@ include W
 /-- The normalized static word. -/
 theorem static_ppt' :
     ComputableInPolyTime (fun x => staticNorm Sid (k x) (staticPart (w x))) enc encBits :=
-  W.static.comp (hk.prod (ComputableInPolyTime.undelimit.comp hw))
+  W.static.comp' (g := fun x => (k x, staticPart (w x)))
+    (hk.prod (ComputableInPolyTime.undelimit.comp hw))
 
 /-- **The index word of the read view of the decoded state** (the normalized static word). -/
 theorem readView_ppt :
@@ -265,16 +266,16 @@ theorem view_ppt [DecidableEq Sid] (sid : Sid) :
     hc hsw
   have hm := mapWithInput (f := fun x (t : Cell) => pair (k x, t.2)) hl
     (hp.comp ((hk.comp (fst _ _)).prod (snd _ _).snd'))
-  refine (bitsAppend (static_ppt' hk hw W) (hm.of_enc_eq (encD := encBits) fun _ => rfl)).of_enc_eq
-    fun x => ?_
+  refine (bitsAppend (static_ppt' hk hw W) (hm.of_enc_eq (encD := encBits)
+    (g := fun x => TableWords.pairsEnc ((((cacheDecode Sid (k x) (cachePart (w x))).map
+      (cell Sid (k x))).filter fun t => decide (t.1 ∈ [word Global.Session.wire sid])).map
+        fun t => pair (k x, t.2))) fun _ => rfl)).of_enc_eq fun x => ?_
   rw [view_word hpe]
-  change _ = staticNorm Sid (k x) (staticPart (w x)) ++ _
-  congr 2
-  unfold localPairs
-  congr 1
+  change _ = staticNorm Sid (k x) (staticPart (w x)) ++ TableWords.pairsEnc _
+  refine congrArg (fun l : List Cell => staticNorm Sid (k x) (staticPart (w x)) ++ TableWords.pairsEnc
+    (l.map fun t => pair (k x, t.2))) ?_
   refine List.filter_congr fun t _ => ?_
-  simp only [List.mem_singleton, decide_eq_decide]
-  exact beq_iff_eq
+  by_cases h : t.1 = word Global.Session.wire sid <;> simp [h]
 
 /-- **The foreign rows of the decoded state** (`hr` of `view_guarded_ppt`). -/
 theorem rows_ppt :
