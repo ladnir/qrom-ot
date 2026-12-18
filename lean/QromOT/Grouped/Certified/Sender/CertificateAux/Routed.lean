@@ -97,7 +97,7 @@ theorem routedParty_ppt :
     rw [hn, readWord_nil, encBits_apply]
     rw [Wire.partyReply_width']
     omega
-  have hout := (bitsCons (const false) hnone).prod (norm_ppt hk W hs)
+  have hout := (bitsCons (const false) hnone).prod (norm_ppt (Sid := Sid) hk hs)
   exact hout.isOraclePPTOn
 
 variable {Op : Type} [DecidableEq Op] [Finite Op] (hp : NetProgram Sid Op)
@@ -113,7 +113,7 @@ theorem routedNet_ppt :
       (fun _ => .read 0) Wire.valid_schedule Wire.default_schedule_ppt).comp (hk.prod hr)
     exact h
   have hm := mem_ppt (Sid := Sid) hk hs
-  have hv := view_ppt hk W hs sid
+  have hv := view_ppt hk hs W sid
   have hb : ComputableInPolyTime (fun x => (stateDecode Sid (p x).secParam (s x)).netIndex sid
       (readWord (Wire.schedule (p x).secParam) (.read 0) (r x))) enc (NetIndex.enc Sid) :=
     (hv.prod ((const ({0} : Finset (Fin 2))).prod (hq.prod hm))).of_enc_eq fun _ => rfl

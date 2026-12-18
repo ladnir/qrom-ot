@@ -156,7 +156,7 @@ theorem keep_ppt :
     ComputableInPolyTime (fun x => (staticNorm Sid (p x).secParam (undelimit (s x)),
       cacheNorm Sid (p x).secParam (undelimit (dropDelimited (s x))))) enc
       (encProd encBits encBits) :=
-  (static_ppt' hk W hs).prod (cacheNorm_ppt hk
+  (static_ppt' (Sid := Sid) hk hs).prod (cacheNorm_ppt hk
     (ComputableInPolyTime.undelimit.comp (ComputableInPolyTime.dropDelimited.comp hs)))
 
 /-- **The party branch is polynomial time.** -/

@@ -139,7 +139,7 @@ def senderCert :
   init := boot_ppt W (k := fun p : PPTParam 0 => p.secParam) (a := fun _ => []) (by fun_prop)
     (by fun_prop)
   handle := handle_ppt G sid w external hp W
-  normalize := norm_ppt (k := fun x : PPTParam 0 × List Bool => x.1.secParam) (by fun_prop) W
+  normalize := norm_ppt (k := fun x : PPTParam 0 × List Bool => x.1.secParam) (by fun_prop)
     (snd _ _)
   lendCard := lendCard_ppt sid external
   growth := growth Sid

@@ -2,14 +2,17 @@ import QromOT.Grouped.Certified.Reduction.Gate.Budget
 import QromOT.Grouped.Certified.Reduction.Gate.Run
 import QromOT.Grouped.Certified.Codes.AddressInput
 import QromOT.Grouped.Certified.Honest.State
+import QromOT.Grouped.Certified.Reduction.Gate.BankParam
 
 /-! # X4m1 (boot): the state of the uniform sender machine and its deterministic boot
 
 The uniform corrupt-sender reduction machine (`Sender/Machine.lean`) keeps, at security parameter
 `k`, a `SenderState Sid k`:
 
-* the seed degrees `m`, `m'` and the seeds `seed`, `foreign` of the local and foreign seeded
-  tables (`polyHashes k`, `polyForeign Sid k`),
+* the stored descriptor banks `loc`, `for` of the local and foreign seeded tables (plain words,
+  modulus words included, never validated; audit 4, fix (b)) with a proof `wf` that they are well
+  formed at `k` (`Gate.WellFormed`: tags, widths, word lengths); at a tape they are the banks of
+  the tape's seeds (`localBank`, `foreignBank`), and `tapeState_view` gives `TableView.ofSeeds`,
 * the boot patch `patch` (typed entries, first match wins),
 * the programmed cache `cache` (`CacheList`, every session, newest batch first),
 * the memory of both honest parties `memory`.
@@ -32,8 +35,8 @@ with `tw` the tape word, `cw` the context word, `aux = auxWord (b, A, a) z` the 
 * it parses the four parts with `undelimit`/`dropDelimited` (`tapePart`, `contextPart`,
   `auxPart`, `samplePart`);
 * it decodes the tape with the fixed-width code `tapeCode Sid k (Q.eval k)` (`tapeOf`, `readSome`);
-  on failure it returns the explicit `defaultState k` (zero-degree seeds, empty lists, the default
-  memory `memoryCodeX2.dflt k`);
+  on failure it returns the explicit `defaultState k` (the default banks `defaultLoc`,
+  `defaultFor`, empty lists, the default memory `memoryCodeX2.dflt k`);
 * it reads the slots with `readWord slotCode (0, ∅, 0)` (`slotsOf`), the challenge with
   `challengeOf k (assembleWord (k, encProd (cw, x)))` (`bootChallenge`), and returns
   `tapeState t b A a ch`: the tape's seeds, the patch `tapePatch (rowList k) (indexList k) …`,
@@ -186,17 +189,17 @@ end Parts
 
 variable (Sid : Type) [Global.Session Sid]
 
-/-- **The state of the uniform sender machine** at security parameter `k`: seed degrees and seeds
-of both seeded tables, boot patch, programmed cache (all sessions) and the parties' memory. -/
+/-- **The state of the uniform sender machine** at security parameter `k`: the stored descriptor
+banks of both seeded tables (plain words, modulus words included, never validated; audit 4,
+fix (b)), well formed at `k` (`WellFormed`: tags, widths and word lengths only), the boot patch,
+the programmed cache (all sessions) and the parties' memory. -/
 structure SenderState (k : ℕ) where
-  /-- The local seed degree. -/
-  m : ℕ
-  /-- The foreign seed degree. -/
-  m' : ℕ
-  /-- The local seed. -/
-  seed : Seed (polyHashes k) m
-  /-- The foreign seed. -/
-  foreign : ForeignSeed (polyForeign Sid k) m'
+  /-- The stored local descriptor bank. -/
+  loc : Bank
+  /-- The stored foreign descriptor bank. -/
+  «for» : Bank
+  /-- The stored banks are well formed at `k`. -/
+  wf : WellFormed Sid k loc «for» = true
   /-- The boot patch, first match wins. -/
   patch : List (Σ x : (shape k).Address, (shape k).Value x)
   /-- The programmed cache of every session, newest batch first. -/
@@ -209,10 +212,10 @@ variable {Sid}
 namespace SenderState
 variable {k : ℕ} (st : SenderState Sid k)
 
-/-- **The classical table view of a state** (X4o): the seeds, the patch and the local cells of the
-cache. -/
+/-- **The classical table view of a state** (X4o): the stored banks, the patch and the local
+cells of the cache. -/
 def view [DecidableEq Sid] (sid : Sid) : TableView Sid :=
-  TableView.ofSeeds k st.seed st.foreign st.patch (localEntries sid st.cache)
+  ⟨k, st.loc, st.for, st.patch, localEntries sid st.cache⟩
 
 @[simp] theorem view_k [DecidableEq Sid] (sid : Sid) : (st.view sid).k = k := rfl
 
@@ -226,16 +229,25 @@ end SenderState
 
 /-! ### Boot -/
 
-/-- **The default state**: zero-degree seeds, empty patch and cache, the default memory. -/
+/-- **The default state**: the default banks (zero modulus words, no coefficient), empty patch
+and cache, the default memory. -/
 def defaultState (k : ℕ) : SenderState Sid k :=
-  ⟨0, 0, fun _ _ i => i.elim0, fun _ _ i => i.elim0, [], [], memoryCodeX2.dflt k⟩
+  ⟨defaultLoc k, defaultFor Sid k, wellFormed_default k, [], [], memoryCodeX2.dflt k⟩
 
-/-- **The state booted from a tape**, slots and challenge: the tape's seeds, the boot patch over
-the canonical lists, the empty cache and the memory of column `b`. -/
+/-- **The state booted from a tape**, slots and challenge: the banks of the tape's seeds, the boot
+patch over the canonical lists, the empty cache and the memory of column `b`. -/
 def tapeState {k Q : ℕ} (t : SenderTape Sid k Q) (b : (shape k).A) (A : Finset (shape k).A)
     (a : (shape k).A) (ch : Switch.Challenge (shape k)) : SenderState Sid k :=
-  ⟨degree k Q, 2 * Q, t.seed, t.foreign, tapePatch (rowList k) (indexList k) t b A a ch, [],
-    t.memory b⟩
+  ⟨localBank k t.seed, foreignBank k t.foreign, wellFormed_seeds k t.seed t.foreign,
+    tapePatch (rowList k) (indexList k) t b A a ch, [], t.memory b⟩
+
+/-- **The view of a tape state** is the view of the tape's typed seeds. -/
+theorem tapeState_view [DecidableEq Sid] {k Q : ℕ} (t : SenderTape Sid k Q) (b : (shape k).A)
+    (A : Finset (shape k).A) (a : (shape k).A) (ch : Switch.Challenge (shape k))
+    (c : CacheList (shape k) Sid) (m : (shape k).Memory) (sid : Sid) :
+    ({tapeState t b A a ch with cache := c, memory := m} : SenderState Sid k).view sid =
+      TableView.ofSeeds k t.seed t.foreign (tapePatch (rowList k) (indexList k) t b A a ch)
+        (localEntries sid c) := rfl
 
 variable (Sid) in
 /-- The tape of an input word, for the tape format `Q.eval k`. -/
