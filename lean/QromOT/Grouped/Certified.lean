@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Reduction.Table
 import QromOT.Grouped.Certified.Sender.Tape
 import QromOT.Grouped.Certified.Compile.Vector
 import QromOT.Grouped.Certified.Compile.Kernel.Regev
