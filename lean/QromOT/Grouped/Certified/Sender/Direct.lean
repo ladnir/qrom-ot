@@ -1,5 +1,5 @@
 import QromOT.Grouped.Certified.Sender.Tape
-import QromOT.Grouped.Certified.Sender.DirectAux.Machine
+import QromOT.Grouped.Certified.Sender.DirectAux.Bare
 
 /-! # X4d: the direct machine of the corrupt-sender reduction
 
@@ -17,7 +17,8 @@ real run (`fixedTest`). This file gives it as the run of an explicit closed endp
 * programming: `CacheList.program` (accepted from a functionality position, prepended).
 
 **`fixedTest_direct`**: `fixedTest E sid Y ρ b A a t w = (direct E sid t b A a (challengeOf k w)).run
-Y ρ`, for every caller (no allowance or budget hypothesis).
+Y ρ`, for every caller (no allowance or budget hypothesis). **`fixedTest_bare`**: the same with
+`directBare` (no private register), for the comparison with a clean gate machine by `run_pad`.
 -/
 
 noncomputable section
@@ -72,5 +73,13 @@ theorem fixedTest_direct (Y : E.CallerProgram W Bool) (ρ : Device W Ref) (b : (
     (A : Finset (shape k).A) (a : (shape k).A) (t : SenderTape Sid k Q) (w : List Bool) :
     fixedTest E sid Y ρ b A a t w = (direct E sid t b A a (challengeOf k w)).run Y ρ :=
   play_fresh E sid {0} _ _ _ Y ρ
+
+/-- **X4d without a private register**: the fixed-tape test is the run of `directBare`, the
+form compared with a clean gate machine by `CertifiedGate.run_pad` (X4g2). -/
+theorem fixedTest_bare (Y : E.CallerProgram W Bool) (ρ : Device W Ref) (b : (shape k).A)
+    (A : Finset (shape k).A) (a : (shape k).A) (t : SenderTape Sid k Q) (w : List Bool) :
+    fixedTest E sid Y ρ b A a t w =
+      (directBare E sid {0} (directBase sid t b A a (challengeOf k w)) (t.memory b)).run Y ρ :=
+  bare_run E sid {0} _ _ Y ρ
 
 end QromOT.BatchOT.Grouped.Lattice.Certified
