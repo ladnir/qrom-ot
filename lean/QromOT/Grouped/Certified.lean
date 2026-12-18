@@ -1,5 +1,6 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Reduction.Closed
 import QromOT.Grouped.Certified.Seeded.HonestForeign
 import QromOT.Grouped.Certified.Compile.Core
 import QromOT.Grouped.Certified.Context
