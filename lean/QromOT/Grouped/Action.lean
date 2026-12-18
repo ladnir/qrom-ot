@@ -98,7 +98,7 @@ def publicRead (x : S.Address) : ProbOracleComp (E.SimPorts sid C) (S.Value x) :
     (.inl ⟨w,Function.Embedding.inl,.measure⟩)
   let _ ← ProbOracleComp.query (spec := E.SimPorts sid C)
     (.inl ⟨w,Function.Embedding.inl,.unitary (OracleLayout.xorConstGate y)⟩)
-  return Function.invFun (E.answer x) (fun j => y (Fin.natAdd E.address.width j))
+  return E.decode x (fun j => y (Fin.natAdd E.address.width j))
 
 def physical : (q : S.Address ⊕ Net S) → ProbOracleComp (E.SimPorts sid C)
     ((S.Value ⊕ₒ netSpec (Net S) (Sim.Answer P)) q)

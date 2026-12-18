@@ -12,9 +12,9 @@ variable {P : Params} {S : Shape P} [LocalCodec S.codec]
 
 def makeBody (s : S.Sender) (k : S.First) (δ : P.L) : S.Code S.Body := do
   let DU ← fetch S .shared ()
-  let A ← gather (fun i => fetch S .matrix i)
-  let keys ← gather (fun i => gather (key k i))
-  let values ← gather (fun i => gather (prepare s δ i))
+  let A ← gather S.enumG (fun i => fetch S .matrix i)
+  let keys ← gather S.enumG (fun i => gather S.enumA (key k i))
+  let values ← gather S.enumG (fun i => gather S.enumA (prepare s δ i))
   return (s.salt, s.offsets 0, s.offsets 1,
     (fun i h => P.encrypt (A i) DU
       (fun b => keys i (S.tail.symm (h,b))) (fun b => (values i (S.tail.symm (h,b))).1)
@@ -37,7 +37,7 @@ def reply (s : S.Sender) (k : S.First) : S.Code (S.Response × P.L) := do
   let v ← fetch S .tweak ρ
   let A ← fetch S .check ρ
   let δ := s.difference.val + P.tweak v
-  let tags ← gather fun j => gather fun b =>
+  let tags ← gather S.enumCheck fun j => gather bitEnum fun b =>
     fetch S .tag (s.salt,ρ,j,b,lam P.π δ b (mix (P.column A j) s.base))
   return ((L,tags),δ)
 
@@ -57,7 +57,7 @@ theorem reply_returns (T : S.Table) (s : S.Sender) (k : S.First) :
   exact done T _
 
 def payload (s : S.Sender) (M : P.Pairs) (δ : P.L) (u : Correction P) : S.Code (Payload P) := do
-  let masks ← gather fun j => gather fun b =>
+  let masks ← gather (Equiv.refl (Fin P.n)) fun j => gather bitEnum fun b =>
     fetch S .output (s.finalSalt,j,b + u.2 j,lam P.π δ (b + u.2 j) (mix (P.outRow u.1 j) s.base))
   return (s.finalSalt, fun j b => M j b + masks j b)
 

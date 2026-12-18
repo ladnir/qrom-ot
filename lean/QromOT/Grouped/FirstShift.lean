@@ -23,7 +23,8 @@ def binaryTranslation (P : Params) : Translation (binary P) where
   view _ _ _ := rfl
 
 def fourTranslation {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [DecidableEq U]
-    (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Pad U) : Translation (four P idx e) where
+    (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Pad U) (eG : G ≃ Fin (Fintype.card G))
+    (eC : P.Check ≃ Fin (Fintype.card P.Check)) : Translation (four P idx e eG eC) where
   move n := Equiv.prodCongr (Equiv.addRight (e n)) (Equiv.refl _)
   view n a x := by
     change e.symm (x.1 + e n + line a x.2) = e.symm (x.1 + line a x.2) + n

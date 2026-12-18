@@ -16,12 +16,16 @@ variable {P : Params} {S : Shape P} {Sid : Type}
   (E : S.Encoding Sid) (sid : Sid) (st : State Sid S.Value)
 
 /-- Finite encodings suffice for the information-theoretic statements.
-No efficiency claim for this enumeration is required. -/
-def finite (S : Shape P) (Sid : Type) [Fintype Sid] : S.Encoding Sid where
+No efficiency claim for this enumeration (or its decoder) is required. -/
+def finite (S : Shape P) (Sid : Type) [Fintype Sid] [∀ x, Nonempty (S.Value x)] :
+    S.Encoding Sid where
   address := BitCode.rank _
   width := (BitCode.rank (Σ x, S.Value x)).width
   answer x := (⟨fun v => ⟨x,v⟩, by intro v w e; simpa using e⟩ :
     S.Value x ↪ Σ x, S.Value x).trans (BitCode.rank _).enc
+  decode x := Function.invFun ((⟨fun v => ⟨x,v⟩, by intro v w e; simpa using e⟩ :
+    S.Value x ↪ Σ x, S.Value x).trans (BitCode.rank _).enc)
+  decode_answer x := Function.leftInverse_invFun (Function.Embedding.injective _)
 
 abbrev Width := E.address.width + E.width
 
@@ -44,7 +48,7 @@ variable [∀ x, Nonempty (S.Value x)] {m : ℕ} {Ref : Type} [Fintype Ref] [Dec
 
 theorem resolve_read (i : Fin 2) (x : S.Address) :
     ProbOracleComp.simulate (E.resolve sid st m) (E.read sid i x) =
-      (Function.invFun (E.answer x)) <$>
+      E.decode x <$>
       ReceiverBasisRead.closedRead (Fin.natAddEmb m) (E.address.enc (sid,x))
         (st.answer E.answer E.address.dec) := by
   simp only [read, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_pure,
@@ -57,7 +61,7 @@ theorem read_joint (i : Fin 2) (x : S.Address) (ρ : DeviceState m Ref Unit) :
       (zeroExtend ρ E.Width) = PMF.pure (localTable sid st x,zeroExtend ρ E.Width) := by
   rw [resolve_read, ProbOracleComp.runWith_map, ReceiverBasisRead.run_closedRead, PMF.pure_map]
   rw [State.answer_some E.answer st (E.address.dec_enc (sid,x))]
-  exact congrArg PMF.pure (Prod.ext (Function.leftInverse_invFun (E.answer x).injective _) rfl)
+  exact congrArg PMF.pure (Prod.ext (E.decode_answer x _) rfl)
 
 /-- Resolve a complete adaptive sequence of typed reads in one activation.
 The entire spectator and the private scratch are returned unchanged. -/

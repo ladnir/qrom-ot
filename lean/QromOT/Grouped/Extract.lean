@@ -82,19 +82,34 @@ theorem candidate_count :
     (card_image_le (s := univ) (f := fun p : G × A × I =>
       c p.1 (anchor p.1) p.2.2 + c p.1 p.2.1 p.2.2))
 
-/-- Choose the first maximizer in a fixed enumeration, defaulting to zero
+variable {m : ℕ} (e : G × A × I ≃ Fin m)
+
+/-- The candidates in the order of the enumeration `e` (with repetitions). -/
+def candidateList : List L :=
+  List.ofFn fun t : Fin m => let p := e.symm t; c p.1 (anchor p.1) p.2.2 + c p.1 p.2.1 p.2.2
+
+omit [Module (ZMod 2) L] in
+theorem mem_candidateList : δ ∈ candidateList c anchor e ↔ δ ∈ candidates c anchor := by
+  simp only [candidateList, List.mem_ofFn, candidates, mem_image, mem_univ, true_and]
+  constructor
+  · rintro ⟨t, rfl⟩
+    exact ⟨e.symm t, rfl⟩
+  · rintro ⟨p, rfl⟩
+    exact ⟨e p, by simp⟩
+
+/-- Choose the first maximizer in the enumeration `e`, defaulting to zero
 only on the empty table. -/
 def extract : L :=
-  ((candidates c anchor).toList.argmax (score c anchor)).getD 0
+  ((candidateList c anchor e).argmax (score c anchor)).getD 0
 
 omit [Module (ZMod 2) L] in
 theorem score_le_extract (h : δ ∈ candidates c anchor) :
-    score c anchor δ ≤ score c anchor (extract c anchor) := by
-  have hm := mem_toList.mpr h
+    score c anchor δ ≤ score c anchor (extract c anchor e) := by
+  have hm := (mem_candidateList c anchor e).mpr h
   unfold extract
-  cases e : (candidates c anchor).toList.argmax (score c anchor) with
-  | none => rw [List.argmax_eq_none.mp e] at hm; simp at hm
-  | some v => exact List.le_of_mem_argmax hm (show v ∈ _ from e)
+  cases he : (candidateList c anchor e).argmax (score c anchor) with
+  | none => rw [List.argmax_eq_none.mp he] at hm; simp at hm
+  | some v => exact List.le_of_mem_argmax hm (show v ∈ _ from he)
 
 variable (P : Finset (G → A))
 
@@ -110,12 +125,12 @@ theorem card_le_score (h : ∀ b ∈ P, Aligned δ (selected c anchor) (selected
 theorem extract_eq (hc : ∀ i, Function.Injective (c i)) (h : δ ∈ candidates c anchor)
     (ha : ∀ b ∈ P, Aligned δ (selected c anchor) (selected c b))
     (hbig : ((Fintype.card A + 1)^2 / 4)^Fintype.card G < P.card^2) :
-    extract c anchor = δ := by
+    extract c anchor e = δ := by
   by_contra hn
   have hp := card_le_score c anchor P ha
   apply not_le_of_gt hbig
   rw [sq]
-  exact (Nat.mul_le_mul (hp.trans (score_le_extract c anchor h)) hp).trans
+  exact (Nat.mul_le_mul (hp.trans (score_le_extract c anchor e h)) hp).trans
     (score_product c anchor hc hn)
 
 end

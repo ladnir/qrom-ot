@@ -103,9 +103,9 @@ theorem vector {n m : ℕ} {f : Fin n → S.Code α} (h : ∀ i, ReadsTo (fun _ 
     refine .mono (le_of_eq (by rw [Nat.succ_mul, Nat.add_zero, Nat.add_comm])) ((h 0).bind
       fun x => (ih (f := fun i => f i.succ) fun _ => h _).bind fun xs => .pure (n := 0) _ trivial)
 
-theorem gather {ι : Type} [Fintype ι] {m : ℕ} {f : ι → S.Code α}
+theorem gather {ι : Type} {t m : ℕ} {e : ι ≃ Fin t} {f : ι → S.Code α}
     (h : ∀ i, ReadsTo (fun _ => True) m (f i)) :
-    ReadsTo (fun _ => True) (Fintype.card ι * m) (Reads.gather f) :=
+    ReadsTo (fun _ => True) (t * m) (Reads.gather e f) :=
   (vector fun _ => h _).bind (m := 0) fun _ => .pure _ trivial
 
 end ReadsTo

@@ -14,7 +14,7 @@ variable (s : S.Sender) (k : S.First) (h : BitVec P.wb) (noise : P.Check → ZMo
   (u : Correction P) (mask : Hidden.Masks P)
 
 def selectedPayload (v : P.Output) : S.Code (Payload P) := do
-  let hashes ← gather fun j =>
+  let hashes ← gather (Equiv.refl (Fin P.n)) fun j =>
     let y := Hidden.z s u j
     fetch S .output (s.finalSalt,j,P.π y,y)
   return (s.finalSalt,fun j b => if b = recover s u j then v j + hashes j else mask j)
@@ -28,7 +28,7 @@ theorem selectedPayload_returns (v : P.Output) : Returns T
 
 variable (K : S.G → S.A → P.KeyCoins)
 def publicKeys : S.Code S.Keys := do
-  let A ← gather fun i => fetch S .matrix i
+  let A ← gather S.enumG fun i => fetch S .matrix i
   return fun p => P.pubKey (A p.1) (K p.1 p.2)
 
 theorem publicKeys_returns : Returns T (publicKeys K)
@@ -37,18 +37,18 @@ theorem publicKeys_returns : Returns T (publicKeys K)
   exact (gather_returns T _ _ (fun i => fetched T .matrix i)).bind (done T _)
 
 def unmask (x : S.G × S.I → P.L) (δ : P.L) (Y : Payload P) : S.Code P.Pairs := do
-  let hash ← gather fun j => gather fun b =>
+  let hash ← gather (Equiv.refl (Fin P.n)) fun j => gather bitEnum fun b =>
     fetch S .output (Y.1,j,b + u.2 j,
       lam P.π δ (b + u.2 j) (mix (P.outRow u.1 j ∘ S.coord) x))
   return fun j b => Y.2 j b + hash j b
 
 theorem unmask_returns (d : BitVec P.wb) (R : S.Response) (anchor : S.G → S.A) (Y : Payload P) :
     let c := effective T d R K
-    Returns T (unmask u (selected c anchor) (extract c anchor) Y)
+    Returns T (unmask u (selected c anchor) (extract c anchor S.cands) Y)
       (offer T d R K anchor u Y) := by
   let c := effective T d R K
   let H := fun j b => output T Y.1 j (b + u.2 j)
-    (lam P.π (extract c anchor) (b + u.2 j) (mix (P.outRow u.1 j ∘ S.coord) (selected c anchor)))
+    (lam P.π (extract c anchor S.cands) (b + u.2 j) (mix (P.outRow u.1 j ∘ S.coord) (selected c anchor)))
   unfold unmask
   refine (gather_returns T _ H fun j => gather_returns T _ (H j) fun b =>
     fetched T .output _).bind ?_
@@ -63,7 +63,7 @@ def split (s : S.Sender) (k : S.First) (h : BitVec P.wb) (noise : P.Check → ZM
   let v ← fetch S .tweak ρ
   let L ← makeBody s k (P.tweak v)
   let a ← fetch S .check ρ
-  let known ← gather fun j =>
+  let known ← gather S.enumCheck fun j =>
     let z := mix (P.column a j) s.base
     fetch S .tag (s.salt,ρ,j,P.π z,z)
   return (L,fun j b =>

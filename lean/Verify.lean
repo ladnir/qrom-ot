@@ -90,11 +90,8 @@ open QromOT.BatchOT.Grouped.Lattice in
 -- Existence check for the generic oracle encoding. Rank is used only
 -- in this check and carries no claim about circuit cost.
 open QromOT.BatchOT.Grouped.Lattice in
-example (k : ℕ) (Sid : Type) [Fintype Sid] : Nonempty ((shape k).Encoding Sid) := by
-  let code := BitCode.rank (Sigma (shape k).Value)
-  refine ⟨BitCode.rank _, code.width, fun a => ?_⟩
-  exact (show (shape k).Value a ↪ Sigma (shape k).Value from
-    ⟨fun x => ⟨a,x⟩,by intro x y e; simpa using e⟩).trans code.enc
+example (k : ℕ) (Sid : Type) [Fintype Sid] : Nonempty ((shape k).Encoding Sid) :=
+  ⟨QromOT.BatchOT.Grouped.Shape.Encoding.finite (shape k) Sid⟩
 
 -- Concrete reductions
 #print axioms QromOT.BatchOT.FS.Final.fourRound_reference_reduction

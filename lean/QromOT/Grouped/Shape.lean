@@ -67,13 +67,34 @@ structure Shape (P : Params) where
   tail : A ≃ H × ZMod 2
   layout : Layout A D P.Pad
   codec : Codec P.L I
+  /-- The fixed enumerations in which the read programs (`Reads.gather`), the bank writes
+  and the extractor visit groups, branches, bit positions and checks. -/
+  enumG : G ≃ Fin (Fintype.card G)
+  enumA : A ≃ Fin (Fintype.card A)
+  enumI : I ≃ Fin (Fintype.card I)
+  enumCheck : P.Check ≃ Fin (Fintype.card P.Check)
 
 attribute [instance] Shape.groupFinite Shape.groupDec Shape.indexFinite Shape.indexDec
   Shape.branchFinite Shape.branchDec Shape.headFinite Shape.headDec Shape.dataFinite Shape.dataDec
 
+/-- The enumeration of a product, first component major (`finProdFinEquiv`). -/
+def enumProd {α β : Type} {m n : ℕ} (e : α ≃ Fin m) (e' : β ≃ Fin n) : α × β ≃ Fin (m * n) :=
+  (e.prodCongr e').trans finProdFinEquiv
+
+/-- The enumeration of the four branches of a two-bit group: `a ↦ a 0 + 2 a 1`. -/
+def digitEnum : Layout.Digit ≃ Fin (Fintype.card Layout.Digit) :=
+  (finFunctionFinEquiv : (Fin 2 → Fin 2) ≃ Fin (2 ^ 2)).trans (finCongr (by decide))
+
 namespace Shape
 
-def binary (P : Params) : Shape P where
+/-- The extraction candidates `(group, branch, position)` in a fixed order. -/
+def cands {P : Params} (S : Shape P) :
+    S.G × S.A × S.I ≃ Fin (Fintype.card S.G * (Fintype.card S.A * Fintype.card S.I)) :=
+  enumProd S.enumG (enumProd S.enumA S.enumI)
+
+/-- The binary shape. Its check enumeration is `Fintype.equivFin` (no efficiency claim is made
+for this instance). -/
+noncomputable def binary (P : Params) : Shape P where
   G := P.Row
   I := Unit
   A := ZMod 2
@@ -84,6 +105,10 @@ def binary (P : Params) : Shape P where
   tail := (Equiv.punitProd _).symm
   layout := Layout.binary _
   codec := Codec.direct _
+  enumG := P.rowEnum
+  enumA := finCongr (ZMod.card 2).symm
+  enumI := (Equiv.ofUnique Unit (Fin 1)).trans (finCongr Fintype.card_unit.symm)
+  enumCheck := Fintype.equivFin _
 
 open Layout
 
@@ -95,8 +120,11 @@ def fourLayout {U P : Type} (e : P ≃ Pad U) : Layout Digit (Pad U × Pad U) P 
     apply (Layout.four U).pair hab
     exact Prod.ext (e.symm.injective (Prod.mk.inj h).1) (e.symm.injective (Prod.mk.inj h).2)
 
+/-- The four-way shape. The groups and the checks are visited in the order of `enumG` and
+`enumCheck`, the branches in the order of `digitEnum`. -/
 def four (P : Params) {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [DecidableEq U]
-    (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Pad U) : Shape P where
+    (idx : G × Fin 2 ≃ P.Row) (e : P.Pad ≃+ Pad U) (enumG : G ≃ Fin (Fintype.card G))
+    (enumCheck : P.Check ≃ Fin (Fintype.card P.Check)) : Shape P where
   G := G
   I := Fin 2
   A := Digit
@@ -108,6 +136,10 @@ def four (P : Params) {G U : Type} [Fintype G] [DecidableEq G] [Fintype U] [Deci
     fun a => by ext i; fin_cases i <;> rfl, fun _ => rfl⟩
   layout := fourLayout e.toEquiv
   codec := Codec.masked _ _
+  enumG := enumG
+  enumA := digitEnum
+  enumI := finCongr (Fintype.card_fin 2).symm
+  enumCheck := enumCheck
 
 end Shape
 end QromOT.BatchOT.Grouped

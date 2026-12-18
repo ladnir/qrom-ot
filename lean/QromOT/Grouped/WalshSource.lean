@@ -55,7 +55,7 @@ theorem passing_bound [Nonempty U] (B : OutputFamily n d U)
         σ + B.map u (π ∘ selected c b.val ∘ idx)).map (u, ·))
         ((𝒰 U).bind fun u => (𝒰 (Bits n)).map (u, ·)) ≤ correctionLoss I d := by
   let b : ↥(passing π a g T c) := Classical.ofNonempty
-  obtain ⟨hd,he⟩ := (extract_or_small (T := T) hc hs (anchor := b.val)
+  obtain ⟨hd,he⟩ := (extract_or_small (T := T) (Fintype.equivFin _) hc hs (anchor := b.val)
     (mem_filter.mp b.property).2).resolve_left (not_le.mpr hl)
   have hm := aligned_bound π a g T c _ _ hd he
   have hf := (mass_reindex (order I) idx (ind (rangeSlots π a g T c))).le.trans hm
