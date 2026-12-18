@@ -4,12 +4,18 @@ import QromOT.Grouped.Certified.Instance.Setup
 import QromOT.Grouped.Certified.Instance.Party
 import QromOT.Grouped.Certified.Instance.RealNet
 import QromOT.Grouped.Certified.Instance.IdealNet
-/-! # X3: controller QPT certificate and state bound (L3; STUB)
+import QromOT.Grouped.Certified.Controller.Fetch
+import QromOT.Grouped.Certified.Controller.Assembly
+import QromOT.Grouped.Certified.Compile.Programs.Inspect
+/-! # X3: controller QPT certificate and state bound (L3)
 
 The elementary controller `controllerL encoding sid k` (`CertifiedSimLowerExec.lowerScoped` of
 `(encoding k).controller sid (enc k) (key k)`, see `Lowered.lean`) with its routing access
 imports the routed ideal network and the setup words and exports the routed real network
 (the hypotheses `s` and `bounded` of `emulates_of_testsL` at the concrete ports).
+
+Closed by X3f0's `controller_certificate_of` / `controller_bounded_of` at X3r's coherent fetcher
+`simFetch`, D0's `Fetcher.orders` and X1s2's sender programs `senderPrograms`.
 -/noncomputable section
 set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 1600000
@@ -29,7 +35,9 @@ variable {AQ AR : ℕ → Type} {LA : (k : ℕ) → ℕ → AQ k → Type}
 /-- L3: the certificate of the elementary controller (owned by X3). -/
 def controller_certificateL :
     ControllerCertL encoding sid setupPort (LA := LA) external partyPort rawReal rawIdeal
-      routedReal routedIdeal := sorry
+      routedReal routedIdeal :=
+  controller_certificate_of sid external (simFetch sid) (simFetch_typed sid) (Fetcher.orders _)
+    senderPrograms
 
 /-- L3: the elementary controller states have polynomially bounded codes (owned by X3). -/
 theorem controller_boundedL : ∃ size : PPTParam 2 → ℕ,
@@ -37,6 +45,8 @@ theorem controller_boundedL : ∃ size : PPTParam 2 → ℕ,
     ∀ (p : PPTParam 2) (st : ((Quantum.GlobalPort.routeAccess
         (controllerL (encoding (Sid := Sid)) sid p.secParam)) p.secParam p.corrupted).State),
       (((controller_certificateL sid external).codec p.secParam p.corrupted).enc st).length ≤
-        size p := sorry
+        size p :=
+  controller_bounded_of sid external (simFetch sid) (simFetch_typed sid) (Fetcher.orders _)
+    senderPrograms
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay

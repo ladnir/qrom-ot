@@ -1,5 +1,9 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Honest.Fetch
+import QromOT.Grouped.Certified.Controller.Fetch
+import QromOT.Grouped.Certified.Compile.Programs.Inspect
+import QromOT.Grouped.Certified.Compile.Programs.InspectAux.Test
 import QromOT.Grouped.Certified.HonestSlot.Words
 import QromOT.Grouped.Certified.Honest.Assembly
 import QromOT.Grouped.Certified.Controller.Assembly
