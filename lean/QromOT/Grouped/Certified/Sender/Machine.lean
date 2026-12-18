@@ -168,7 +168,8 @@ theorem view_table_tape (sid : Sid) (t : SenderTape Sid k Q') (b : (shape k).A)
     (A : Finset (shape k).A) (a : (shape k).A) (ch : Switch.Challenge (shape k))
     (s : (shape k).Memory × CacheList (shape k) Sid) :
     ((ofGate t b A a ch s).view sid).table = directTable sid (directBase sid t b A a ch) s.2 := by
-  rw [directTable_overlay sid _ s.2 (tapePatch (rowList k) (indexList k) t b A a ch)
+  rw [show ((ofGate t b A a ch s).view sid).table = _ from TableView.ofSeeds_table _ _ _ _ _,
+    directTable_overlay sid _ s.2 (tapePatch (rowList k) (indexList k) t b A a ch)
     (Seeded.table (polyHashes k) t.seed) fun x => ?_]
   · rw [overlay_append]
     rfl

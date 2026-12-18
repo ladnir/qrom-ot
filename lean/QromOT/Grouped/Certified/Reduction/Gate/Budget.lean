@@ -22,7 +22,8 @@ of `CertifiedGate.guarded_ppt` in `Sampling/SenderEval.lean`, for the four-way g
   polynomial-time scratch size, lowered with private scratch, is oracle polynomial time
   (`CertifiedGate.guarded_ppt`). `view_guarded_ppt`: the same for the parameter `viewParam` of a
   classical table view (`BudgetAux/View.lean`) and scratch `p.eval k`.
-* `view_run`: the issued gate of a view is the caller's oracle gate on `a.table`.
+* `view_run`: the issued gate of a view of typed seeds (`TableView.ofSeeds`) is the caller's
+  oracle gate on its `table` and foreign `base`.
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
@@ -147,23 +148,27 @@ theorem view_guarded_ppt (D : GateCircuit Sid) (sid : Sid) (p : Polynomial ℕ) 
 
 variable {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
 
-/-- **The issued gate of a table view is the caller's oracle gate on the view's table.** -/
+/-- **The issued gate of a table view of typed seeds is the caller's oracle gate on the view's
+table and foreign base.** -/
 theorem view_run [DecidableEq Sid] {D : GateCircuit Sid} (budget : CircuitBudget D) (sid : Sid)
-    (a : TableView Sid) (l' : List (ForeignEntry Sid a.k)) {n n' s : ℕ}
-    (hn : (a.cache ++ a.patch).length ≤ n) (hn' : l'.length ≤ n')
-    (hs : budget.work.eval (gateCap Sid a.k a.m a.m' n n') ≤ s)
-    (e : Fin (gateInput Sid (viewParam sid a (foreignRows a.k l')) +
-      gateOutput (viewParam sid a (foreignRows a.k l'))) ↪ W)
+    (k : ℕ) {m m' : ℕ} (c : Seed (polyHashes k) m) (c' : ForeignSeed (polyForeign Sid k) m')
+    (patch cache : List (Entry k)) (l' : List (ForeignEntry Sid k)) {n n' s : ℕ}
+    (hn : (cache ++ patch).length ≤ n) (hn' : l'.length ≤ n')
+    (hs : budget.work.eval (gateCap Sid k m m' n n') ≤ s)
+    (e : Fin (gateInput Sid (viewParam sid (TableView.ofSeeds k c c' patch cache)
+        (foreignRows k l')) +
+      gateOutput (viewParam sid (TableView.ofSeeds k c c' patch cache) (foreignRows k l'))) ↪ W)
     (t : CertifiedGate.Device W Ref) {α : Type} (r : α) :
     ProbOracleComp.runWith (closedHandler (W ⊕ Fin s))
       (ProbOracleComp.simulate (wireMap (resolve e))
-        ((compile D (viewParam sid a (foreignRows a.k l'))).issue s >>= fun _ => pure r))
+        ((compile D (viewParam sid (TableView.ofSeeds k c c' patch cache)
+          (foreignRows k l'))).issue s >>= fun _ => pure r))
         (zeroExtend t s) =
     pure (r, zeroExtend (t.evolve (place (e.trans Wires.equiv.toEmbedding)
-      (xorGate ((encoding (Sid := Sid) a.k).answerAt sid a.table
-        (foreignAnswer a.k (foreignOverlay l' (foreignTable (polyForeign Sid a.k) a.foreign))))))) s) := by
-  rw [view_table a]
-  exact gate_run D a.k sid a.seed a.foreign (a.cache ++ a.patch) l'
-    (gateParam_work budget a.k sid a.seed a.foreign _ l' hn hn' hs) e t r
+      (xorGate ((encoding (Sid := Sid) k).answerAt sid (TableView.ofSeeds k c c' patch cache).table
+        (foreignAnswer k (foreignOverlay l' (TableView.ofSeeds k c c' patch cache).base)))))) s) := by
+  rw [TableView.ofSeeds_table, TableView.ofSeeds_base, ← overlay_append]
+  exact gate_run D k sid c c' (cache ++ patch) l'
+    (gateParam_work budget k sid c c' _ l' hn hn' hs) e t r
 
 end QromOT.BatchOT.Grouped.Lattice.Certified.Gate

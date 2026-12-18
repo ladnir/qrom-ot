@@ -1,5 +1,13 @@
 import QromOT.Grouped.Certified.Theorem
 import QromOT.Grouped.Certified.Lowered
+import QromOT.Grouped.Certified.Honest.Assembly
+import QromOT.Grouped.Certified.Controller.Assembly
+import QromOT.Grouped.Certified.Controller.Sender
+import QromOT.Grouped.Certified.Controller.Receiver
+import QromOT.Grouped.Certified.Sender.BootWords
+import QromOT.Grouped.Certified.Reduction.TableWords
+import QromOT.Grouped.Certified.Sender.Final
+import QromOT.Grouped.Certified.HonestSlot.Final
 import QromOT.Grouped.Certified.Controller.Passive
 import QromOT.Grouped.Certified.Compile.Programs.SimReads
 import QromOT.Grouped.Certified.Compile.Programs.Network

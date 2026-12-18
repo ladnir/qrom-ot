@@ -12,8 +12,8 @@ enough scratch wires evolves the device by `xorGate` of the caller's oracle answ
 (`gateReply_param`), and leaves the scratch wires zero.
 
 `view_table`: for X4o's classical table view `a`, the local overlay of the gate parameter is
-`a.cache ++ a.patch` (`overlay_append`), so `gate_run` at `a.k`, `a.seed`, `a.foreign` answers
-the target session from `a.table`.
+`a.cache ++ a.patch` (`overlay_append`) over the local bank table, so at a view of typed seeds
+(`TableView.ofSeeds`, `ofSeeds_table`) `gate_run` answers the target session from `a.table`.
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
@@ -50,7 +50,7 @@ theorem gate_run (D : GateCircuit Sid) (k : ℕ) (sid : Sid) {m m' : ℕ}
 omit [DecidableEq Sid] in
 /-- The table of a classical table view is one overlay of its cache and patch. -/
 theorem view_table (a : TableView Sid) :
-    a.table = overlay (a.cache ++ a.patch) (Seeded.table (polyHashes a.k) a.seed) :=
+    a.table = overlay (a.cache ++ a.patch) (TableWords.bankTable a.k a.loc) :=
   (overlay_append _ _ _).symm
 
 end QromOT.BatchOT.Grouped.Lattice.Certified.Gate

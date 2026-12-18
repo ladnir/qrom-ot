@@ -5,15 +5,15 @@ import QromOT.Grouped.Certified.Reduction.Table
 
 A reduction machine keeps X4o's classical table view `a : TableView Sid` (through a
 polynomial-time projection of its state, the form of `tableFetch_runWith`) and the rows of the
-foreign overlay. The gate it issues is at
+foreign overlay. The gate it issues is at `viewParam sid a rows`, whose banks are the view's
+stored banks `a.loc`, `a.for` (never validated). At the view of typed seeds,
 
-  `viewParam sid a rows' = gateParam a.k sid a.seed a.foreign (a.cache ++ a.patch) l'`
+  `viewParam sid (ofSeeds k c c' patch cache) (foreignRows k l') = gateParam k sid c c' (cache ++ patch) l'`
 
-when `rows' = foreignRows a.k l'` (`viewParam_foreignRows`). With `view_table`
-(`Spike.lean`) the local table of the gate is `a.table`.
+(`viewParam_foreignRows`). With `view_table` (`Spike.lean`) the local table of the gate is `a.table`.
 
-* `localBank_eq`, `foreignBank_eq`: the gate banks are the view's descriptor banks
-  (`TableWords.bankOf`), so they are projections of the view's index word.
+* `localBank_eq`, `foreignBank_eq`: the gate banks of typed seeds are the descriptor banks
+  `TableWords.bankOf` the view `ofSeeds` stores.
 * `localRows_pairs`: a local overlay row is the view's word pair `(fetchWord k x, valueWord k x v)`
   with the target session word prepended to the address and the answer padded to `answerSize k`.
 * **`viewParam_ppt`**: the parameter is polynomial time in the machine's index.
@@ -87,15 +87,18 @@ theorem rowOf_ppt : ComputableInPolyTime
 
 /-! ### The parameter of a view -/
 
-/-- **The gate parameter of a table view** with given foreign overlay rows. -/
+/-- **The gate parameter of a table view** with given foreign overlay rows: the view's stored
+banks `a.loc`, `a.for`, as stored. -/
 def viewParam (sid : Sid) (a : TableView Sid) (rows : Rows) : GateData :=
   ((a.k, word Session.wire sid),
-    ((localBank a.k a.seed, localRows a.k sid (a.cache ++ a.patch)),
-      (foreignBank a.k a.foreign, rows)))
+    ((a.loc, localRows a.k sid (a.cache ++ a.patch)), (a.for, rows)))
 
-theorem viewParam_foreignRows (sid : Sid) (a : TableView Sid) (l' : List (ForeignEntry Sid a.k)) :
-    viewParam sid a (foreignRows a.k l') =
-      gateParam a.k sid a.seed a.foreign (a.cache ++ a.patch) l' := rfl
+/-- **At the view of typed seeds** the gate parameter is `gateParam` of the seeds. -/
+theorem viewParam_foreignRows (sid : Sid) (k : ℕ) {m m' : ℕ} (c : Seed (polyHashes k) m)
+    (c' : ForeignSeed (polyForeign Sid k) m') (patch cache : List (Entry k))
+    (l' : List (ForeignEntry Sid k)) :
+    viewParam sid (TableView.ofSeeds k c c' patch cache) (foreignRows k l') =
+      gateParam k sid c c' (cache ++ patch) l' := rfl
 
 /-- **The gate parameter is polynomial time** in any index projecting polynomially to a table
 view and to the foreign rows. -/
@@ -104,11 +107,9 @@ theorem viewParam_ppt (sid : Sid) {β : Type} {j : β ↪ List Bool} {f : β →
     (hr : ComputableInPolyTime rows j rowsEncoding) :
     ComputableInPolyTime (fun b => viewParam sid (f b) (rows b)) j gateEncoding := by
   have hd := TableView.data_ppt.comp hf
-  have hk : ComputableInPolyTime (fun b => (f b).k) j encUnary := hd.fst'.fst'
-  have hbl : ComputableInPolyTime (fun b => localBank (f b).k (f b).seed) j bankEncoding :=
-    hd.snd'.fst'
-  have hbf : ComputableInPolyTime (fun b => foreignBank (f b).k (f b).foreign) j bankEncoding :=
-    hd.snd'.snd'.fst'
+  have hk : ComputableInPolyTime (fun b => (f b).k) j encUnary := hd.fst'
+  have hbl : ComputableInPolyTime (fun b => (f b).loc) j bankEncoding := hd.snd'.fst'
+  have hbf : ComputableInPolyTime (fun b => (f b).for) j bankEncoding := hd.snd'.snd'.fst'
   have hpairs : ComputableInPolyTime
       (fun b => ((f b).cache ++ (f b).patch).map (TableWords.entryPair (f b).k)) j
       TableWords.pairsEnc := by

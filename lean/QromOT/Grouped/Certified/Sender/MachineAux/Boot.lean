@@ -212,7 +212,7 @@ variable {k : ℕ} (st : SenderState Sid k)
 /-- **The classical table view of a state** (X4o): the seeds, the patch and the local cells of the
 cache. -/
 def view [DecidableEq Sid] (sid : Sid) : TableView Sid :=
-  ⟨k, st.m, st.m', st.seed, st.foreign, st.patch, localEntries sid st.cache⟩
+  TableView.ofSeeds k st.seed st.foreign st.patch (localEntries sid st.cache)
 
 @[simp] theorem view_k [DecidableEq Sid] (sid : Sid) : (st.view sid).k = k := rfl
 
