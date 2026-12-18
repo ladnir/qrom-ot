@@ -1,4 +1,5 @@
 import QromOT.Grouped.Certified.HonestSlot.Certificate
+import QromOT.Grouped.Certified.HonestSlot.Words
 import QromOT.Grouped.Certified.HonestSlot.FinalAux.Programs
 import QromOT.Grouped.Certified.HonestSlot.AssemblyAux.Machine
 import QromOT.Grouped.Certified.Reduction.Gate.Scratch
@@ -8,10 +9,10 @@ import QromOT.Grouped.Certified.Reduction.Gate.Scratch
 * `honest_machine_of_programs P H …`: the statement of the `FourWay.honest_machine` stub
   (`HonestSlot/Main.lean`) from the lazy programs `P : LazyPrograms Sid (DeviceOperation ⊕ Empty)`
   and the word facts `H : ∀ fake, HonestWords Sid fake`; the binders after `H` are the stub's.
-* `honest_machine_closed H …`: the same at the closed programs `lazyPrograms Sid _`
-  (`FinalAux/Programs.lean`), so only `H` remains in front of the stub's binders. `H` bundles the
-  two remaining word facts: `boot` (the boot state word is uniform polynomial time) and
-  `step : StepWords Sid fake` (X5w). The table words and the static normalization are proved.
+* `honest_machine_closed hboot …`: the same at the closed programs `lazyPrograms Sid _`
+  (`FinalAux/Programs.lean`) and X5w's step words `honest_step_words`, so only
+  `hboot : HonestBootWords Sid` (the boot state word is uniform polynomial time) remains in front
+  of the stub's binders. The table words and the static normalization are proved.
 
 At budgets `q`, `limit`: the gate family `G` is any (`exists_gateCircuit`), the scratch `w` is
 `honest_scratch` at `q`, `limit`. The machine is X5m1's `honestMachine G sid w fake`, booted by
@@ -77,9 +78,10 @@ theorem honest_machine_of_programs (P : LazyPrograms Sid (DeviceOperation ⊕ Em
       (fun cache hc => hpw k sid (nodup_rowList k) (nodup_indexList k) t _ cache hc)
       (joint_allowed (encoding (Sid := Sid) k) sid ∅ (A k) (Z k) k (z k)) (hwrite k) _ }⟩
 
-/-- **X5f at the closed programs**: the `honest_machine` stub's binders after the word facts `H`
-(no program argument: `lazyPrograms Sid (DeviceOperation ⊕ Empty)`). -/
-theorem honest_machine_closed (H : ∀ fake, HonestWords Sid fake)
+/-- **X5f at the closed programs**: the `honest_machine` stub's binders after the boot word fact
+`hboot` (no program argument: `lazyPrograms Sid (DeviceOperation ⊕ Empty)`; the step words are
+X5w's `honest_step_words`). -/
+theorem honest_machine_closed (hboot : HonestBootWords Sid)
     {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
     (control : ∀ k q r, (external.words.reply k q r).length ≤ cap k)
     (A : Computational.Global.Adversary (deployment encoding sid setupPort)
@@ -93,7 +95,7 @@ theorem honest_machine_closed (H : ∀ fake, HonestWords Sid fake)
     (fake : Bool) (c : ∀ k, Context k) :
     HonestMachine encoding sid setupPort (LA := LA) external partyPort rawReal routedReal
       A Z z fake c :=
-  honest_machine_of_programs sid external (lazyPrograms Sid _) H hcap control A hA Z hZ z hz
-    fake c
+  honest_machine_of_programs sid external (lazyPrograms Sid _)
+    (fun fake => ⟨hboot, honest_step_words Sid fake⟩) hcap control A hA Z hZ z hz fake c
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay

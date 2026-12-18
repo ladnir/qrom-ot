@@ -1,5 +1,4 @@
 import QromOT.Grouped.Certified.HonestSlot.WordsAux.Net
-import QromOT.Grouped.Certified.HonestSlot.WordsAux.Boot
 
 /-! # X5w: the live step of the honest-slot machine on words
 
@@ -8,9 +7,9 @@ import QromOT.Grouped.Certified.HonestSlot.WordsAux.Boot
   `WordsAux/Net.lean`). Both read and write only the live word (`liveCode`/`toLive`), the reply word
   and the one payload word; neither touches the table view or the static words.
 
-The `boot` field is not proved here: as stated it computes the least irreducible moduli
-(`HonestWords.modulus`, `WordsAux/Boot.lean`), so it is re-stated after the static words become
-bank words.
+The `boot` field (`HonestBootWords`, `Certificate.lean`) is not proved here. Since audit 4,
+fix (b), the static words are plain bank words and the boot copies the modulus words of the side
+word, so it no longer computes the least irreducible moduli (the former `HonestWords.modulus`).
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false

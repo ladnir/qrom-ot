@@ -8,7 +8,7 @@ against the caller's imports at the concrete instance, from
 
 * the two programs `P : LazyPrograms Sid (DeviceOperation ⊕ Empty)` (X1p2b, X1p4; closed instance
   `HonestSlotMachine.lazyPrograms` in `FinalAux/Programs.lean`), and
-* **`HonestWords Sid fake`** (explicit hypotheses, word-level facts not yet landed):
+* **`HonestWords Sid fake`** (explicit hypotheses; `step` is proved by X5w, `honest_step_words`):
   - `boot`: the boot state word `stateEnc Sid k (bootState Sid k w)` is uniform polynomial time
     (no modulus is computed: the boot copies the modulus words of the side word and normalizes
     the banks, audit 4, fix (b)),
@@ -44,11 +44,18 @@ open Cslib.Encoding (encProd encBits encBool)
 open FS.Seeded FS.Growing Direct Gate HonestSlotMachine
 
 variable (Sid : Type) [Global.Session Sid] in
-/-- **The word-level hypotheses of the certificate** (not yet landed; see the module docstring). -/
+/-- **The boot word fact**: the boot state word `stateEnc Sid k (bootState Sid k w)` is uniform
+polynomial time in `(k, w)`. -/
+abbrev HonestBootWords : Prop :=
+  ComputableInPolyTime (fun x : ℕ × List Bool => stateEnc Sid x.1 (bootState Sid x.1 x.2))
+    (encProd encUnary encBits) encBits
+
+variable (Sid : Type) [Global.Session Sid] in
+/-- **The word-level hypotheses of the certificate** (see the module docstring; `step` is X5w's
+`honest_step_words`). -/
 structure HonestWords (fake : Bool) : Prop where
   /-- The boot state word is uniform polynomial time. -/
-  boot : ComputableInPolyTime (fun x : ℕ × List Bool => stateEnc Sid x.1 (bootState Sid x.1 x.2))
-    (encProd encUnary encBits) encBits
+  boot : HonestBootWords Sid
   /-- The live step on words. -/
   step : StepWords Sid fake
 
