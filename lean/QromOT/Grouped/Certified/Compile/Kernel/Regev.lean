@@ -1,5 +1,5 @@
 import QromOT.Regev.Encoding.Kernel
-import QromOT.Regev.Sampling.CoeffShape
+import QromOT.Grouped.Certified.Sample.Kernel
 import QromOT.Grouped.Certified.Codes.Answer
 
 /-! # X1k1: lattice word kernels for the four-way instance
@@ -18,8 +18,14 @@ through `RegevField.emit`; they do not go through the binary `mainWord`.
 family. None of the bit programs reads the number of OT rows. The only binary size inside the
 kernel is `Kernel.setup`, which pads the matrix code with zeros up to the binary answer width
 `answers k` (which contains `rows k`, `checks k`); the bit programs only read its first `aSize k`
-bits. We reproduce the padding (`setupWord`) so that exactness holds by definition; it is a
+bits. The padding is `Sample.setupWord` of X2a (`Sample/Kernel.lean`), reused here; it is a
 polynomial-time append and depends on no four-way row count.
+
+**Relation to X2a.** `Sample/Kernel.lean` gives fixed-arity programs `pubRun`, `encRun`, `decRun`
+on the plain field words. This file adds: the generic `*Word_ppt` lemmas (any input encoding,
+any polynomial-time projections), the separate `head`/`body` kernels, `formatValid`, statements
+on the W2 answer codes, and the `Program` structures. The bridges `pubKey_run`, `encrypt_run`,
+`dec_run` show the programs here compute the same words as `pubRun`, `encRun`, `decRun`.
 
 Interface, for each primitive `p`: a generic word function `pWord` with `pWord_ppt` (for any input
 encoding and polynomial-time argument projections) and `pWord_exact` (agreement on canonical
@@ -44,24 +50,13 @@ open HonestQPTField (Program Two Four Five Six encTwo encFour encFive encSix enc
 open RegevField (emit emit_ppt emit_word takeTwo dropTwo)
 open FS.Asym.Narrow.Overlay.Sender.Delivery (branchBit bitBranch)
 
-/-! ## The matrix setup word -/
+/-! ## The matrix setup word (X2a) -/
 
-/-- The matrix code followed by zeros up to the binary answer width, as `Kernel.setup` reads it. -/
-def setupWord (k : ℕ) (w : List Bool) : List Bool :=
-  w ++ List.replicate (answers k - aSize k) false
-
-theorem setupWord_ppt {I : Type} {e : I ↪ List Bool} {k : I → ℕ} {w : I → List Bool}
-    (hk : ComputableInPolyTime k e encUnary) (hw : ComputableInPolyTime w e encBits) :
-    ComputableInPolyTime (fun x => setupWord (k x) (w x)) e encBits :=
-  bitsAppend hw ((bitsReplicate false).comp (unary_sub' (answers_ppt.comp hk) (aSize_ppt.comp hk)))
+open Sample (setupWord setupWord_ppt)
 
 theorem setupWord_exact (k : ℕ) (a : Bits (aSize k)) :
-    setupWord k (word (bitsCode (aSize k)) a) = Kernel.setup k a := by
-  have h : (bitsCode (aSize k)).width ≤ answers k := by
-    rw [bits_width]; unfold answers; omega
-  rw [Kernel.setup, Coeff.extendWord _ h]
-  exact congrArg (fun m => List.ofFn ((bitsCode (aSize k)).enc a) ++
-    List.replicate (answers k - m) false) (bits_width (aSize k)).symm
+    setupWord k (word (bitsCode (aSize k)) a) = Kernel.setup k a :=
+  Sample.setupWord_eq k a
 
 /-- Coins are read through their natural number (`Kernel.coin`). -/
 def coinWord (c : List Bool) : List Bool := (ofBits c).bits
@@ -309,5 +304,15 @@ def format : Program (ℕ × List Bool) Bool encSized encBool where
 
 theorem format_exact (k : ℕ) (ct : (batch k).RowCt) :
     format.run (k, word (batch k).rowCtCode ct) = (batch k).formatValid ct := rfl
+
+/-! ## Bridges to the X2a programs -/
+
+theorem pubKey_run (x : ℕ × Two) : pubKey.run x = Sample.pubRun x := rfl
+
+theorem encrypt_run (x : ℕ × Six) :
+    encrypt.run x = Sample.encRun (x.1, x.2.1, x.2.2.2.1, x.2.2.2.2.1, x.2.2.2.2.2.2) := rfl
+
+theorem dec_run (x : ℕ × Five) :
+    dec.run x = Sample.decRun (x.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2.1) := rfl
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay.RegevWord
