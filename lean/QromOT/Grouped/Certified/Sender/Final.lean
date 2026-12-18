@@ -1,5 +1,7 @@
 import QromOT.Grouped.Certified.Sender.Certificate
 import QromOT.Grouped.Certified.Reduction.Gate.Scratch
+import QromOT.Grouped.Certified.Compile.Programs.Network
+import QromOT.Grouped.Certified.Compile.GatherAux.Table
 
 /-! # X4f: the gate-form sender machine from the network program
 
@@ -13,6 +15,10 @@ At budgets `q`, `limit`: the gate family `G` is any (`exists_gateCircuit`), the 
 unary, then the slots; `b = (shape k).bits.symm 0`). The certificate is `senderCert`, the reply
 bound `family_bounded`, the boot `boot_ppt`; the run is `bootFrom_input` then
 `senderMachine_gate_at`, at the lists `rowList k`, `indexList k`.
+
+`sender_machine_closed W …` instantiates the network program with X1n's `Compiled.network` at
+`netFetch Sid Unit` (the closed form of `NetworkAux/Test.lean`). It has the binders of the stub
+plus the word facts `W : SenderWords Sid` (not yet proved).
 -/
 noncomputable section
 set_option backward.isDefEq.respectTransparency false
@@ -84,5 +90,25 @@ theorem sender_machine_of_network {Op : Type} [DecidableEq Op] [Finite Op]
               QMachine _ _ _ _ _).run _ _ = _
         rw [bootFrom_input z c q sl k t x]
         exact senderMachine_gate_at G sid p 0 t _ _ _ _ _ _⟩ }⟩
+
+/-- **X4f, closed in the network program**: the `sender_machine` stub from the word facts `W`, with
+X1n's compiled network step as the program. -/
+theorem sender_machine_closed (W : SenderWords Sid)
+    {cap : ℕ → ℕ} (hcap : PolynomiallyBounded cap)
+    (control : ∀ k q r, (external.words.reply k q r).length ≤ cap k)
+    (A : Computational.Global.Adversary (deployment encoding sid setupPort)
+      (boundary (LA := LA) external partyPort) realNetwork)
+    (hA : (source encoding sid setupPort (LA := LA) external partyPort rawReal routedReal).Eligible A)
+    (Z : Computational.Global.Tester (deployment encoding sid setupPort)
+      (boundary (LA := LA) external partyPort) {0})
+    (hZ : (source encoding sid setupPort (LA := LA) external partyPort rawReal routedReal).Tests
+      A {0} Z)
+    (z : ℕ → List Bool) (hz : PolynomiallyBounded fun k => (z k).length)
+    (a : ∀ k, (shape k).A) (B : ∀ k, Finset (shape k).A) (c : ∀ k, Context k) :
+    SenderGateMachine sid external A Z z a B c :=
+  sender_machine_of_network sid external
+    (Compiled.network (netFetch Sid Unit) ((tableFetch_orders Sid).comap _ _ _) NetIndex.k_ppt
+      NetIndex.C NetIndex.C_ppt NetIndex.q NetIndex.q_ppt NetIndex.mem NetIndex.mem_ppt)
+    W hcap control A hA Z hZ z hz a B c
 
 end QromOT.BatchOT.Grouped.Lattice.FourWay
