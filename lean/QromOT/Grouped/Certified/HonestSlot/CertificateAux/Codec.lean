@@ -250,13 +250,13 @@ theorem stateEnc_apply (k : ℕ) (st : HonestState Sid k) :
     stateEnc Sid k st = wordsEnc (stateWords Sid k st) := rfl
 
 /-- The static part of a state word. -/
-def staticPart (w : List Bool) : List Bool := undelimit w
+abbrev staticPart (w : List Bool) : List Bool := undelimit w
 
 /-- The cache part of a state word. -/
-def cachePart (w : List Bool) : List Bool := undelimit (dropDelimited w)
+abbrev cachePart (w : List Bool) : List Bool := undelimit (dropDelimited w)
 
 /-- The live part of a state word. -/
-def livePart (w : List Bool) : List Bool := dropDelimited (dropDelimited w)
+abbrev livePart (w : List Bool) : List Bool := dropDelimited (dropDelimited w)
 
 /-- The live data decoded from a live word. -/
 def liveDecode (k : ℕ) (w : List Bool) : Live k := readWord (liveCode k) (liveDefault.val k) w
