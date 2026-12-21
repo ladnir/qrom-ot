@@ -197,7 +197,7 @@ private theorem handle_quiet (q : Schedule P) (m : Memory P) (g : Setup P Sid)
   have hu : (((protocol s encS keyS k {1}).handle (.inr q)).run hm) = pure ((quiet q m).1, hm') := by
     change ProbOracleComp.simulate _ (ProbOracleComp.simulate _ (ProbOracleComp.simulate
       (ReceiverReal.interpret s) (ReceiverReal.schedule (Classical.choice ‹Nonempty P.Table›) q m))) = _
-    rw [hq, ProbOracleComp.simulate_pure, ProbOracleComp.simulate_pure, ProbOracleComp.simulate_pure]
+    erw [hq, ProbOracleComp.simulate_pure]
     rfl
   have huInr : ((Sum.inr (α := Option (OTOutput P.Output)) <$>
       (protocol s encS keyS k {1}).handle (.inr q))).run hm = pure (.inr (quiet q m).1, hm') := by
@@ -215,7 +215,8 @@ private theorem handle_quiet (q : Schedule P) (m : Memory P) (g : Setup P Sid)
       (Out := OTOutput P.Output)).handle (.inl (.inr (.inr q)))).run ()) =
       (fun v => (v, ())) <$> req := by
     simp only [relay, AuthenticatedReceiver.relay, AuthenticatedAbsorb.dummy,
-      Quantum.GlobalPort.routeAccess, QMachine.gLiftAdversary, StateT.run, StateT.lift]
+      Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+      Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts, QMachine.gLiftAdversary, StateT.run, StateT.lift]
     erw [ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query, ← bind_pure_comp]
     rfl
   unfold machine qgExecMachine

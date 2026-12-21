@@ -29,7 +29,9 @@ theorem passive_stock_host {W : Type} (d : Defaults P) (sid : Sid) (encS : ProbC
       (fun ((v,s'),(f,g')) => (Sum.inr v,((s',f),g'))) <$> passiveExecCode sid κ e (passiveSchedule d H q s) ot g := by
   unfold passiveExecCode
   erw [qgExecMachine_host_adv,QMachine.gLiftAdversary_handle_adv,Machine.runFrom_comp]
-  simp only [Quantum.GlobalPort.routeAccess,passiveCore,StateT.run,ProbOracleComp.simulate_simulate,ProbOracleComp.simulate_map]
+  simp only [Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts,
+    passiveCore,StateT.run,ProbOracleComp.simulate_simulate,ProbOracleComp.simulate_map]
   repeat' erw [Machine.runFrom_map]
   have mm {A B D : Type} (f : A → B) (j : B → D)
       (p : ProbOracleComp (ClosedPorts (W ⊕ StockReg P Sid)) A) :

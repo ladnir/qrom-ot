@@ -56,9 +56,9 @@ private theorem lift_potential {φ : α → ℕ}
           OracleComp.query (spec := probOracleSpec (QPorts V (Sum.elim (Sum.elim LP LN) LG)
             (protocolSpec n In Out NetQ NetR ⊕ₒ GSpec))) (.inl k) := OracleComp.substitute_query _ _
       rw [hq]; exact .liftBind _ _ b ih
-    · erw [ProbOracleComp.simulate_query,liftNetImportsWithG_inl]; exact .liftBind _ _ b ih
-    · erw [ProbOracleComp.simulate_query,liftNetImportsWithG_net]; exact .liftBind _ _ b ih
-    · erw [ProbOracleComp.simulate_query,liftNetImportsWithG_setup]; exact .liftBind _ _ b ih
+    · erw [ProbOracleComp.simulate_query, liftNetImportsWithG]; exact .liftBind _ _ b ih
+    · erw [ProbOracleComp.simulate_query, liftNetImportsWithG]; exact .liftBind _ _ b ih
+    · erw [ProbOracleComp.simulate_query, liftNetImportsWithG]; exact .liftBind _ _ b ih
 
 variable (A : QMachine O (Sum.elim LN LG) (netSpec NetQ NetR ⊕ₒ GSpec) LAdv (netSpec AdvQ AdvR))
 

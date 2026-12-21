@@ -103,7 +103,8 @@ omit [DecidableEq Sid] in
 private theorem state_full (sid : Sid) (encS : ProbComp P.EncCoins)
     (keyS : ProbComp P.KeyCoins) (k : ℕ) (C : Finset (Fin 2)) (h : C ≠ {1}) :
     LocalState sid encS keyS k C = OTReal.Local P := by
-  simp only [LocalState, bound, Quantum.GlobalPort.bindTarget, AuthenticatedReal.protocol,
+  simp only [LocalState, bound, Quantum.GlobalPort.bindTarget, Quantum.GlobalPort.bindPort,
+    Quantum.GlobalPort.simulatePorts, AuthenticatedReal.protocol,
     OTReal.protocol, ite_eq_right h]
 
 private abbrev toFull (sid : Sid) (encS : ProbComp P.EncCoins)
@@ -160,7 +161,8 @@ private theorem stock_host_schedule {W : Type} (sid : Sid)
             (scheduled sid encS keyS k C q st)) := by
   erw [qgExecMachine_host_adv, QMachine.gLiftAdversary_handle_adv]
   simp only [AuthenticatedReceiver.relay, AuthenticatedAbsorb.dummy,
-    Quantum.GlobalPort.routeAccess, StateT.run, StateT.lift,
+    Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts, StateT.run, StateT.lift,
     ProbOracleComp.simulate_query, ProbOracleComp.simulate_map, bind_pure_comp]
   repeat' erw [Machine.runFrom_map]
   erw [Machine.runFrom_query, QMachine.below_handle_inr,

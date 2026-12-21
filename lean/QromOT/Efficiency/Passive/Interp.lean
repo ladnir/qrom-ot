@@ -49,7 +49,7 @@ theorem interp_read (k : ℕ) (pos : WirePos (ReceiverRuntime.W (F k) Sid)) (cap
   rw [receiver_stamp_read]
   simp only [interp,PassiveRuntime.viewAction,lowerAt,PassiveQPTAdvance.lower,ProbOracleComp.simulate_query,
     AuthenticatedHonest.physical,ReceiverBasisRead.readWord,stampedRead,ProbOracleComp.simulate_map,
-    ProbOracleComp.simulate_bind,ProbOracleComp.simulate_pure,Quantum.GlobalPort.stamp,
+    ProbOracleComp.simulate_bind,ProbOracleComp.simulate_pure,Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight,
     Cslib.Crypto.Protocols.UC.GlobalPort.install]
 
 end QromOT.BatchOT.Global.PassiveQPT

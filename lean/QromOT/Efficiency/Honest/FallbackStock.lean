@@ -63,7 +63,7 @@ private theorem setupLaws (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbC
   · intro c w u g _
     exact AuthenticatedSetupSteps.handle_program (bound sid encS keyS d) adv k C c w ((),u) g
 
-set_option maxHeartbeats 2800000 in
+set_option maxHeartbeats 6000000 in
 private theorem classicalLaw {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
     (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d d' : P.Table)
     (k : ℕ) (C : Finset (Fin 2)) (r : RecvCoins P) :
@@ -80,8 +80,8 @@ private theorem classicalLaw {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq
     simp only [commonStep, PMF.pure_map]
   · refine (closed_schedule sid encS keyS d d' k C q e u g ρ r).trans ?_
     have h := closed_kernel (W := W) (Ref := Ref) sid encS keyS d' k C q e u g ρ
-    simp only [commonStep, PMF.map_comp]
-    exact h
+    refine h.trans ?_
+    simp only [commonStep, PMF.map_comp] <;> rfl
 
 set_option maxHeartbeats 6000000 in
 /-- The complete initialized native execution is insensitive to the

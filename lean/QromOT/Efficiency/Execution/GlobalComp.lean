@@ -1,4 +1,5 @@
-import QromOT.Efficiency.Execution.GlobalCompPass
+import QromOT.Global.Authenticated.AbsorbScope
+import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalSetup.PassRight
 import CslibFrontier.Crypto.Protocols.UC.Quantum.ComputationalGlobal
 import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.DependentComp
 
@@ -11,7 +12,6 @@ namespace QromOT.BatchOT.Global.CertifiedGlobalComp
 open Cslib Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open Cslib.Crypto.Protocols.UC.Quantum.Computational
 open Turing.MultiTapeTM DepWordInterface
-open CertifiedGlobalCompEq
 open scoped Cslib.OracleSpec
 
 variable {n : ℕ} {d : Computational.Global.Deployment n}
@@ -48,10 +48,10 @@ def certificate
   have he :
       (fun k C => (Quantum.GlobalPort.routeAccess (AuthenticatedAbsorb.compSim (A k) (S k))) k C) =
         (fun k C => ((Quantum.GlobalPort.routeAccess (A k)) k C).comp
-          (pass ((Quantum.GlobalPort.routeAccess (S k)) k C))) :=
-    funext fun k => funext fun C => routeAccess_compSim (A k) (S k) k C
+          (QMachine.passRight ((Quantum.GlobalPort.routeAccess (S k)) k C))) :=
+    funext fun k => funext fun C => Quantum.GlobalPort.routeAccess_compSim (A k) (S k) k C
   rw [he]
-  refine a.compOfBoundedState (CertifiedGlobalCompPass.certificate s norm cardCost)
+  refine a.compOfBoundedState (s.passRight norm cardCost)
     ?_ size hsize (fun p _ _ _ out _ => (bounded p out.2).trans (le_max_left _ _))
   have hs : ComputableInPolyTime (fun p : PPTParam n => p.secParam) (encPPTParam n) encUnary := by
     fun_prop

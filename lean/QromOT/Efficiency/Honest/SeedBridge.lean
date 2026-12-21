@@ -118,7 +118,8 @@ private theorem stock_host_schedule {W : Type} (sid : Sid)
             (scheduleCode sid encS keyS k C seed d q st)) := by
   erw [qgExecMachine_host_adv, QMachine.gLiftAdversary_handle_adv]
   simp only [AuthenticatedReceiver.relay, AuthenticatedAbsorb.dummy,
-    Quantum.GlobalPort.routeAccess, StateT.run, StateT.lift,
+    Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts, StateT.run, StateT.lift,
     ProbOracleComp.simulate_query, ProbOracleComp.simulate_map, bind_pure_comp]
   repeat' erw [Machine.runFrom_map]
   erw [Machine.runFrom_query, QMachine.below_handle_inr,

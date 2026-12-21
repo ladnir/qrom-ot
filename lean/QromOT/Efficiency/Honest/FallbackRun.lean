@@ -121,7 +121,8 @@ private theorem stock_host_schedule {W : Type} (sid : Sid)
             (scheduleCode sid encS keyS k C d q st)) := by
   erw [qgExecMachine_host_adv, QMachine.gLiftAdversary_handle_adv]
   simp only [AuthenticatedReceiver.relay, AuthenticatedAbsorb.dummy,
-    Quantum.GlobalPort.routeAccess, StateT.run, StateT.lift,
+    Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts, StateT.run, StateT.lift,
     ProbOracleComp.simulate_query, ProbOracleComp.simulate_map, bind_pure_comp]
   repeat' erw [Machine.runFrom_map]
   erw [Machine.runFrom_query, QMachine.below_handle_inr,
@@ -166,7 +167,7 @@ theorem closed_kernel {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
   rfl
 
 
-set_option maxHeartbeats 900000 in
+set_option maxHeartbeats 2400000 in
 /-- Each scheduled activation preserves the original result and zeroed
 scratch on the live native setup. The default is only used in the syntax of
 the bounded word interpreter. -/
@@ -185,7 +186,9 @@ theorem closed_schedule {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
     ((Sum.inr v.1.1 : RoutedNetR (OTOutput P.Output) (Option (FS.Message P))),
       (((),v.1.2),g),zeroExtend ρ (Wires.card (StockReg P Sid)))
   have he := congrArg (PMF.map output) (schedule_fallback_irrel sid encS keyS k C q st (unpack g.lookup) r d d')
-  exact hl.trans (he.trans hr.symm)
+  refine Eq.trans hl ?_
+  refine Eq.trans ?_ hr.symm
+  exact he
 
 
 

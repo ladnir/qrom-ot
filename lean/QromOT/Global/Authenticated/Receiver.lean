@@ -2,8 +2,7 @@ import QromOT.Global.Authenticated.Tables
 import QromOT.Global.Authenticated.Real
 import QromOT.Global.Authenticated.ForwardHost
 import QromOT.Global.Authenticated.ForwardCost
-import QromOT.Global.Authenticated.AbsorbSimulator
-import QromOT.Global.Authenticated.AbsorbDummy
+import QromOT.Global.Authenticated.AbsorbScope
 
 /-! # Native endpoints for the corrupt-receiver comparison
 

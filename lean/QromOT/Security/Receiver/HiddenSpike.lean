@@ -113,7 +113,7 @@ def coreFun (fA : N → S → (Fin a → Bool) → Fin b → Bool) (fB : S → (
 noncomputable def core (fA : N → S → (Fin a → Bool) → Fin b → Bool)
     (fB : S → (Fin a → Bool) → Fin b → Bool) (g : S → (Fin a' → Bool) → Fin b' → Bool)
     (step : (i : ι) → S → E i × S) (init : ProbComp (Bool × N × S)) :
-    QFunctionality (fun _ : Empty => Empty) OracleSpec.empty (CorePort.lend a b a' b')
+    QMachine Empty (fun _ : Empty => Empty) OracleSpec.empty (CorePort.lend a b a' b')
       (CorePort.reply E) where
   State := Bool × N × S
   init := init

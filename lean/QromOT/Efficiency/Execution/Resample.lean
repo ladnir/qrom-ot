@@ -1,4 +1,4 @@
-import QromOT.Global.Authenticated.AbsorbSimulator
+import QromOT.Global.Authenticated.AbsorbScope
 import CslibFrontier.Crypto.Game.CloseTo
 
 /-! # One-time statistical cost of changing the private initialization tape

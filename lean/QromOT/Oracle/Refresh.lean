@@ -10,7 +10,7 @@ public import CslibFrontier.Computability.QueryComplexity.Quantum.XorOracle
 # The refreshing random oracle `roRefresh`
 
 The random oracle of the receiver's `StepSalt` as a cslib functionality: a `QMachine` with no
-register (`QFunctionality`), whose classical state is
+register (`QMachine Empty`), whose classical state is
 
   `(cur, spare : Table, Hb : BindTable, ζ : OutSalt, issued : Bool)`.
 
@@ -116,7 +116,7 @@ variable (P)
 
 /-- **The refreshing random oracle**, with initial law `init`. -/
 noncomputable def roRefresh (init : ProbComp (ROState P)) :
-    QFunctionality (fun _ : Empty => Empty) OracleSpec.empty (ROPort.lend P) (ROPort.reply P) where
+    QMachine Empty (fun _ : Empty => Empty) OracleSpec.empty (ROPort.lend P) (ROPort.reply P) where
   State := ROState P
   init := init
   handle

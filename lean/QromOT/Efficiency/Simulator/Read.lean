@@ -46,7 +46,7 @@ theorem receiver_stamp_read (sid : Sid) (C : Finset (Fin 2))
       stampedRead sid h x := by
   simp only [ReceiverRuntime.readNative, ReceiverBasisRead.readPublic, ReceiverBasisRead.readWord,
     stampedRead, ProbOracleComp.simulate_map, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query,
-    ProbOracleComp.simulate_pure, AuthenticatedForward.redirect, Quantum.GlobalPort.stamp,
+    ProbOracleComp.simulate_pure, AuthenticatedForward.redirect, Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight,
     Cslib.Crypto.Protocols.UC.GlobalPort.install]
 
 

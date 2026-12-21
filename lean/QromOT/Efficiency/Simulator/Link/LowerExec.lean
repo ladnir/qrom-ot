@@ -36,7 +36,7 @@ theorem outer_equiv (k : ℕ) (C : Finset (Fin n)) :
     apply lower (S.machine k C) q s
     apply relabel_physical _ h (Function.Embedding.refl _) _ hp
     intro op
-    simp only [Quantum.GlobalPort.stamp, ProbOracleComp.simulate_query]
+    simp only [Quantum.GlobalPort.onRight, ProbOracleComp.simulate_query]
     rfl
   · rw [QMachine.gLiftAdversary_handle_setup, QMachine.gLiftAdversary_handle_setup]
 

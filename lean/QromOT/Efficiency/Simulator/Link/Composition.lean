@@ -1,5 +1,5 @@
 import CslibFrontier.Crypto.Protocols.UC.Quantum.Potential
-import QromOT.Global.Authenticated.AbsorbSimulator
+import QromOT.Global.Authenticated.AbsorbScope
 import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.ImportedCalls
 
 /-! # Charging native simulator composition per port -/
@@ -70,13 +70,13 @@ theorem compSim_handle_cost (k : ℕ) (C : Finset (Fin n))
     (hA : IsCostBounded (portCost (price middle globalPrice)) (((A.machine k C).handle q).run st.1) b) :
     IsCostBounded (portCost (price localPrice globalPrice))
       ((((AuthenticatedAbsorb.compSim A S).machine k C).handle q).run st) b := by
-  apply comp_handle_cost (A.machine k C) (AuthenticatedAbsorb.passSetup (S.machine k C))
+  apply comp_handle_cost (A.machine k C) (QMachine.passRight (S.machine k C))
     (price localPrice globalPrice) (price middle globalPrice) _ q st hA
   intro j t
   cases j with
   | inl j => exact hS j t
   | inr g =>
-    unfold AuthenticatedAbsorb.passSetup
+    unfold QMachine.passRight
     rw [StateT.run_lift, bind_pure_comp]
     exact (OracleComp.isCostBounded_map_iff _ _ _).mpr (IsCostBounded.query _)
 

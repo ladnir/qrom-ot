@@ -301,9 +301,9 @@ theorem qgExec_receiver_observer [Wires W] (L : Layout P Sid a b)
       (ReceiverWrite.fullSimulator a b pkt digest) receiverCorrupt
       (liftObserver (Sid := Sid) ρ e₀ e₁ finish) κ z =
       sample.eval.bind (receiverObservation L sample sid pkt digest κ ρ e₀ e₁ finish) := by
-  refine (qgExec_of_init_map (fun _ => resource L sample) (ReceiverWrite.endpoint a b sid)
-    (ReceiverWrite.fullSimulator a b pkt digest) receiverCorrupt
-    (liftObserver (Sid := Sid) ρ e₀ e₁ finish) κ z sample
+  let Z := liftObserver (Sid := Sid) ρ e₀ e₁ finish
+  refine (QMachine.run_of_init_map (receiverMachine L sample sid pkt digest κ) (Z κ z)
+    (Z.init κ z) sample
     (fun T => (((), ({} : BatchState P)), ({ tables := T } : State P Sid)))
     (receiver_init L sample sid pkt digest κ)).trans ?_
   apply congrArg (PMF.bind sample.eval)

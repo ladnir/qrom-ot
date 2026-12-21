@@ -83,6 +83,7 @@ theorem read_stamped (k : ℕ) (i : Fin 2) (x : (shape k).Address) :
   simp only [Encoding.read, Global.ReceiverBasisRead.readWord, ProbOracleComp.simulate_bind,
     ProbOracleComp.simulate_query, ProbOracleComp.simulate_pure,
     replace_xor, map_bind, map_pure, bind_map_left]
+  unfold Quantum.GlobalPort.component at hl
   simp only [Global.CertifiedSimLower.replace, ProbOracleComp.simulate_query,
     Quantum.GlobalPort.component, hl]
   rfl

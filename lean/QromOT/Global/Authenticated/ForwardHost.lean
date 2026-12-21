@@ -92,7 +92,9 @@ theorem stock_host {W : Type} (sid : Sid) (encS : ProbComp P.EncCoins) (k : ℕ)
         hostRuntime sid k e (ProbOracleComp.simulate (redirect sid {1})
           (ReceiverRuntime.step sid encS q m)) ot g := by
   erw [qgExecMachine_host_adv, QMachine.gLiftAdversary_handle_adv]
-  simp only [Quantum.GlobalPort.routeAccess, simulator, StateT.run, ProbOracleComp.simulate_simulate]
+  simp only [Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts,
+    simulator, StateT.run]
   unfold hostRuntime
   erw [Machine.runFrom_comp]
   repeat' erw [Machine.runFrom_map]
@@ -100,7 +102,7 @@ theorem stock_host {W : Type} (sid : Sid) (encS : ProbComp P.EncCoins) (k : ℕ)
       (p : ProbOracleComp (ClosedPorts (W ⊕ StockReg P Sid)) A) :
       g <$> (f <$> p) = (fun x => g (f x)) <$> p := Functor.map_map _ _ _
   repeat' erw [mm]
-  rw [ProbOracleComp.simulate_simulate]
+  erw [ProbOracleComp.simulate_simulate]
   rfl
 
 end Network

@@ -75,7 +75,8 @@ theorem simIdeal_word (p : PPTParam 2) (n : Sim.Net (shape p.secParam)) :
   unfold simIdeal simCall
   rcases n with x | b | w <;>
   · simp only [Encoding.physical, ProbOracleComp.simulate_query,
-      QromOT.BatchOT.Global.CertifiedSimLower.replace, Quantum.GlobalPort.stamp]
+      QromOT.BatchOT.Global.CertifiedSimLower.replace, Quantum.GlobalPort.stamp,
+      Quantum.GlobalPort.onRight]
     rw [qLowerWith_query_inr, Functor.map_map]
     rfl
 

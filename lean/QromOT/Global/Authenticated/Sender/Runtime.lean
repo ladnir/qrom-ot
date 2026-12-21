@@ -54,8 +54,10 @@ theorem stock_host {V : Type} (s : Sid) (keyS : ProbComp P.KeyCoins) (cfg : SimC
       (fun ((v, m'), ot', g') => (Sum.inr v, ((m', ot'), g'))) <$>
         host s k e (ProbOracleComp.simulate (redirect s {0}) (SenderRuntime.step s cfg q m)) ot g := by
   erw [qgExecMachine_host_adv, QMachine.gLiftAdversary_handle_adv]
-  simp only [Quantum.GlobalPort.routeAccess, core, StateT.run, ProbOracleComp.simulate_simulate,
-    ProbOracleComp.simulate_map]
+  simp only [Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts,
+    core, StateT.run]
+  erw [ProbOracleComp.simulate_map, ProbOracleComp.simulate_map, ProbOracleComp.simulate_simulate]
   unfold host
   erw [Machine.runFrom_comp]
   repeat' erw [Machine.runFrom_map]

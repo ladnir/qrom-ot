@@ -85,7 +85,7 @@ variable (P)
 /-- **The plain packet hash**: a uniform table, the coherent gate of `bindFun`, classical reads,
 and an extraction that measures nothing and replies `none`. -/
 noncomputable def hashTable :
-    QFunctionality (fun _ : Empty => Empty) OracleSpec.empty (HashLend P) (HashSpec P) where
+    QMachine Empty (fun _ : Empty => Empty) OracleSpec.empty (HashLend P) (HashSpec P) where
   State := P.BindTable
   init := ProbComp.uniform P.BindTable
   handle

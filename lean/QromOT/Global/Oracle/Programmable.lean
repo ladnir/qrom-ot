@@ -95,7 +95,7 @@ def controlStep (c : Control P Sid) (st : State P Sid) : Bool × State P Sid :=
 /-- Both worlds use the same resource. The initial table sampler is explicit
 and may use the exact independent finite-table law below. -/
 def resource (L : Layout P Sid a b) (sample : ProbComp (Sid → Tables P)) :
-    QFunctionality (fun _ : Empty => Empty) OracleSpec.empty (Lend P Sid a b) (Spec P Sid) where
+    QMachine Empty (fun _ : Empty => Empty) OracleSpec.empty (Lend P Sid a b) (Spec P Sid) where
   State := State P Sid
   init := (fun t => { tables := t }) <$> sample
   handle

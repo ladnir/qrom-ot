@@ -43,11 +43,11 @@ theorem instr_law (p : Sim.Code S α) :
         (K := Sum.elim (LP P) (Sim.BackL S k)) (L := E.setupL k)
         (access (held sid 2) Position.party C)) (ProbOracleComp.simulate (E.physical sid C) p)) =
       ProbOracleComp.simulate (E.instr sid C k) p := by
-  rw [ProbOracleComp.simulate_simulate,ProbOracleComp.simulate_simulate]
+  erw [ProbOracleComp.simulate_simulate, ProbOracleComp.simulate_simulate]
   congr 1
   funext q
   unfold instr
-  rw [ProbOracleComp.simulate_simulate]
+  erw [ProbOracleComp.simulate_simulate]
 
 theorem instr_read (x : S.Address) :
     (E.under sid C k e).runFrom (E.instr sid C k (.inl x)) w =

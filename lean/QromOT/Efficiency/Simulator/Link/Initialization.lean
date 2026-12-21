@@ -80,11 +80,11 @@ theorem simulator_isBounded (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : Pro
   let t := max (initBudget P e seed C) (branchCalls P C)
   let S := (controller sid encS keyS cfg H).machine k C
   have hs : S.IsBounded t := controller_isBounded sid encS keyS cfg H k C he hk
-  have hpass : (passSetup S).IsBounded (max t 1) := by
+  have hpass : (QMachine.passRight S).IsBounded (max t 1) := by
     refine ⟨hs.1.mono (Nat.le_max_left _ _), ?_⟩
     rintro (q | r) s
     · exact (hs.2 q s).mono (Nat.le_max_left _ _)
-    · unfold passSetup
+    · unfold QMachine.passRight
       rw [StateT.run_lift, bind_pure_comp]
       exact (OracleComp.isCostBounded_map_iff _ _ _).mpr ((IsCostBounded.query _).mono (Nat.le_max_right _ _))
   rw [simulator_eq]

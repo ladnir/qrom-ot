@@ -34,7 +34,8 @@ theorem host_ideal :
         (E.under sid C k e).runFrom
           (ProbOracleComp.simulate (E.instr sid C k) (step q m)) w := by
   erw [QMachine.host_comp_handle_inr,QMachine.gLiftAdversary_handle_adv]
-  simp only [server,Quantum.GlobalPort.routeAccess,serve,StateT.run,
+  simp only [server, Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts, serve, StateT.run,
     ProbOracleComp.simulate_map]
   erw [Machine.runFrom_map,instr_law]
   rw [Functor.map_map]

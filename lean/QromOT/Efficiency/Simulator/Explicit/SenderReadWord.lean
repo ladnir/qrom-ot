@@ -21,7 +21,7 @@ theorem sender_stamp_read (h : HashPort) (x : Word (h.inputBits P)) :
       stampedRead sid h x := by
   simp only [SenderRuntime.readNative, ReceiverBasisRead.readPublic, ReceiverBasisRead.readWord,
     stampedRead, ProbOracleComp.simulate_map, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query,
-    ProbOracleComp.simulate_pure, AuthSender.redirect, Quantum.GlobalPort.stamp,
+    ProbOracleComp.simulate_pure, AuthSender.redirect, Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight,
     Cslib.Crypto.Protocols.UC.GlobalPort.install]
 
 theorem sender_read_first_word (x : P.Flight1) :

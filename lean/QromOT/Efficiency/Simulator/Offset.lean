@@ -64,12 +64,12 @@ theorem card_dvd_pow_of_uniform_marginal
     (hu : (prog x).eval.map f = (ProbComp.uniform Z).eval) :
     ∃ n : ℕ, Fintype.card Z ∣ 2 ^ n := by
   classical
-  obtain ⟨k, State, _, tm, c, d, hr⟩ := hp
+  obtain ⟨k, State, _, tm, c, d, hr⟩ := hp.exists_halting_polyClock
   let n := c * ((i x).length + 1)^d
   let z : Z := Classical.choice ‹Nonempty Z›
   let read : List Bool → Z := fun b => (Function.partialInv o b).elim z f
   have he : read ∘ o = f := funext fun y => by simp [read, Function.partialInv_left o.injective]
-  have hw := congrArg (PMF.map read) (hr x)
+  have hw := congrArg (PMF.map read) (hr x).1
   rw [PMF.map_comp, he, hu, tm.eval_runClosed_eq_map_coins, PMF.map_comp] at hw
   change ((ProbComp.uniform Z).eval) = (BitString.uniformList n).map (read ∘ fun coins => tm.runClosedCoins coins (i x)) at hw
   have ha := congrArg (fun p : PMF Z => p z) hw

@@ -1,6 +1,6 @@
 import QromOT.Global.Authenticated.Real
 import QromOT.Global.Authenticated.Forward
-import QromOT.Global.Authenticated.AbsorbSimulator
+import QromOT.Global.Authenticated.AbsorbScope
 
 /-! # Exact authenticated OT when both parties are corrupt -/
 

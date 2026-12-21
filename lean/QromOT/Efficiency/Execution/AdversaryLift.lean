@@ -1,5 +1,5 @@
 import QromOT.Efficiency.Execution.GlobalAbsorb
-import QromOT.Efficiency.Execution.GlobalLiftCertificate
+import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalSetup.LiftCertificate
 import QromOT.Efficiency.Network.Ports
 import QromOT.Efficiency.Setup.Uniform
 import QromOT.Efficiency.Execution.PartyUniform
@@ -41,7 +41,7 @@ theorem liftQPT_of_eligible
     (width : ComputableInPolyTime (fun k =>
       GlobalLayout.addressBits (F k) Sid + GlobalLayout.answerBits (F k)) encUnary encUnary) :
     Computational.Global.liftQPT (source F D sid external) A := by
-  exact CertifiedGlobalLift.isDepQPTFamily hA.1 party
+  exact QMachine.IsDepQPTFamily.gLiftAdversary hA.1 party
     (CertifiedSetupWords.uniformNormalization F sid valid)
     (party_lendCard F D external)
     (CertifiedSetupWords.hasLendCard F sid width)

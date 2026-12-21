@@ -19,6 +19,7 @@ open Cslib.Quantum.CompressedOracle Cslib.Crypto.Protocols.UC.Quantum.RoutedOrac
 
 variable [Nonempty P.Seed]
 
+set_option maxHeartbeats 600000 in
 /-- The two operations of a main query act on the same borrowed wires and give one XOR by
 the current simulated table, including on states entangled with an external reference. -/
 theorem simSt_fused_run (keyS : ProbComp P.KeyCoins) (cfg : SimConfig P) (κ : ℕ) (C : Finset (Fin 2)) :

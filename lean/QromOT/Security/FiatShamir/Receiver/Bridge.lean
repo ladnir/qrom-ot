@@ -33,6 +33,7 @@ variable [Nonempty P.Table] [Nonempty P.Seed] [Nonempty P.OutSeed]
 def wrapped (encS : ProbComp P.EncCoins) :=
   ((adapter (P := P)).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))).comp (W₀ P encS)
 
+set_option maxHeartbeats 500000 in
 private theorem step (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (κ : ℕ)
     (q : SenderSim.RPort P) (s : State P) (last : Option (Flight P)) :
     ((wrapped encS).handle q).run (joint s last) =

@@ -78,7 +78,7 @@ theorem receiver_stamp_install (req : ReceiverWrite.RequestWrite P) :
   unfold stampedRuntime
   rw [AuthenticatedForward.redirect_install]
   simp only [AuthenticatedForward.install, ProbOracleComp.simulate_map, ProbOracleComp.simulate_query,
-    Quantum.GlobalPort.stamp, installQuery, installLoan]
+    Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight, installQuery, installLoan]
   congr 1
   funext x
   rcases x with _ | _ | _ <;> rfl

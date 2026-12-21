@@ -1,8 +1,7 @@
 module
 
 public import QromOT.Grouped.Native
-public import QromOT.Global.Authenticated.AbsorbDummy
-public import QromOT.Global.Authenticated.AbsorbSimulator
+public import QromOT.Global.Authenticated.AbsorbScope
 
 /-! # Native controller ports. The caller cannot supply its own origin. -/
 

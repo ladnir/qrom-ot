@@ -1,6 +1,6 @@
 module
 
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.Authenticated
+public import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalSetup.Authenticated
 
 /-!
 # Absorbing callers in the authenticated global execution

@@ -34,8 +34,9 @@ private theorem component_emit (sid : Sid) (k n : ℕ) (e : Fin n ↪ V) (l : Li
   induction l with
   | nil => rfl
   | cons a l ih =>
+    unfold Quantum.GlobalPort.component at ih
     simp only [emit, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query,
-      Quantum.GlobalPort.component, ih]
+      Quantum.GlobalPort.component, Quantum.GlobalPort.reindex, ih]
 
 /-- Component installation commutes with lowering because it changes only the
 origin of setup imports. The X operations emitted by a constant load retain
@@ -51,7 +52,7 @@ theorem component_lower (sid : Sid) (k : ℕ) {α : Type}
   funext q
   rcases q with ⟨n,e,a⟩ | ⟨r,e⟩
   · rcases a with U | _
-    · rw [Quantum.GlobalPort.component, ProbOracleComp.simulate_query]
+    · rw [Quantum.GlobalPort.component, Quantum.GlobalPort.reindex, ProbOracleComp.simulate_query]
       simp only [replace]
       split
       · exact component_emit sid k n e _
@@ -76,7 +77,7 @@ theorem installed_physicalRead (sid : Sid) (i : Fin 2) (k : ℕ) (g : HashPort)
       HonestQPTAtomic.read (Lend := Lend) sid i g x := by
   unfold ReceiverReal.physicalRead HonestQPTAtomic.read ReceiverBasisRead.readWord
   simp only [ProbOracleComp.simulate_map, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query,
-    ProbOracleComp.simulate_pure, route, Quantum.GlobalPort.component]
+    ProbOracleComp.simulate_pure, route, Quantum.GlobalPort.component, Quantum.GlobalPort.reindex]
   rfl
 
 def installedInterpret (sid : Sid) (i : Fin 2) :
@@ -142,7 +143,8 @@ theorem activation_of_source (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : Pr
           (((OTReal.protocol sid encS keyS k C).handle q).run s))) := by
     unfold Quantum.GlobalPort.bindTarget CertifiedReal.protocol CertifiedRealElementary.protocol
       CertifiedSimLowerController.machine AuthenticatedReal.protocol
-    dsimp only [StateT.run]
+    dsimp only [StateT.run, Quantum.GlobalPort.bindPort, Quantum.GlobalPort.simulatePorts,
+      Quantum.GlobalPort.component]
     rcases q with ⟨i,x⟩ | q
     · congr 3
       funext a

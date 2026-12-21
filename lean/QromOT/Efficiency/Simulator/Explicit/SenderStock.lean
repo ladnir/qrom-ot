@@ -28,8 +28,10 @@ theorem sender_stock_host {V : Type} (d : Defaults P) (s : Sid) (keyS : ProbComp
       (fun ((v, m'), ot', g') => (Sum.inr v, ((m', ot'), g'))) <$>
         AuthSender.host s k e (ProbOracleComp.simulate (AuthSender.redirect s {0}) (senderSchedule d s cfg q m)) ot g := by
   erw [qgExecMachine_host_adv, QMachine.gLiftAdversary_handle_adv]
-  simp only [Quantum.GlobalPort.routeAccess, senderCore, StateT.run, ProbOracleComp.simulate_simulate,
-    ProbOracleComp.simulate_map]
+  simp only [Quantum.GlobalPort.routeAccess, Quantum.GlobalPort.bindAdv,
+    Quantum.GlobalPort.bindRight, Quantum.GlobalPort.simulatePorts,
+    senderCore, StateT.run]
+  erw [ProbOracleComp.simulate_map, ProbOracleComp.simulate_map, ProbOracleComp.simulate_simulate]
   unfold AuthSender.host
   erw [Machine.runFrom_comp]
   repeat' erw [Machine.runFrom_map]

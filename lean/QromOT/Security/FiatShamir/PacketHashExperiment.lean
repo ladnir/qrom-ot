@@ -248,7 +248,9 @@ theorem forward_value (x : F) (c : ℕ → F) (t n : ℕ) :
   | zero => rfl
   | succ n ih =>
     change Function.update _ (n+1) _ (n+1) = _
-    rw [Function.update_self, untouched x c t n (n+1) 0 (by omega), ih]
+    rw [Function.update_self]
+    change (forward x c t n).action 0 (n+1) + ((forward x c t n).action 0 n * x + c n) = _
+    rw [untouched x c t n (n+1) 0 (by omega), ih]
     simp [value]
 
 theorem forward_cost (x : F) (c : ℕ → F) (t n : ℕ) :

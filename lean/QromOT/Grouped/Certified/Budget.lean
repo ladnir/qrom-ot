@@ -96,7 +96,7 @@ theorem caller_budget
         OracleComp.IsCostBounded (portCost (fun _ => 1))
           (Global.AuthenticatedAbsorb.joint (A k) C (Z k) k (z k)) (T k) := by
   have hlift : liftQPT (source E sid port (LA := LA) external party raw rwords) A :=
-    QromOT.BatchOT.Global.CertifiedGlobalLift.isDepQPTFamily hA.1 normP normG cardP cardG
+    QMachine.IsDepQPTFamily.gLiftAdversary hA.1 normP normG cardP cardG
   obtain ⟨b,hb⟩ := hcap.exists_polynomial_le
   obtain ⟨a,ha⟩ := hZ.advised_absorption hlift z
     (cap_of_reply_polynomial A Z _ b (fun k q r => (fits k q r).trans (hb k).2))

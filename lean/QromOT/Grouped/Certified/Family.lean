@@ -3,7 +3,7 @@ import QromOT.Theorem
 import QromOT.Efficiency.Execution.GlobalComp
 import QromOT.Efficiency.Execution.WordClock
 import QromOT.Efficiency.Execution.GlobalAbsorb
-import QromOT.Efficiency.Execution.GlobalLiftCertificate
+import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalSetup.LiftCertificate
 
 /-! # Four-way certified families: deployment, boundary, networks, profiles (spine, from FOUR-WAY-AUDIT.md Appendix A) -/
 noncomputable section

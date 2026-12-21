@@ -23,7 +23,7 @@ private theorem stamp_emit {n : ℕ} (e : Fin n ↪ W) (ls : List (Fin n)) :
   induction ls with
   | nil => simp [emit]
   | cons a ls ih =>
-    simp only [emit, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query, Quantum.GlobalPort.stamp, ih]
+    simp only [emit, ProbOracleComp.simulate_bind, ProbOracleComp.simulate_query, Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight, ih]
 
 theorem stamp_replace {α : Type}
     (prog : ProbOracleComp (SourcePorts (W := W) (K := K) (R := R) (L := L) (B := B) A) α) :
@@ -38,7 +38,7 @@ theorem stamp_replace {α : Type}
   · cases op with
     | measure => rfl
     | unitary g =>
-      simp only [Quantum.GlobalPort.stamp, ProbOracleComp.simulate_query, replace]
+      simp only [Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight, ProbOracleComp.simulate_query, replace]
       split
       · exact stamp_emit A e _
       · rfl

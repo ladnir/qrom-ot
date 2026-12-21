@@ -58,7 +58,7 @@ theorem back_stamp (sid : Sid) (b : OTBackdoor) :
       backDecode <$> ProbOracleComp.query (spec := LowerPorts P Sid) (.inr ⟨
         idealQuery (.inr b),idealLoan (.inr b)⟩) := by
   simp only [PassiveRuntime.back,ProbOracleComp.simulate_query,AuthenticatedHonest.physical,
-    ProbOracleComp.simulate_bind,ProbOracleComp.simulate_pure,map_eq_pure_bind,Quantum.GlobalPort.stamp,replace]
+    ProbOracleComp.simulate_bind,ProbOracleComp.simulate_pure,map_eq_pure_bind,Quantum.GlobalPort.stamp, Quantum.GlobalPort.onRight,replace]
   have h : idealLoan (P := P) (Sid := Sid) (.inr b) = Function.Embedding.ofIsEmpty := by
     ext x
     exact isEmptyElim x

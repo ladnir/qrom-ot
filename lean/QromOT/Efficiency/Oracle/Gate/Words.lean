@@ -18,10 +18,9 @@ theorem issueWordCodes_ppt :
       (snd _ _).of_enc_eq fun _ => rfl
     exact (IsOraclePPTOn.query_take (Operation := DeviceOperation ⊕ Ch)
       (.inl .gate) hword (.const 0)).map (.const ())
-  have h := IsOraclePPTOn.mapM_with_of_bounded_output
+  have h := IsOraclePPTOn.mapMWith
     (program := fun _ c => DeviceProgram.gate (Operation := Ch) c)
-    ⟨false,false,0,[]⟩ (id' (encIn := encList encPhaseGateCode)) hgate
-    (.const (encUnit ()).length) (fun _ _ _ _ => le_rfl)
+    (id' (encIn := encList encPhaseGateCode)) hgate
   refine IsOraclePPTOn.of_eq (h.map (f := fun _ => ()) (.const ())) fun cs => ?_
   change (fun _ => ()) <$> cs.mapM (DeviceProgram.gate (Operation := Ch)) = issueWordCodes cs
   induction cs with

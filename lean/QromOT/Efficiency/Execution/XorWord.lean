@@ -27,32 +27,38 @@ section Uniform
 variable [DecidableEq Ch] [Finite Ch] {α : Type} {input : α ↪ List Bool}
   {p : α → List ℕ} {v : α → List Bool}
 
+private theorem flipAt_ppt : IsOraclePPTOn (Operation := DeviceOperation ⊕ Ch)
+    (encProd input (encProd encUnary encBool)) encUnit (fun x => flipAt x.2.1) := by
+  have hpos := (fst encUnary encBool).comp (snd input (encProd encUnary encBool))
+  refine IsOraclePPTOn.of_eq ((IsOraclePPTOn.query_take (Operation := DeviceOperation ⊕ Ch)
+    (.inl .gate) (computable_gateCodeAt Gate.not (p := fun (x : α × ℕ × Bool) _ => x.2.1)
+      (fun _ => hpos)) (.const 0)).map (.const ())) fun _ => rfl
+
+private theorem selected_ppt (hp : ComputableInPolyTime p input (encList encUnary))
+    (hv : ComputableInPolyTime v input encBits) :
+    ComputableInPolyTime (fun x => ((p x).zip (v x)).filter Prod.snd)
+    input (encList (encProd encUnary encBool)) := by
+  have pairs := (ComputableInPolyTime.zip encUnary encBool).comp
+    (hp.prod (bitsToList.comp hv))
+  exact (ComputableInPolyTime.filter (snd encUnary encBool)).comp pairs
+
 theorem loadAt_ppt (hp : ComputableInPolyTime p input (encList encUnary))
     (hv : ComputableInPolyTime v input encBits) :
     IsOraclePPTOn (Operation := DeviceOperation ⊕ Ch) input encUnit
       (fun x => loadAt (p x) (v x)) := by
-  have pairs := (ComputableInPolyTime.zip encUnary encBool).comp
-    (hp.prod (bitsToList.comp hv))
-  have selected := (ComputableInPolyTime.filter (snd encUnary encBool)).comp pairs
-  have hpos := (fst encUnary encBool).comp (snd input (encProd encUnary encBool))
-  have hflip : IsOraclePPTOn (Operation := DeviceOperation ⊕ Ch)
-      (encProd input (encProd encUnary encBool)) encUnit
-      (fun x => flipAt x.2.1) := by
-    refine IsOraclePPTOn.of_eq ((IsOraclePPTOn.query_take (Operation := DeviceOperation ⊕ Ch)
-      (.inl .gate) (computable_gateCodeAt Gate.not (p := fun (x : α × ℕ × Bool) _ => x.2.1)
-        (fun _ => hpos)) (.const 0)).map (.const ())) fun _ => rfl
-  exact (IsOraclePPTOn.mapM_with_of_bounded_output
-    (program := fun _ j => flipAt j.1) (0,false) selected hflip (.const 1)
-    (by intro _ _ u _; cases u; decide)).map (.const ())
+  exact (IsOraclePPTOn.mapMWith (input := input) (item := encProd encUnary encBool)
+    (output := encUnit) (list := fun x => ((p x).zip (v x)).filter Prod.snd)
+    (program := fun _ j => flipAt (Ch := Ch) j.1)
+    (selected_ppt hp hv) (flipAt_ppt (Ch := Ch) (input := input))).map (.const ())
 
 theorem measureAt_ppt (hp : ComputableInPolyTime p input (encList encUnary)) :
     IsOraclePPTOn (Operation := DeviceOperation ⊕ Ch) input encBits
       (fun x => measureAt (p x)) := by
   have hm := DeviceProgram.isOraclePPTOn_requestBit (Operation := Ch) _
     (.inl .measure) (snd input encUnary).encoding_comp
-  have h := IsOraclePPTOn.mapM_with_of_bounded_output
+  have h := IsOraclePPTOn.mapMWith
     (program := fun _ j => DeviceProgram.requestBit (.inl .measure) (encUnary j))
-    0 hp hm (.const 1) (by intro _ _ b _; cases b <;> exact le_rfl)
+    hp hm
   exact (h.map listToBits).of_eq fun _ => id_map _
 
 end Uniform

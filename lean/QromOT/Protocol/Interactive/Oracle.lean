@@ -10,7 +10,7 @@ public import CslibFrontier.Computability.QueryComplexity.Quantum.XorOracle
 # The plain random oracle `ro`
 
 The random oracle of the batch oblivious transfer as a cslib functionality: a `QMachine` with no
-register (`QFunctionality`) whose classical state is the main table and the packet hash,
+register (`QMachine Empty`) whose classical state is the main table and the packet hash,
 `(T : P.Table, Hb : P.BindTable)`, both uniform at `init`. Its ports (`RO.Port`):
 
 * `mainQuery` lends `bits P.Addr + P.w` wires and applies the XOR gate of `mainFun P T` to them:
@@ -80,7 +80,7 @@ noncomputable abbrev bindGateOp {V : Type} (Hb : P.BindTable)
 
 /-- **The plain random oracle.** -/
 noncomputable def ro [Nonempty P.Table] :
-    QFunctionality (fun _ : Empty => Empty) OracleSpec.empty (RO.lend P) (RO.reply P) where
+    QMachine Empty (fun _ : Empty => Empty) OracleSpec.empty (RO.lend P) (RO.reply P) where
   State := RO.State P
   init := RO.init P
   handle
