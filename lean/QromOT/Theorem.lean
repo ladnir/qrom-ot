@@ -1,4 +1,6 @@
 import QromOT.Regev.GlobalSecurity
+import QromOT.IdealBatchOT
+import CslibFrontier.Crypto.Protocols.UC.Quantum.GlobalRealization
 
 /-! # Global OT on a concrete environment–adversary interface
 
@@ -43,22 +45,99 @@ def control : Presentation (fun k => ControlLend k k)
   card k _ := n k
   lend _ _ := Equiv.refl _
 
+end QromOT.BatchOT.Global.RegevInstance
+
+namespace QromOT
+
+open Cslib Cslib.Quantum Cslib.Crypto Cslib.Crypto.Protocols.UC
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.Computational
+open Cslib.Crypto.Protocols.UC.Quantum.Computational.Global renaming Realizes → QuantumUC.Realizes
+open BatchOTq (BatchInput)
+open BatchOT.Global BatchOT.FS.Growing
+open CertifiedNetworkPorts CertifiedProfile RegevInstance RegevSample
+
 variable {Sid : Type} [Session Sid] [DecidableEq Sid] (sid : Sid)
 
-/-- The batch contains k+1 chosen transfers of k+1-bit messages.
-The setup is shared, with authenticated forwarding in the ideal world.
-Both profiles are unrestricted beyond CSLib's native efficiency conditions. -/
-theorem _root_.QromOT.regev_realizes_ot
-    (hard : QuantumAdviceDecisionLWE n samples width Regev.gaussianNoise) :
-    Nonempty (DepQPTCertificate (fun k C => Quantum.GlobalPort.bindTarget
-      ((explicitReal D sid (LA := ControlLend) control (data sid)).protocol k) k C)
-      (CertifiedSetupWords.words F sid) (HonestQPTFamily.exported D)
-      (CertifiedSetupWords.presentation F sid).lend HonestQPTFamily.lendCard) ∧
-    Computational.Global.EmulatesOn (CertifiedSetupWords.setup F sid)
-      (source F D sid (LA := ControlLend) control) (target F D sid (LA := ControlLend) control)
-      (explicitReal D sid (LA := ControlLend) control (data sid))
-      (ideal D sid (LA := ControlLend) control) :=
-  gaussian_global_ot sid (LA := ControlLend) control n_ppt.polynomiallyBounded
-    (fun _ _ _ => le_of_eq List.length_ofFn) hard
+/-- Decision LWE with uniform secret, independent discrete Gaussian errors
+and polynomial classical and quantum advice independent of the challenge. -/
+abbrev GaussianLWE := QuantumAdviceDecisionLWE n samples width Regev.gaussianNoise
 
-end QromOT.BatchOT.Global.RegevInstance
+/-- One shared quantum random oracle. The session identifier determines the
+reserved programming position. Public queries may span sessions. -/
+abbrev GQRO := CertifiedSetupWords.setup F sid
+
+/-- Arbitrary classical requests, with k+1 lent qubits and k+1 reply bits per call. -/
+abbrev controlPorts := boundary F D (LA := ControlLend) RegevInstance.control
+
+/-- The four-round protocol with its native and corruption-routed interfaces. -/
+def RegevOT : Computational.Global.Endpoint (CertifiedSetupWords.deployment F sid) controlPorts
+    (realNetwork F) where
+  family := explicitReal D sid (LA := ControlLend) RegevInstance.control (data sid)
+  network := realPort F D
+  routedWords := (realRouted F D (LA := ControlLend) RegevInstance.control).words
+
+/-- At parameter k, offer k+1 pairs of (k+1)-bit messages. -/
+abbrev IdealBatchOT (k : ℕ) := BatchOTq.IdealBatchOT.ideal (F k)
+
+/-- Forward the simulator's programming requests under the functionality's
+authenticated session identity. The OT methods and state are unchanged. -/
+def withProgramming
+    (T : ∀ k, IdealFunctionality 2 (BatchInput (F k)) (OTOutput (F k).Output)
+      OTBackdoor OTBackdoorReply) :
+    Computational.Global.Endpoint (CertifiedSetupWords.deployment F sid) controlPorts
+      (CertifiedNetworkIdeal.idealNetwork F) where
+  family := {
+    reg := fun _ _ => Empty
+    protocol := fun k => Quantum.ProgrammableRO.wrap
+      (AuthenticatedForward.AddrBits (F k) Sid) (AuthenticatedForward.ReplyBits (F k))
+      sid (AuthenticatedLayout.Value (P := F k)) ((T k).toQ (LB := fun _ _ => Empty)) }
+  network := CertifiedNetworkIdeal.idealRaw F sid
+  routedWords :=
+    (CertifiedNetworkIdeal.idealRouted F D sid (LA := ControlLend) RegevInstance.control).words
+
+/-- Neither native OT port borrows wires. The split presentation therefore
+gives exactly the zero-wire certificate used in the efficiency proof. -/
+theorem RegevOT.isQPT_iff :
+    (RegevOT sid).IsQPT ↔
+      Nonempty (DepQPTCertificate (fun k C => Quantum.GlobalPort.bindTarget
+        ((RegevOT sid).family.protocol k) k C)
+        (CertifiedSetupWords.words F sid) (HonestQPTFamily.exported D)
+        (CertifiedSetupWords.presentation F sid).lend HonestQPTFamily.lendCard) := by
+  let cert (card : ∀ k, Fin 2 × controlPorts.input k ⊕ (realNetwork F).query k → ℕ)
+      (w : ∀ k q, Sum.elim (controlPorts.partyLend k k) ((realNetwork F).lend k k) q ≃
+        Fin (card k q)) :=
+    QMachine.IsDepQPTFamily
+      (fun k C => Quantum.GlobalPort.bindTarget ((RegevOT sid).family.protocol k) k C)
+      (CertifiedSetupWords.words F sid) (HonestQPTFamily.exported D)
+      (CertifiedSetupWords.presentation F sid).lend w
+  have unique (card) (w) (zero : card = fun _ _ => 0) :
+      cert card w ↔ cert (fun _ _ => 0) HonestQPTFamily.lendCard := by
+    subst card
+    have eq : w = HonestQPTFamily.lendCard (F := F) := by
+      funext k q
+      apply Equiv.ext
+      intro x
+      exact Subsingleton.elim _ _
+    rw [eq]
+  apply unique (fun k => Sum.elim (controlPorts.party.card k) ((RegevOT sid).network.card k))
+    (DepWordInterface.lendSum controlPorts.party.lend (RegevOT sid).network.lend)
+  funext k q
+  cases q <;> rfl
+
+/-- Under Gaussian LWE, the protocol runs in quantum polynomial time and
+realizes batch OT with authenticated programming of the global oracle.
+One efficient simulator per adversary works for every static corruption set
+and every efficient environment with quantum advice. -/
+theorem regev_realizes_ot (hard : GaussianLWE) :
+    QuantumUC.Realizes
+      (setup := GQRO sid)
+      (protocol := RegevOT sid)
+      (ideal := withProgramming sid IdealBatchOT) := by
+  rw [show IdealBatchOT = fun k => BatchOTq.fbatchOT (F k) from
+    funext fun k => BatchOTq.IdealBatchOT.ideal_eq_fbatchOT (F k)]
+  apply Computational.Global.Realizes.iff_emulatesOn.mpr
+  obtain ⟨efficient, secure⟩ := gaussian_global_ot sid (LA := ControlLend) RegevInstance.control
+    n_ppt.polynomiallyBounded (fun _ _ _ => le_of_eq List.length_ofFn) hard
+  exact ⟨(RegevOT.isQPT_iff sid).mpr efficient, secure⟩
+
+end QromOT
