@@ -29,10 +29,11 @@ lake exe cache get
 lake build
 ```
 
-This builds the main theorem. Lean 4.37.0-rc2 and the
-[CSLib Frontier revision](https://github.com/ladnir/cslib-frontier/tree/23c9b4a1d2272bbe9ff02b8c70979abc3003e602)
-are pinned in the project. This support branch adds authenticated global quantum UC,
-programmable oracles, extraction proofs and typed functionality methods to [upstream CSLib Frontier](https://github.com/cslib-community/cslib-frontier/commit/fc3bcc46cbcac1f7e94e125a2f4876619277b63e).
+This builds the main theorem with Lean 4.37.0.
+[Upstream CSLib Frontier](https://github.com/cslib-community/cslib-frontier/commit/60b47f42d306cb2578c18612169fcba6fa7cfbf0)
+provides the functionality syntax, authenticated global quantum UC and the
+quantum realization definition. The [pinned support branch](https://github.com/ladnir/cslib-frontier/tree/7509af55b77cf452d8ae589fdfe4816f19b8bc25)
+adds programmable oracles, extraction proofs and supporting lemmas.
 The cache step is optional.
 
 To build the full batch proof tree and audit its axioms, run

@@ -14,9 +14,10 @@ import QromOT
 
 For security parameter `k`, the theorem covers `k + 1` chosen transfers of
 `k + 1` bits. Its cryptographic hypothesis is Gaussian decision LWE against
-quantum algorithms with independent quantum advice. It gives an honest-party
-QPT certificate and CSLib's `Computational.Global.EmulatesOn` for the real
-batch protocol and the wrapped ideal OT. The wrapper forwards programming
+quantum algorithms with independent quantum advice. Its conclusion uses CSLib's
+`Computational.Global.Realizes`, written `QuantumUC.Realizes` here. It combines
+an honest-party QPT certificate with `Computational.Global.EmulatesOn` for
+the real batch protocol and the wrapped ideal OT. The wrapper forwards programming
 requests with the ideal functionality's authenticated session identity.
 
 `QromOT.regev_realizes_four_way_ot` gives the same two conclusions for the
