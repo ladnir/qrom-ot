@@ -15,6 +15,7 @@ is outside its scope.
 | Artifact | Scope |
 | --- | --- |
 | [Main Lean project](lean) | Global emulation for the growing Regev family. |
+| [Eight-way one-head OT](lean/QromOT/Grouped/EightFinal.lean) | Authenticated global execution bounds for 128 and 256 transfers, with QPT certification deferred. |
 | [Fixed-profile reductions](lean/QromOT/Concrete/FSRealization.lean) | Reference and compact 128-transfer module-LWE profiles in the local QROM. |
 | [Single-transfer echo](research/echo/EchoOT/InteractivePacked.lean) | Separate simulation bound conditional on the common-plaintext argument. |
 | [Benchmarks](src/qrom_ot) | Research implementations and measurements. The Lean results apply to the protocol models. |

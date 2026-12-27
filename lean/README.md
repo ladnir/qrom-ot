@@ -111,6 +111,216 @@ bounds the honest decoding term by the original batch failure bound given
 the specified key and encryption laws and valid packet formats. The
 binary theorem at the top of this guide also covers efficiency.
 
+### Eight-way OT with one head
+
+Start with [one_head_bound](QromOT/Grouped/EightFinal.lean).
+It covers 128 transfers in 65 groups and 256 transfers in 108 groups.
+Let `Q` bound the joint public oracle queries of the adversary and
+environment. Choose any `W` with `max(4, Q) ≤ W ≤ 2^128` and write
+`x = W / 2^128`. Adding the lattice terms and the additional loss
+in each row bounds the real-versus-ideal distinguishing advantage.
+
+| Corrupt parties | Lattice terms | Additional loss |
+| --- | --- | --- |
+| Neither | Two tests | `x/16 + 2^(-43)` |
+| Sender | Seven tests | `2x² + 2^(-40)` |
+| Receiver | None | `x/15` |
+| Both | None | Zero |
+
+[one_head_shared](QromOT/Grouped/EightSharedTheorem.lean) gives the
+unsimplified expressions for arbitrary query counts and clipping thresholds.
+The two schedules use 325 and 540 samples, respectively, from a rank-two
+module-LWE challenge with one uniform secret and ternary errors. Each
+decision test receives one such challenge. [Pivot.gap_eq](QromOT/Grouped/EightPivotLaw.lean)
+divides the resulting advantage by the exact probability that every
+two-by-two pivot is invertible. [Pivot.pivot_fraction](QromOT/Grouped/EightPivot.lean)
+counts invertible matrices over the two residue fields. The intermediate
+[one_head_ot, one_head_128 and one_head_256](QromOT/Grouped/EightTheorem.lean)
+use independent keys directly.
+The [reduction](QromOT/Grouped/EightSecurity.lean) chooses one simulator for
+each real adversary before quantifying over the static corruption set,
+environment, input, query budget and positive clipping threshold. It bounds
+the difference in acceptance probabilities of the two authenticated global
+executions. The bound applies to any finite encoding of the specified ports.
+An [example encoding](QromOT/Grouped/EightInhabited.lean) uses finite ranks.
+
+[Eight.Protocol.run_correct](QromOT/Grouped/EightProtocol.lean) proves correctness
+of four messages given recovery of the selected seeds, an odd sender difference
+and an even tweak. The sender derives its base from the zero branch of the
+first packet. The packet omits the zero mask. In the same file, `extract`
+recovers the choices from a correctly formed correction when the tweak cancels
+the difference. It assumes the receiver used the specified label computation.
+
+#### Hiding one discarded seed
+
+* [Ring.rare](QromOT/Grouped/EightExceptional.lean) bounds the fraction of exceptional
+  matrices, multiplied by 108, by 2⁻⁴⁹³⁰. [Ring.on_collision](QromOT/Grouped/EightHead.lean)
+  derives balanced products from equal rounded heads on every other matrix.
+* [Ring.one_head](QromOT/Grouped/EightSampler.lean) fixes all seven sibling inputs.
+  Averaged over the remaining key and offset, the squared distance between
+  the observed view with its discarded seed and the same view with a fresh
+  uniform seed is at most 2⁻⁴³¹. The view includes all eight hints and
+  the retained seed. The proof uses the two-uniform difference law and
+  independent rounding on the two copies in the collision calculation.
+  [Ring.adaptive](QromOT/Grouped/EightAdaptive.lean) pays a factor of seven
+  in this second moment for key-dependent selection among retained branches.
+* [MarginalCoupling.exists_uniform_marginals](QromOT/Grouped/MarginalCoupling.lean)
+  preserves the view and allows correlated seeds. [SaltedMasks.comparison](QromOT/Grouped/SaltedMasks.lean)
+  detaches the joint pad reads, applies [MaskTranslation.middle](QromOT/Grouped/MaskTranslation.lean),
+  and restores the reads. It accounts separately for coherent queries
+  before and after the first packet. [Eight.respond_eq](QromOT/Grouped/SaltedEight.lean)
+  relates the split oracle computation to the joint sampler.
+
+#### Other checked bounds
+
+[Walsh.eight_mass](QromOT/Grouped/WalshEight.lean) gives the exponent 12/7.
+[EightCounts.suffix](QromOT/Grouped/EightCorrection.lean) proves the 2⁻⁴⁰
+correction bound for 65 groups at 128 transfers and 108 at 256.
+[EightCounts.rate](QromOT/Grouped/EightCounts.lean) supplies the bad-slice
+count for the corresponding check schedules under the indicated dimensions.
+The 107-group refinement remains separate.
+
+[Fallback.trials_bound](QromOT/Grouped/Fallback.lean) caps the fallback at
+30,260 trials. [Fallback.failure](QromOT/Grouped/Decision.lean) reduces failure
+to a list miss or a competing support, assuming distance nine and correct
+radius-four decoding. [Fallback.probability](QromOT/Grouped/ListMiss.lean)
+bounds misses using expected subset counts.
+
+[Ring.batch](QromOT/Grouped/EightFair.lean) bounds the statistical error
+of sampling the sender's per-group tapes and rounding coins by modular
+reduction of 33,200 fair bits per group. The error is at most 2⁻²⁸² over
+up to 108 groups. The bound holds for any enumeration of the coin space.
+
+#### Authenticated execution
+
+[EightNative](QromOT/Grouped/EightNative.lean) defines the real protocol and
+the wrapped ideal OT. [EightExecution](QromOT/Grouped/EightExecution.lean) and
+[EightIdealExecution](QromOT/Grouped/EightIdealExecution.lean) give exact
+execution laws for CSLib's `Quantum.GlobalPort.exec`. They keep the joint
+adversary and environment, their initial quantum state, and their access to
+the shared oracle. The sender saves the labels derived from the first packet
+so a later mailbox update cannot change the payload.
+
+* [Trace.bound](QromOT/Grouped/EightBudget.lean) bounds honest internal
+  oracle reads by `38g + 3j + 3n + 12` for g groups, j checks and n OTs
+  over an entire session. Repeated commands cannot reset the budget.
+* [Both.exactExecution](QromOT/Grouped/EightBoth.lean) gives equality of
+  output distributions when both parties are corrupt.
+* [Honest.honest_reduction](QromOT/Grouped/EightHonestReduction.lean) bounds
+  the honest gap by two decoding charges and the advantage of distinguishing
+  the public transcript on real inputs from the transcript on zero inputs.
+* [Transcript.receiver_reduction](QromOT/Grouped/EightShared.lean) rewrites
+  both corrupt-receiver games on shared coins. The simulator programs the
+  digest at the response and uses only the selected ideal outputs. A late
+  offer can complete a pending transfer.
+* [Transcript.receiver_bound](QromOT/Grouped/EightProgramming.lean) charges
+  at most 4Q / 2²⁸⁸ to programming the digest with a fresh 576-bit nonce.
+  Q bounds global oracle evaluations by the joint caller. It includes
+  superposition queries before the first packet. This is a query bound.
+  The running time T is a separate obligation.
+* [LateSlots.receiver_mask_only](QromOT/Grouped/EightSlotLift.lean) bounds
+  the unused check tags and unselected outputs together. The correction
+  can depend on the observed tags. Both tables use the same hidden
+  difference, so the proof charges for finding that difference only once.
+  The additional loss is at most 8Q / 2¹³⁶ + 2Q / √(2²⁷¹).
+* [MaskGame.middle](QromOT/Grouped/EightMaskLift.lean) proves exact equality
+  after replacing the discarded pads by independent vectors. The retained
+  digit can depend on the packet. The equality covers the entire payload
+  function and the digest write. [MaskGame.receiver_pad_bound](QromOT/Grouped/EightMaskLift.lean)
+  leaves the two comparisons between real and independent pads explicit.
+* [Stop.receiver_of_suffix](QromOT/Grouped/EightReceiverSuffix.lean) gives
+  a direct alternative for applying the joint mask bound. It delays the
+  nonce-indexed pad and shift tables until the first response. The total
+  receiver bound, including digest programming, is
+  8Q / 2²⁸⁸ + 8Q / 2¹³⁶ + 2Q / √(2²⁷¹) plus the expected mask loss.
+  [Stop.splice and Stop.residual](QromOT/Grouped/EightStop.lean) preserve
+  the continuation, the entangled reference, and its query budget.
+  The expectation uses the first packet in the delayed execution. A run
+  that never reaches a first response contributes zero to this expectation.
+* [Stop.receiver_fair](QromOT/Grouped/EightReceiverBound.lean) discharges
+  that expectation for the 33,200-bit sampler and at most 108 groups.
+  [Stop.at_packet](QromOT/Grouped/EightPadLift.lean) applies the joint pad
+  comparison to the actual continuation. [Stop.view_local](QromOT/Grouped/EightPacketLocal.lean)
+  bounds the first packet's dependence on the oracle by the joint caller's
+  query budget. [Stop.worst_square](QromOT/Grouped/EightShiftScore.lean)
+  averages the fresh shift and charges seven possible retained digits.
+  [Stop.packet_tail](QromOT/Grouped/EightPacketTail.lean) then applies the
+  quantum fresh-pair bound. The theorem holds for any positive clipping
+  threshold. Its query count does not bound the caller's running time.
+* [Lattice.sender_mlwe and Lattice.honest_mlwe](QromOT/Grouped/EightLatticeLive.lean)
+  express the key changes using explicit decision tests. The corrupt-sender
+  proof replaces the seven unselected keys. Each honest endpoint needs one
+  test. The [challenge](QromOT/Grouped/EightLattice.lean) samples an independent
+  matrix per group. Each secret and error coefficient has probabilities
+  (3, 26, 3) / 32 on (−1, 0, 1). Each test includes the caller's initial
+  state and samples the surrounding oracle. The test costs remain open.
+* [BCH.decoder_bound](QromOT/Grouped/EightDecodeLive.lean) bounds the honest
+  execution's decoding error by the number of groups times the sum of
+  the expected witness count and 2⁻²⁸⁹ for the coin sampler.
+  [The single-group law](QromOT/Grouped/EightDecodeBatch.lean) follows
+  from the receiver's actual tapes and the shared oracle. The group errors
+  may be dependent. The [decoder](QromOT/Grouped/EightDecode.lean) uses the
+  shortened [308, 272] BCH code and a finite specification of radius-four
+  decoding. The [witnesses](QromOT/Grouped/EightDecodeCount.lean) account for
+  list misses, competing supports of sizes 9 through 18 and bad 19-subsets.
+* [Lattice.sender_bound](QromOT/Grouped/EightSenderBound.lean) compares
+  the corrupt-sender executions under the two check schedules. It charges
+  the seven key tests, ((2Q + 1)² + 2) / 2²⁵⁷, (99/100) 2⁻⁴⁰ and 2Q / 2²⁸⁸.
+  The [write comparison](QromOT/Grouped/EightWriteLoss.lean) includes
+  caller queries before the simulator changes the shared oracle.
+  The [check bound](QromOT/Grouped/EightSchedules.lean) uses an injective
+  field packing and a systematic output family with the stated rank bound.
+  [The two schedules](QromOT/Grouped/EightProfile.lean) instantiate these
+  requirements for 65 groups with 128 outputs and 108 groups with 256
+  outputs. The proof chooses a field basis and distinct evaluation points
+  abstractly. Equivalence to a specific serializer is a separate question.
+
+* [PublicRun.public_gap](QromOT/Grouped/EightPublicGame.lean) bounds the
+  honest transcript comparison after the key changes. The proof
+  [removes the choices](QromOT/Grouped/EightPublicCorrection.lean) by
+  translating the raw digits and [detaches the pads](QromOT/Grouped/EightPublicDetach.lean).
+  It [changes variables](QromOT/Grouped/EightPublicMiddle.lean) to a
+  uniform base and seven masks. The oracle comparison includes the
+  environment's earlier queries and its final observation.
+
+#### Scope of the bound
+
+The honest loss accounts for both endpoints. The intermediate theorem
+[one_head_concrete](QromOT/Grouped/EightConcrete.lean) retains a term
+`2g D + 2^(-201)`, where `g` counts groups and
+`D` is [BCH.noiseMean](QromOT/Grouped/EightResidualLaw.lean), an upper
+bound on the expected single-group witness count. The proof
+[undoes the reliability permutation](QromOT/Grouped/EightPhysical.lean),
+[cancels the public matrix](QromOT/Grouped/EightCancel.lean) and
+[bounds circular distances by integer errors](QromOT/Grouped/EightUnwrap.lean).
+The expectation uses independent uniforms for the key tape, sender tape,
+head and tail coins, and rounding residues. Errors at different positions
+still share polynomial products. [Moment.core_bound](QromOT/Grouped/EightBlockMGF.lean)
+handles these products jointly. [Moment.support_bound](QromOT/Grouped/EightTailMGF.lean)
+incorporates the offsets and [Moment.sign_bound](QromOT/Grouped/EightSignMoment.lean)
+bounds the average over signs.
+
+[BCH.spectrum](QromOT/Grouped/EightSpectrum.lean) decomposes `D` into
+six list-miss counts, ten competing-codeword counts and one count of
+19-subsets. [BCH.packing](QromOT/Grouped/EightPacking.lean) bounds the
+number of eligible code supports even after some positions are fixed.
+[Runs.cover_bound](QromOT/Grouped/EightRunCover.lean) and
+[Moment.bucket_bound](QromOT/Grouped/EightBins.lean) group the supports
+by overlap. [Calc.certified](QromOT/Grouped/EightCertCost.lean) reduces
+each estimate to integer arithmetic. The Lean kernel checks all
+[17 certificates](QromOT/Grouped/EightCertTable.lean) with `decide +kernel`.
+[BCH.decoder_rate](QromOT/Grouped/EightFinal.lean) then proves
+`2g D + 2^(-201) ≤ 2^(-43)` for every `g ≤ 108`.
+
+Lean verifies the checked-in table without Python. To regenerate the
+table, run `python -B ../output/generate-eight-certificates.py` from
+this directory. For an independent interval calculation, run
+`python -B ../output/check-eight-list.py`.
+
+QPT requires efficient encodings, timed sampling, a costed decoder and
+certificates for the machines and reductions. These fixed dimensions do
+not give a growing security family. The four-way theorem below is separate.
+
 ### Growing four-way Gaussian LWE family
 
 The efficiency proofs are complete in

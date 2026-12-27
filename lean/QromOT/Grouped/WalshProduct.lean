@@ -1,4 +1,4 @@
-import QromOT.Grouped.WalshLocal
+import QromOT.Grouped.WalshEight
 
 /-! # Products of groups and changes of coordinates -/
 noncomputable section
@@ -60,14 +60,15 @@ theorem blocks_mass (p : ℝ) (f : G → Cube I → ℝ) :
   | @insert i s h ih =>
     rw [prod_insert h, prod_insert h, Real.mul_rpow (abs_nonneg _) (prod_nonneg (fun _ _ => abs_nonneg _)), ih]
 
-/-- In wider groups we retain the general squared-mass bound. -/
-def order (I : Type*) [Fintype I] : ℝ := if Fintype.card I = 2 then exponent else 2
+/-- Beyond three bits per group we retain the general squared-mass bound. -/
+def order (I : Type*) [Fintype I] : ℝ := if Fintype.card I = 2 then exponent
+  else if Fintype.card I = 3 then eightExponent else 2
 
 theorem order_lo (I : Type*) [Fintype I] : 1 ≤ order I := by
-  unfold order; split; exact exponent_lo; norm_num
+  unfold order; split; exact exponent_lo; split <;> norm_num [eightExponent]
 
 theorem order_hi (I : Type*) [Fintype I] : order I ≤ 2 := by
-  unfold order; split; exact exponent_hi; exact le_rfl
+  unfold order; split; exact exponent_hi; split <;> norm_num [eightExponent]
 
 theorem product_bound (s : G → Finset (Cube I)) :
     mass (order I) (blocks (fun i => ind (s i))) ≤ 1 := by
@@ -77,6 +78,9 @@ theorem product_bound (s : G → Finset (Cube I)) :
   unfold order
   split
   next h => exact local_mass _ (by simp [Cube,h])
-  next => exact indicator_mass _ (fun x => by unfold ind; split <;> simp)
+  next =>
+    split
+    next h => exact eight_mass _ (by simp [Cube,h])
+    next => exact indicator_mass _ (fun x => by unfold ind; split <;> simp)
 
 end QromOT.BatchOT.Grouped.Walsh
