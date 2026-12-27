@@ -1,3 +1,4 @@
+import QromOT.FixedContext
 import QromOT.Grouped.KeyTest
 import QromOT.Grouped.LatticeSound
 import QromOT.Regev.Gaussian
@@ -85,7 +86,7 @@ theorem column_bound (f : Test (shape k)) :
     ∃ c : Context k, advantage (key k) f ≤
       (n k : ℝ) * (↑(sampling k) + ↑(gaussianAdv k (wordTest k f c))) := by
   let : NeZero (n k) := ⟨Nat.succ_ne_zero _⟩
-  obtain ⟨c,hc⟩ := Game.exists_fixed_context (realRow k) (𝒰 (RowPair k)) (f ∘ assemble k)
+  obtain ⟨c,hc⟩ := QromOT.exists_fixed_context (realRow k) (𝒰 (RowPair k)) (f ∘ assemble k)
   refine ⟨c,?_⟩
   have h := hc.trans (mul_le_mul_of_nonneg_left
     (one_row k (fun x => f (assemble k (Function.update c.2 c.1 x)))) (by positivity))

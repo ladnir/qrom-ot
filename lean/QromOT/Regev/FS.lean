@@ -9,7 +9,7 @@ namespace QromOT.BatchOT.General.Realization.AsymFS
 
 open QromOT.BatchOT.FS QromOT.BatchOTq Cslib Cslib.Quantum CorruptSender Finset
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators Classical
 
 set_option maxRecDepth 12000

@@ -27,7 +27,7 @@ noncomputable def doubleReply {s : A → ℕ} (sid : ∀ p, Sid p ↪ BitString 
 
 abbrev DoubleCircuit (enc : A ↪ List Bool) {s : A → ℕ} (sid : ∀ p, Sid p ↪ BitString (s p))
     (C : ∀ p, Codecs (P p)) (target : ∀ p, Sid p) :=
-  Quantum.CleanXor.Family (doubleEncoding enc) (doubleInput P Sid) (doubleOutput P)
+  CleanXor.Family (doubleEncoding enc) (doubleInput P Sid) (doubleOutput P)
     (doubleReply sid C target)
 
 theorem exists_doubleQuery {enc : A ↪ List Bool} {s : A → ℕ}
@@ -48,7 +48,7 @@ theorem exists_doubleQuery {enc : A ↪ List Bool} {s : A → ℕ}
   have hx := snd ed encBits
   have hw := (polyTime_replayWord sid C target ha hb hr he).comp
     (((fst (replayEncoding enc) encBits).comp hfst).prod hx)
-  exact Quantum.CleanXor.exists_family_getD hi ho
+  exact CleanXor.exists_family_getD hi ho
     (polyTime_overlayEval (hi.comp hfst) (ho.comp hfst)
       ((snd (replayEncoding enc) encBits).comp hfst) hx hw)
 

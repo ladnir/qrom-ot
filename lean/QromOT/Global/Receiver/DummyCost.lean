@@ -13,7 +13,7 @@ noncomputable section
 set_option backward.isDefEq.respectTransparency false
 namespace QromOT.BatchOT.Global.ReceiverDummyCost
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 variable {n : ℕ} {In Out NetQ NetR AdvQ AdvR G V O α : Type}
   {LG : G → Type} {GSpec : G → Type} {LP : Fin n × In → Type}
@@ -43,8 +43,8 @@ theorem add_budget {ι : Type} {spec : ι → Type} {c₁ c₂ : ι → ℕ}
 
 private theorem lift_potential {φ : α → ℕ}
     {p : ProbOracleComp (QPorts V (Sum.elim LN LG) (netSpec NetQ NetR ⊕ₒ GSpec)) α} {b : ℕ}
-    (h : IsCostBoundedPot (portCost shared) φ p b) :
-    IsCostBoundedPot (portCost shared) φ
+    (h : IsCostBoundedWithPotential (portCost shared) φ p b) :
+    IsCostBoundedWithPotential (portCost shared) φ
       (ProbOracleComp.simulate (liftNetImportsWithG (n := n) (In := In) (Out := Out) (LP := LP)) p) b := by
   induction h with
   | pure a b h => exact .pure a b h
@@ -66,7 +66,7 @@ variable (A : QMachine O (Sum.elim LN LG) (netSpec NetQ NetR ⊕ₒ GSpec) LAdv 
 one-time adversary reserve `F` makes at most `QZ + QA + F` public queries.
 The reserve can pay for a stateful adversary across arbitrarily many activations. -/
 theorem linked (W : Type) (k : AdvQ → ℕ) (φ : A.State → ℕ) (F : ℕ) (hφ : ∀ s, φ s ≤ F)
-    (hA : ∀ a s, IsCostBoundedPot (portCost shared) (fun p => φ p.2) ((A.handle a).run s)
+    (hA : ∀ a s, IsCostBoundedWithPotential (portCost shared) (fun p => φ p.2) ((A.handle a).run s)
       (k a + φ s))
     (Z : ProbOracleComp (QPorts W (Sum.elim (Sum.elim LP LAdv) LG)
       (execSpec n In Out AdvQ AdvR ⊕ₒ GSpec)) α) {QZ QA : ℕ}
@@ -77,19 +77,20 @@ theorem linked (W : Type) (k : AdvQ → ℕ) (φ : A.State → ℕ) (F : ℕ) (h
   let charge := fun i : ((Fin n × In) ⊕ AdvQ) ⊕ G => shared i + activated k i
   have hsum : IsCostBounded (portCost charge) Z (QZ + QA) :=
     (add_budget hZ hZA).of_le fun q => by rcases q with _ | _ | ⟨g,e⟩ <;> exact le_rfl
-  apply QMachine.isCostBounded_host_link_of_pot (A.gLiftAdversary (LP := LP) (In := In) (Out := Out)) W φ F hφ _ hsum
+  apply QMachine.isCostBounded_host_link_of_potential (A.gLiftAdversary (LP := LP) (In := In) (Out := Out)) W
+    φ F (fun s _ => hφ s) _ hsum
   intro q s
   rcases q with (p | a) | g
   · rw [QMachine.gLiftAdversary_handle_party]
     rw [show charge (.inl (.inl p)) = 0 from rfl,Nat.zero_add]
-    apply IsCostBoundedPot.map
+    apply IsCostBoundedWithPotential.map
     exact .liftBind _ _ (φ s) (fun _ => .pure _ _ le_rfl)
   · rw [QMachine.gLiftAdversary_handle_adv]
     rw [show charge (.inl (.inr a)) = k a by simp [charge,shared,activated]]
     exact lift_potential (LP := LP) (Out := Out) (hA a s)
   · rw [QMachine.gLiftAdversary_handle_setup]
     rw [show charge (.inr g) = 1 from rfl,Nat.add_comm]
-    apply IsCostBoundedPot.map
+    apply IsCostBoundedWithPotential.map
     exact .liftBind _ _ (φ s) (fun _ => .pure _ _ le_rfl)
 
 section Receiver
@@ -128,7 +129,7 @@ per-command allowances and the reserve are optional and may be set to zero. -/
 theorem joint_budget (A : Adv P Sid AdvQ AdvR L) (Z : Env P Sid AdvQ AdvR L)
     (κ : ℕ) (z : List Bool) (k : AdvQ → ℕ) (φ : (A κ {1}).State → ℕ) (F : ℕ)
     (hφ : ∀ s, φ s ≤ F)
-    (hA : ∀ a s, IsCostBoundedPot (portCost shared) (fun p => φ p.2) (((A κ {1}).handle a).run s)
+    (hA : ∀ a s, IsCostBoundedWithPotential (portCost shared) (fun p => φ p.2) (((A κ {1}).handle a).run s)
       (k a + φ s))
     {QZ QA : ℕ} (hZ : IsCostBounded (portCost shared) (Z κ z) QZ)
     (hZA : IsCostBounded (portCost (activated k)) (Z κ z) QA) :
@@ -144,8 +145,7 @@ theorem joint_add (A : Adv P Sid AdvQ AdvR L) (Z : Env P Sid AdvQ AdvR L)
     IsCostBounded (portCost ReceiverPublicCaller.price) ((joint A Z) κ z) (QZ + QA) := by
   apply joint_budget A Z κ z k (fun _ => 0) 0 (fun _ => le_rfl) _ hZ hZA
   intro a s
-  simpa only [Nat.zero_add,Nat.add_zero] using
-    (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0) (hA a s) (fun _ => le_rfl))
+  exact IsCostBoundedWithPotential.zero_iff.mpr (hA a s)
 
 end Receiver
 end QromOT.BatchOT.Global.ReceiverDummyCost

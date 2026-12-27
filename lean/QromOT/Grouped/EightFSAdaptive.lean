@@ -5,7 +5,7 @@ noncomputable section
 namespace QromOT.BatchOT.Grouped.Eight.Suite.SenderGame
 open Protocol
 open Cslib Cslib.Quantum Finset FS General.Realization.AsymFS
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 2400
 set_option maxHeartbeats 1000000

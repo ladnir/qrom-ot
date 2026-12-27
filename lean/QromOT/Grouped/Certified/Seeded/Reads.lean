@@ -14,7 +14,7 @@ fixed cells (a *pointwise* map `W`, such as `Slice.write` or `program`).
 noncomputable section
 namespace QromOT.BatchOT.Grouped.Lattice.Certified.Seeded
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open QromOT.BatchOT.Grouped.Shape
 open scoped Classical
 

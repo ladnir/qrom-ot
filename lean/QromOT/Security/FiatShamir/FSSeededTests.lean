@@ -229,7 +229,7 @@ end Sender
 
 section PassiveCosts
 open Cslib.Crypto.Protocols.UC.Quantum.QMachine.Parallel
-open OracleComp (IsCostBoundedPot)
+open OracleComp (IsCostBoundedWithPotential)
 
 /-- A port cost is zero on private samples. -/
 theorem portCost_eq_elim {ι W : Type} {L : ι → Type} (c : ι → ℕ) :
@@ -257,13 +257,12 @@ theorem patch_link {W α : Type} {Z : ProbOracleComp (QPorts W (ChallengePatch.L
     {q : ℕ} (hZ : IsCostBounded (portCost fun _ => 1) Z q) :
     IsCostBounded (portCost (LE := ChallengePatch.SeedL P) (WZ := W ⊕ Empty) fun _ => 1)
       (((ChallengePatch.controller P).host W).link Z) q := by
-  have h := QMachine.isCostBounded_host_link_of_pot (ChallengePatch.controller P) W
-    (c := fun _ => 1) (cI := fun _ => 1) (fun _ => 0) 0 (fun _ => le_rfl) ?_ hZ
+  have h := QMachine.isCostBounded_host_link_of_potential (ChallengePatch.controller P) W
+    (c := fun _ => 1) (cI := fun _ => 1) (fun _ => 0) 0 (fun _ _ => le_rfl) ?_ hZ
   · simpa using h
   · intro p s
-    exact (IsCostBoundedPot.of_isCostBounded (m := 0)
-      ((((OracleComp.IsCostBounded.query _).bind fun _ => OracleComp.IsCostBounded.query _).bind
-        (m := 0) fun _ => .pure _ _)) fun _ => le_rfl).mono (by simp [portCost])
+    exact (IsCostBoundedWithPotential.zero_iff.mpr ((((OracleComp.IsCostBounded.query _).bind fun _ => OracleComp.IsCostBounded.query _).bind
+        (m := 0) fun _ => .pure _ _))).mono (by simp [portCost])
 
 end PassiveCosts
 

@@ -1,4 +1,4 @@
-import CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.TableOracle
+import QromOT.Security.OracleSimulation.TableHandler
 import CslibFrontier.Probability.KWiseIndependent.Polynomial
 
 /-! # Bounded independence for adaptive quantum executions
@@ -10,7 +10,7 @@ final measurement is quadratic in the amplitudes. -/
 noncomputable section
 namespace QromOT.PacketHash.Adaptive
 open Cslib Cslib.Quantum Cslib.Probability Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Finset
 open scoped BigOperators
 variable {X Y : Type}
@@ -199,15 +199,17 @@ end QromOT.PacketHash.Adaptive
 
 namespace QromOT.PacketHash.Adaptive
 open Cslib Cslib.Quantum Cslib.Probability Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 
 /-! ### Replacing the table law of a table-local machine
 
 A closed machine whose state is a table and a rest, with table-local activations
-(`QMachine.HandlerTableLocal`), keeps the law of every bounded caller's output when
+(`HandlerTableLocal`), keeps the law of every bounded caller's output when
 its uniform table is drawn from any law that fools table-local families of the
 caller's budget. The rest keeps its law and stays independent of the table. Only
 the initial law changes: the state space and the activations are the same. -/
+
+open QromOT.BatchOT (HandlerTableLocal gatesTableLocal_runFrom)
 
 section Reinit
 variable {X : Type} [Fintype X] [DecidableEq X] {Val : X → Type} [∀ x, Fintype (Val x)]
@@ -227,7 +229,7 @@ fools every table-local family of budget `q` on the joint register from the call
 state, then `Z` has the same output law against `reinit M init` as against `M`. -/
 theorem run_reinit_of_fools {β : Type} {M : QMachine O (fun _ : Empty => Empty) OracleSpec.empty LE Rp}
     {Rest : Type} {e : M.State ≃ Table Val × Rest} {μ : PMF Rest} {cost : ιE → ℕ}
-    (hM : M.HandlerTableLocal Rest e μ cost) (ν : PMF (Table Val)) (init : ProbComp M.State)
+    (hM : HandlerTableLocal M Rest e μ cost) (ν : PMF (Table Val)) (init : ProbComp M.State)
     (hinit : init.eval = ν.bind fun T => μ.map fun r => e.symm (T, r))
     {WZ : Type} [Wires WZ] {Ref : Type} [Fintype Ref] [DecidableEq Ref]
     {Z : ProbOracleComp (QPorts WZ LE Rp) β} {q : ℕ}
@@ -249,7 +251,7 @@ theorem run_reinit_of_fools {β : Type} {M : QMachine O (fun _ : Empty => Empty)
   apply congrArg (PMF.bind μ)
   funext r
   have local_r : TableLocal Ref q fun T => Prod.fst <$> (M.host WZ).runFrom Z (e.symm (T, r)) := by
-    refine ((QMachine.gatesTableLocal_runFrom hM hZ r).map Prod.fst
+    refine ((gatesTableLocal_runFrom hM hZ r).map Prod.fst
       (P' := fun b => ∃ a, ∀ T, b T = a) ?_).toTableLocal Ref fun _ hb => hb
     rintro b ⟨y, r', hb⟩
     exact ⟨y, fun T => congrArg Prod.fst (hb T)⟩
@@ -261,7 +263,7 @@ caller of budget `q`, from every initial state of its wires. -/
 theorem run_reinit_seeded {Y β : Type} [Fintype Y] [DecidableEq Y] [Nonempty Y] [Fintype β]
     {M : QMachine O (fun _ : Empty => Empty) OracleSpec.empty LE Rp}
     {Rest : Type} {e : M.State ≃ Table (fun _ : X => Y) × Rest} {μ : PMF Rest} {cost : ιE → ℕ}
-    (hM : M.HandlerTableLocal Rest e μ cost) {D : Type} [Fintype D] [Nonempty D]
+    (hM : HandlerTableLocal M Rest e μ cost) {D : Type} [Fintype D] [Nonempty D]
     {q : ℕ} {H : D → X → Y} (ind : IsKWiseIndependentHash (2*q) H) (init : ProbComp M.State)
     (hinit : init.eval = (ProbComp.uniform D).eval.bind fun c => μ.map fun r => e.symm (H c, r))
     {WZ : Type} [Wires WZ] {Ref : Type} [Fintype Ref] [DecidableEq Ref]

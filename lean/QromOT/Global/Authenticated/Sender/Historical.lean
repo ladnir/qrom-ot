@@ -110,7 +110,7 @@ theorem historical_call (s : Sid) (keyS : ProbComp P.KeyCoins) (cfg : SimConfig 
         e.trans (Function.Embedding.inl : V ↪ V ⊕ SenderRuntimeHybrid.StockReg P Sid) := by
       ext i
       rfl
-    rw [hx, trans_inl_wiresEquiv, zeroExtend_evolve_place]
+    rw [hx, zeroExtend_evolve_place]
     rfl
 
 omit [Nonempty P.Table] [Nonempty P.Seed] in

@@ -1,6 +1,6 @@
 import QromOT.Security.FiatShamir.FSDispatch
 import QromOT.Security.FiatShamir.FSPacketHashTest
-import QromOT.Efficiency.Cost.WireBudget
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.ImportedCalls
 
 /-! # Per-domain query counts of the four-round batch OT
 
@@ -19,7 +19,7 @@ noncomputable section
 namespace QromOT.BatchOT.FS.Domains
 open QromOT.BatchOTq Cslib Cslib.Quantum Cslib.Quantum.CompressedOracle CorruptSender
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum RoutedOracle
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 variable {P : Params}
 
 /-! ### The four domains and their charges -/
@@ -200,9 +200,9 @@ private theorem eval_free {V β : Type} (d : Dom4) (hd : d ≠ .main) (w : Write
 
 private theorem free_then {ι α β : Type} {spec : ι → Type} {c : ι → ℕ}
     {p : OracleComp spec α} {f : α → OracleComp spec β} {Φ : β → ℕ} {n : ℕ}
-    (hp : IsCostBounded c p 0) (hf : ∀ a, IsCostBoundedPot c Φ (f a) n) :
-    IsCostBoundedPot c Φ (p >>= f) n := by
-  simpa using (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0) hp (fun _ => le_rfl)).bind
+    (hp : IsCostBounded c p 0) (hf : ∀ a, IsCostBoundedWithPotential c Φ (f a) n) :
+    IsCostBoundedWithPotential c Φ (p >>= f) n := by
+  simpa using (IsCostBoundedWithPotential.zero_iff.mpr hp).bind
     (m := n) (fun a => by simpa using hf a)
 
 /-- The single first-message lookup is made when the receiver starts. -/
@@ -225,14 +225,14 @@ theorem partyCall_phase (i : Fin 2) (x : BatchInput P) (s : Memory P) :
     | query => cases hp : s.phase <;> simp [partyCall,h,hp]
 
 private theorem tick_first {V : Type} [Nonempty P.Table] (w : Write P) (b : Bool) (s : Memory P) :
-    IsCostBoundedPot (fcost P V .first) (fun x => firstLeft x.2) (tickQ w b s) (firstLeft s) := by
+    IsCostBoundedWithPotential (fcost P V .first) (fun x => firstLeft x.2) (tickQ w b s) (firstLeft s) := by
   obtain ⟨r,k,c,ph,fromR,fromS⟩ := s
   cases ph with
   | done => exact .pure _ _ le_rfl
   | start =>
     cases b with
     | false => exact .pure _ _ le_rfl
-    | true => exact .query_bind (n := 0) fun _ => .pure _ _ le_rfl
+    | true => exact .liftBind _ _ 0 fun _ => .pure _ _ le_rfl
   | checking d =>
     cases fromS with
     | none => exact .pure _ _ le_rfl
@@ -244,11 +244,11 @@ private theorem tick_first {V : Type} [Nonempty P.Table] (w : Write P) (b : Bool
         simp only [tickQ,tick,Option.isNone_some,Bool.false_eq_true,ite_false,atResponse,
           receiverOnQ,ProbOracleComp.simulate_bind,readBind,ProbOracleComp.simulate_query,core,
           bind_assoc]
-        apply IsCostBoundedPot.query_bind (n := 0)
+        refine IsCostBoundedWithPotential.liftBind _ _ 0 ?_
         intro h
-        apply IsCostBoundedPot.query_bind (n := 0)
+        refine IsCostBoundedWithPotential.liftBind _ _ 0 ?_
         intro ρ
-        apply IsCostBoundedPot.query_bind (n := 0)
+        refine IsCostBoundedWithPotential.liftBind _ _ 0 ?_
         intro h'
         apply free_then (eval_free .first (by decide) _ _ _ _ _)
         intro lab
@@ -267,14 +267,14 @@ private theorem tick_first {V : Type} [Nonempty P.Table] (w : Write P) (b : Bool
         cases out <;> exact .pure _ _ le_rfl
 
 private theorem tick_challenge {V : Type} [Nonempty P.Table] (w : Write P) (b : Bool) (s : Memory P) :
-    IsCostBoundedPot (fcost P V .challenge) (fun x => challengeLeft x.2) (tickQ w b s) (challengeLeft s) := by
+    IsCostBoundedWithPotential (fcost P V .challenge) (fun x => challengeLeft x.2) (tickQ w b s) (challengeLeft s) := by
   obtain ⟨r,k,c,ph,fromR,fromS⟩ := s
   cases ph with
   | done => exact .pure _ _ le_rfl
   | start =>
     cases b with
     | false => exact .pure _ _ le_rfl
-    | true => exact .query_bind (n := 1) fun _ => .pure _ _ le_rfl
+    | true => exact .liftBind _ _ 1 fun _ => .pure _ _ le_rfl
   | checking d =>
     cases fromS with
     | none => exact .pure _ _ le_rfl
@@ -286,11 +286,11 @@ private theorem tick_challenge {V : Type} [Nonempty P.Table] (w : Write P) (b : 
         simp only [tickQ,tick,Option.isNone_some,Bool.false_eq_true,ite_false,atResponse,
           receiverOnQ,ProbOracleComp.simulate_bind,readBind,ProbOracleComp.simulate_query,core,
           bind_assoc]
-        apply IsCostBoundedPot.query_bind (n := 1)
+        refine IsCostBoundedWithPotential.liftBind _ _ 1 ?_
         intro h
-        apply IsCostBoundedPot.query_bind (n := 0)
+        refine IsCostBoundedWithPotential.liftBind _ _ 0 ?_
         intro ρ
-        apply IsCostBoundedPot.query_bind (n := 0)
+        refine IsCostBoundedWithPotential.liftBind _ _ 0 ?_
         intro h'
         apply free_then (eval_free .challenge (by decide) _ _ _ _ _)
         intro lab
@@ -311,7 +311,7 @@ private theorem tick_challenge {V : Type} [Nonempty P.Table] (w : Write P) (b : 
 /-- One activation of the key test's network port: the domain's own query costs one, a
 receiver activation may spend the remaining first-message lookup. -/
 theorem net_first [Nonempty P.Table] (w : Write P) (q : Query P) (s : Memory P) :
-    IsCostBoundedPot (fcost P (Empty ⊕ lend P q) .first) (fun x => firstLeft x.2)
+    IsCostBoundedWithPotential (fcost P (Empty ⊕ lend P q) .first) (fun x => firstLeft x.2)
       (net w q s) (Dom4.first.charge q + firstLeft s) := by
   cases q with
   | read => exact .pure _ _ (Nat.le_add_left _ _)
@@ -327,20 +327,20 @@ theorem net_first [Nonempty P.Table] (w : Write P) (q : Query P) (s : Memory P) 
     · exact .pure _ _ (Nat.le_add_left _ _)
   | main =>
     simp only [net, core, bind_assoc]
-    exact .query_bind fun _ => .query_bind fun _ => .pure _ _ (Nat.le_add_left _ _)
+    exact .liftBind _ _ _ fun _ => .liftBind _ _ _ fun _ => .pure _ _ (Nat.le_add_left _ _)
   | bind =>
     simp only [net, core]
-    exact .query_bind fun _ => .pure _ _ (Nat.le_add_left _ _)
+    exact .liftBind _ _ _ fun _ => .pure _ _ (Nat.le_add_left _ _)
   | first =>
-    have h : IsCostBoundedPot (fcost P (Empty ⊕ lend P .first) .first) (fun x => firstLeft x.2)
-        (net w .first s) (firstLeft s + 1) := .query_bind fun _ => .pure _ _ le_rfl
+    have h : IsCostBoundedWithPotential (fcost P (Empty ⊕ lend P .first) .first) (fun x => firstLeft x.2)
+        (net w .first s) (firstLeft s + 1) := .liftBind _ _ _ fun _ => .pure _ _ le_rfl
     exact h.mono (by simp only [Dom4.charge]; omega)
   | challenge =>
     simp only [net]
-    exact .query_bind fun _ => .pure _ _ (Nat.le_add_left _ _)
+    exact .liftBind _ _ _ fun _ => .pure _ _ (Nat.le_add_left _ _)
 
 theorem net_challenge [Nonempty P.Table] (w : Write P) (q : Query P) (s : Memory P) :
-    IsCostBoundedPot (fcost P (Empty ⊕ lend P q) .challenge) (fun x => challengeLeft x.2)
+    IsCostBoundedWithPotential (fcost P (Empty ⊕ lend P q) .challenge) (fun x => challengeLeft x.2)
       (net w q s) (Dom4.challenge.charge q + challengeLeft s) := by
   cases q with
   | read => exact .pure _ _ (Nat.le_add_left _ _)
@@ -356,16 +356,16 @@ theorem net_challenge [Nonempty P.Table] (w : Write P) (q : Query P) (s : Memory
     · exact .pure _ _ (Nat.le_add_left _ _)
   | main =>
     simp only [net, core, bind_assoc]
-    exact .query_bind fun _ => .query_bind fun _ => .pure _ _ (Nat.le_add_left _ _)
+    exact .liftBind _ _ _ fun _ => .liftBind _ _ _ fun _ => .pure _ _ (Nat.le_add_left _ _)
   | bind =>
     simp only [net, core]
-    exact .query_bind fun _ => .pure _ _ (Nat.le_add_left _ _)
+    exact .liftBind _ _ _ fun _ => .pure _ _ (Nat.le_add_left _ _)
   | first =>
     simp only [net]
-    exact .query_bind fun _ => .pure _ _ (Nat.le_add_left _ _)
+    exact .liftBind _ _ _ fun _ => .pure _ _ (Nat.le_add_left _ _)
   | challenge =>
-    have h : IsCostBoundedPot (fcost P (Empty ⊕ lend P .challenge) .challenge) (fun x => challengeLeft x.2)
-        (net w .challenge s) (challengeLeft s + 1) := .query_bind fun _ => .pure _ _ le_rfl
+    have h : IsCostBoundedWithPotential (fcost P (Empty ⊕ lend P .challenge) .challenge) (fun x => challengeLeft x.2)
+        (net w .challenge s) (challengeLeft s + 1) := .liftBind _ _ _ fun _ => .pure _ _ le_rfl
     exact h.mono (by simp only [Dom4.charge]; omega)
 
 theorem splitCost {V ι : Type} {L : ι → Type} (c : ι → ℕ) :
@@ -482,15 +482,15 @@ theorem linked_first_queries {W α : Type} (keyS : ProbComp P.KeyCoins) (ch : La
     (Y : ProbOracleComp (QPorts W (CutLend P) (CutReply P)) α) {q : ℕ}
     (hY : IsCostBounded (portCost (cutCharge Dom4.first.charge)) Y q) :
     IsCostBounded (fcost P (W ⊕ Empty) .first) (((sampleMachine keyS ch).host W).link Y) (q + 1) := by
-  apply QMachine.isCostBounded_host_link_of_pot (sampleMachine keyS ch) W
+  apply QMachine.isCostBounded_host_link_of_potential (sampleMachine keyS ch) W
     (fun s => firstLeft s.2) 1 _ _ hY
-  · intro s
+  · intro s _
     unfold firstLeft
     split <;> omega
   · rintro p ⟨d,s⟩
-    apply IsCostBoundedPot.map
+    apply IsCostBoundedWithPotential.map
     rcases p with ⟨i,x⟩ | nq
-    · apply IsCostBoundedPot.pure
+    · apply IsCostBoundedWithPotential.pure
       change firstLeft (partyCall i x s).2 ≤ 0 + firstLeft s
       unfold firstLeft
       rw [partyCall_phase]
@@ -503,15 +503,15 @@ theorem linked_challenge_queries {W α : Type} (keyS : ProbComp P.KeyCoins) (ch 
     (Y : ProbOracleComp (QPorts W (CutLend P) (CutReply P)) α) {q : ℕ}
     (hY : IsCostBounded (portCost (cutCharge Dom4.challenge.charge)) Y q) :
     IsCostBounded (fcost P (W ⊕ Empty) .challenge) (((sampleMachine keyS ch).host W).link Y) (q + 1) := by
-  apply QMachine.isCostBounded_host_link_of_pot (sampleMachine keyS ch) W
+  apply QMachine.isCostBounded_host_link_of_potential (sampleMachine keyS ch) W
     (fun s => challengeLeft s.2) 1 _ _ hY
-  · intro s
+  · intro s _
     unfold challengeLeft
     split <;> omega
   · rintro p ⟨d,s⟩
-    apply IsCostBoundedPot.map
+    apply IsCostBoundedWithPotential.map
     rcases p with ⟨i,x⟩ | nq
-    · apply IsCostBoundedPot.pure
+    · apply IsCostBoundedWithPotential.pure
       change challengeLeft (partyCall i x s).2 ≤ 0 + challengeLeft s
       unfold challengeLeft
       rw [partyCall_phase]
@@ -539,15 +539,14 @@ theorem linked_main_queries {W α : Type} (keyS : ProbComp P.KeyCoins) (ch : Lat
     · exact Nat.zero_le _
     · exact Nat.zero_le _
     · simp [portCost, cutCharge, mainCut, Nat.mul_comm]
-  have h := QMachine.isCostBounded_host_link_of_pot (sampleMachine keyS ch) W
-    (cI := fourCost .main) (fun _ => 0) 0 (fun _ => le_rfl) ?_ hY
+  have h := QMachine.isCostBounded_host_link_of_potential (sampleMachine keyS ch) W
+    (cI := fourCost .main) (fun _ => 0) 0 (fun _ _ => le_rfl) ?_ hY
   · simpa using h
   · rintro p ⟨d,s⟩
-    apply IsCostBoundedPot.map
+    apply IsCostBoundedWithPotential.map
     rcases p with ⟨i,x⟩ | nq
     · exact .pure _ _ (Nat.zero_le _)
-    · exact (IsCostBoundedPot.of_isCostBounded (m := 0) (net_main (d.write ch) nq s)
-        (fun _ => le_rfl)).mono (by simp [cutCharge])
+    · exact (IsCostBoundedWithPotential.zero_iff.mpr (net_main (d.write ch) nq s)).mono (by simp [cutCharge])
 
 /-! #### At the actual key test -/
 
@@ -616,8 +615,8 @@ def liftC {ι : Type} (c : ι → ℕ) : (Fin 2 × BatchInput P) ⊕ ι → ℕ
 theorem pot_liftImports {ιL ιR β V : Type} {LL L : ιL → Type} {LR R : ιR → Type}
     {c : ιL ⊕ ιR → ℕ} {cR : ιR → ℕ} (hc : ∀ g, c (.inr g) = cR g) {Φ : β → ℕ}
     {program : ProbOracleComp (QPorts V LR R) β} {n : ℕ}
-    (h : IsCostBoundedPot (portCost (LE := LR) (WZ := V) cR) Φ program n) :
-    IsCostBoundedPot (portCost (LE := Sum.elim LL LR) (WZ := V) c) Φ
+    (h : IsCostBoundedWithPotential (portCost (LE := LR) (WZ := V) cR) Φ program n) :
+    IsCostBoundedWithPotential (portCost (LE := Sum.elim LL LR) (WZ := V) c) Φ
       (ProbOracleComp.simulate (liftImports LL L) program) n := by
   induction h with
   | pure a n h => exact .pure a n h
@@ -644,7 +643,7 @@ theorem pot_liftImports {ιL ιR β V : Type} {LL L : ιL → Type} {LR R : ιR 
             (Sum.inr (Sum.inr (⟨.inr g, e⟩ : Σ g, Sum.elim LL LR g ↪ V))) :=
         OracleComp.substitute_query _ _
       rw [hq]
-      have := IsCostBoundedPot.liftBind (spec := probOracleSpec (QPorts V (Sum.elim LL LR) (L ⊕ₒ R)))
+      have := IsCostBoundedWithPotential.liftBind (spec := probOracleSpec (QPorts V (Sum.elim LL LR) (L ⊕ₒ R)))
         (cost := portCost (LE := Sum.elim LL LR) (WZ := V) c) (Φ := Φ)
         (Sum.inr (Sum.inr (⟨.inr g, e⟩ : Σ g, Sum.elim LL LR g ↪ V))) _ n (fun a => ih a)
       have hg : portCost (LE := Sum.elim LL LR) (WZ := V) c (Sum.inr (Sum.inr ⟨.inr g, e⟩)) =
@@ -714,16 +713,14 @@ private theorem net_hash (d : Dom4) (hd : d = .first ∨ d = .challenge) (q : Qu
     · exact (IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _
 
 private theorem cached_first (q : Query P) (c : PassiveReads.Cache P) :
-    IsCostBoundedPot (ocost P (Empty ⊕ lend P q) .first) (fun x => cacheLeft x.2)
+    IsCostBoundedWithPotential (ocost P (Empty ⊕ lend P q) .first) (fun x => cacheLeft x.2)
       (cached q c) (Dom4.first.charge q + cacheLeft c) := by
-  have h : IsCostBoundedPot (ocost P (Empty ⊕ lend P q) .first) (fun x => cacheLeft x.2)
-      (cached q c) ((0 + cacheLeft c) + (0 + Dom4.first.charge q)) := by
+  have h : IsCostBoundedWithPotential (ocost P (Empty ⊕ lend P q) .first) (fun x => cacheLeft x.2)
+      (cached q c) (cacheLeft c + Dom4.first.charge q) := by
     unfold cached
-    exact (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0) (prepare_first c)
-      (fun _ => le_rfl)).bind (m := 0 + Dom4.first.charge q) fun s =>
-        IsCostBoundedPot.bind (Φ := fun x : ReceiverExchange.OuterRep P × PassiveReads.Cache P => cacheLeft x.2) (m := 0)
-          (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0)
-            (net_hash .first (.inl rfl) q s) (fun _ => le_rfl)) fun x => by
+    exact (IsCostBoundedWithPotential.zero_iff.mpr (prepare_first c)).bind (m := Dom4.first.charge q) fun s =>
+        IsCostBoundedWithPotential.bind (Ψ := fun x : ReceiverExchange.OuterRep P × PassiveReads.Cache P => cacheLeft x.2) (m := 0)
+          (IsCostBoundedWithPotential.zero_iff.mpr (net_hash .first (.inl rfl) q s)) fun x => by
             obtain ⟨r, t⟩ := x
             exact .pure _ _ (Nat.zero_le _)
   exact h.mono (by omega)
@@ -748,15 +745,15 @@ theorem passive_first_queries {W α : Type}
     IsCostBounded (portCost (liftC (olCost .first)))
       ((((PassiveReads.controller P).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))).host W).link Y)
       (q + 1) := by
-  apply QMachine.isCostBounded_host_link_of_pot
+  apply QMachine.isCostBounded_host_link_of_potential
     ((PassiveReads.controller P).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))) W
-    (cI := liftC (olCost .first)) (fun s => cacheLeft s) 1 (fun s => cacheLeft_le s) _ hY
+    (cI := liftC (olCost .first)) (fun s => cacheLeft s) 1 (fun s _ => cacheLeft_le s) _ hY
   intro p s
   rcases p with ⟨i,x⟩ | a | q
   · erw [QMachine.liftRight_handle_inl]
-    apply IsCostBoundedPot.map
-    refine IsCostBoundedPot.mono (n := cacheLeft s + 0)
-      (IsCostBoundedPot.of_isCostBounded (m := cacheLeft s) ?_ (fun _ => le_rfl)) ?_
+    apply IsCostBoundedWithPotential.map
+    refine IsCostBoundedWithPotential.mono (n := cacheLeft s + 0)
+      (IsCostBoundedWithPotential.of_isCostBounded_support (m := cacheLeft s) ?_ (fun _ _ => le_rfl)) ?_
     · exact IsCostBounded.query _
     · show cacheLeft s + 0 ≤ 0 + cacheLeft s
       omega
@@ -773,23 +770,18 @@ theorem passive_challenge_queries {W α : Type}
       ((((PassiveReads.controller P).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))).host W).link Y)
       q := by
   rw [← Nat.add_zero q]
-  apply QMachine.isCostBounded_host_link_of_pot
+  apply QMachine.isCostBounded_host_link_of_potential
     ((PassiveReads.controller P).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))) W
-    (cI := liftC (olCost .challenge)) (fun _ => 0) 0 (fun _ => le_rfl) _ hY
+    (cI := liftC (olCost .challenge)) (fun _ => 0) 0 (fun _ _ => le_rfl) _ hY
   intro p s
   rcases p with ⟨i,x⟩ | a | q
   · erw [QMachine.liftRight_handle_inl]
-    apply IsCostBoundedPot.map
-    refine IsCostBoundedPot.mono (n := 0 + 0)
-      (IsCostBoundedPot.of_isCostBounded (m := 0) ?_ (fun _ => le_rfl)) ?_
-    · exact IsCostBounded.query _
-    · show 0 + 0 ≤ 0 + 0
-      omega
+    apply IsCostBoundedWithPotential.map
+    exact IsCostBoundedWithPotential.zero_iff.mpr (IsCostBounded.query _)
   · exact .pure _ _ (Nat.zero_le _)
   · erw [QMachine.liftRight_handle_inr]
     refine pot_liftImports (fun _ => rfl) ?_
-    exact (IsCostBoundedPot.of_isCostBounded (m := 0) (cached_challenge q s) (fun _ => le_rfl)).mono
-      (by show 0 + Dom4.challenge.charge q ≤ Dom4.challenge.charge q + 0; omega)
+    exact IsCostBoundedWithPotential.zero_iff.mpr (cached_challenge q s)
 
 end PassiveHash
 
@@ -885,12 +877,12 @@ theorem patched_cost {V α : Type} (d : Dom4) (w : Writes P) {p : ProbOracleComp
     rcases x with op | ⟨q, e⟩
     · exact IsCostBounded.query _
     · exact (OracleComp.isCostBounded_map_iff _ _ _).2
-        (Cslib.Crypto.Protocols.UC.Quantum.isCostBounded_simulate_wireMap _
+        (portCost_simulate_wireMap _
           (patchProtocol_cost d _ _ q))
   have h2 := (pot_liftImports (LL := fun _ : Sender.KeyQ => Empty) (L := Sender.KeySpec P)
     (c := redCost d) (cR := routedCost d) (fun g => by rcases g with _ | _ <;> cases d <;> rfl)
-    (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0) h1 (fun _ => le_rfl))).toIsCostBounded
-  exact h2.mono (by omega)
+    (IsCostBoundedWithPotential.zero_iff.mpr h1)).toIsCostBounded
+  exact h2
 
 theorem readList_packetFree {V : Type} (l : List P.Addr) (T : P.Table) :
     IsCostBounded (portCost (WZ := V) (LE := RO.lend P) (roCost .packet)) (readList l T) 0 := by
@@ -983,17 +975,16 @@ theorem passive_reduction_queries [Nonempty P.Table] [Nonempty P.Seed] [Nonempty
     {X α : Type} (Y : ProbOracleComp (QPorts X (RLend P) (RSpec P)) α) {q : ℕ}
     (hY : IsCostBounded (portCost (sixCost d)) Y q) :
     IsCostBounded (portCost (redCost d)) (((controller encS keyS H).host X).link Y) (q + R) := by
-  apply QMachine.isCostBounded_host_link_of_pot (controller encS keyS H) X (cI := redCost d)
-    (fun s => stateLeft R s) R (fun s => by cases s <;> simp [stateLeft]) _ hY
+  apply QMachine.isCostBounded_host_link_of_potential (controller encS keyS H) X (cI := redCost d)
+    (fun s => stateLeft R s) R (fun s _ => by cases s <;> simp [stateLeft]) _ hY
   intro q s
-  have h : IsCostBoundedPot (portCost (WZ := Empty ⊕ RLend P q) (LE := Sum.elim (fun _ : Sender.KeyQ => Empty)
+  have h : IsCostBoundedWithPotential (portCost (WZ := Empty ⊕ RLend P q) (LE := Sum.elim (fun _ : Sender.KeyQ => Empty)
       (Compact.RoutedLend P)) (redCost d)) (fun x => stateLeft R x.2) (((controller encS keyS H).handle q).run s)
-      ((0 + stateLeft R s) + (0 + sixCost d q)) := by
-    refine (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0)
-      (ready_cost d H R (hR _) s) (fun _ => le_rfl)).bind (m := 0 + sixCost d q) fun x => ?_
+      (stateLeft R s + sixCost d q) := by
+    refine (IsCostBoundedWithPotential.zero_iff.mpr (ready_cost d H R (hR _) s)).bind (m := sixCost d q) fun x => ?_
     obtain ⟨w, t⟩ := x
-    refine IsCostBoundedPot.bind (Φ := fun x : RSpec P q × Compact.PassiveReduction.State H => stateLeft R x.2) (m := 0)
-      (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0) (step_cost d w q t) (fun _ => le_rfl)) fun y => ?_
+    refine IsCostBoundedWithPotential.bind (Ψ := fun x : RSpec P q × Compact.PassiveReduction.State H => stateLeft R x.2) (m := 0)
+      (IsCostBoundedWithPotential.zero_iff.mpr (step_cost d w q t)) fun y => ?_
     obtain ⟨r, t'⟩ := y
     exact .pure _ _ (Nat.zero_le _)
   exact h.mono (by omega)
@@ -1114,23 +1105,18 @@ theorem passive_controller_tables (main : Bool) {W α : Type}
       ((((PassiveReads.controller P).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))).host W).link Y)
       q := by
   rw [← Nat.add_zero q]
-  apply QMachine.isCostBounded_host_link_of_pot
+  apply QMachine.isCostBounded_host_link_of_potential
     ((PassiveReads.controller P).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))) W
-    (cI := liftC (olTable main)) (fun _ => 0) 0 (fun _ => le_rfl) _ hY
+    (cI := liftC (olTable main)) (fun _ => 0) 0 (fun _ _ => le_rfl) _ hY
   intro p s
   rcases p with ⟨i,x⟩ | a | q
   · erw [QMachine.liftRight_handle_inl]
-    apply IsCostBoundedPot.map
-    refine IsCostBoundedPot.mono (n := 0 + 0)
-      (IsCostBoundedPot.of_isCostBounded (m := 0) ?_ (fun _ => le_rfl)) ?_
-    · exact IsCostBounded.query _
-    · show 0 + 0 ≤ 0 + 0
-      omega
+    apply IsCostBoundedWithPotential.map
+    exact IsCostBoundedWithPotential.zero_iff.mpr (IsCostBounded.query _)
   · exact .pure _ _ (Nat.zero_le _)
   · erw [QMachine.liftRight_handle_inr]
     refine pot_liftImports (fun _ => rfl) ?_
-    exact (IsCostBoundedPot.of_isCostBounded (m := 0) (cached_table main q s) (fun _ => le_rfl)).mono
-      (by show 0 + outerPrice main (.inr (.inr q)) ≤ outerPrice main (.inr (.inr q)) + 0; omega)
+    exact IsCostBoundedWithPotential.zero_iff.mpr (cached_table main q s)
 
 theorem lowerPrice_main : lowerPrice (P := P) true = mainCost P := by
   funext q
@@ -1161,25 +1147,20 @@ theorem passive_backend_tables (main : Bool) {W α : Type}
       ((((PassiveReads.backend (P := P)).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))).host W).link X)
       q := by
   rw [← Nat.add_zero q]
-  apply QMachine.isCostBounded_host_link_of_pot
+  apply QMachine.isCostBounded_host_link_of_potential
     ((PassiveReads.backend (P := P)).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))) W
-    (cI := lowerPrice main) (fun _ => 0) 0 (fun _ => le_rfl) _ hX
+    (cI := lowerPrice main) (fun _ => 0) 0 (fun _ _ => le_rfl) _ hX
   intro p s
   rcases p with ⟨i,x⟩ | r | r
   · erw [QMachine.liftRight_handle_inl]
-    apply IsCostBoundedPot.map
-    refine IsCostBoundedPot.mono (n := 0 + 0)
-      (IsCostBoundedPot.of_isCostBounded (m := 0) ?_ (fun _ => le_rfl)) ?_
-    · exact IsCostBounded.query _
-    · show 0 + 0 ≤ 0 + 0
-      omega
+    apply IsCostBoundedWithPotential.map
+    exact IsCostBoundedWithPotential.zero_iff.mpr (IsCostBounded.query _)
   · erw [QMachine.liftRight_handle_inr]
     refine pot_liftImports (cR := innerPrice main) (fun _ => rfl) ?_
     have h : IsCostBounded (portCost (innerPrice main))
         (((PassiveReads.backend (P := P)).handle (.inl r)).run s) (innerPrice main r + 0) :=
       (IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _
-    exact (IsCostBoundedPot.of_isCostBounded (m := 0) h (fun _ => le_rfl)).mono
-      (by show 0 + (innerPrice main r + 0) ≤ innerPrice main r + 0; omega)
+    exact IsCostBoundedWithPotential.zero_iff.mpr h
   · erw [QMachine.liftRight_handle_inr]
     refine pot_liftImports (cR := innerPrice main) (fun _ => rfl) ?_
     have h0 := IsCostBounded.of_forall_cost_eq_zero (cost := fun _ => 0) (fun _ => rfl)
@@ -1192,8 +1173,7 @@ theorem passive_backend_tables (main : Bool) {W α : Type}
       rcases x with op | ⟨i, _⟩
       · exact IsCostBounded.query _
       · exact i.elim
-    exact (IsCostBoundedPot.of_isCostBounded (m := 0) h (fun _ => le_rfl)).mono
-      (by show 0 + 0 ≤ 0 + 0; omega)
+    exact IsCostBoundedWithPotential.zero_iff.mpr h
 
 /-- The four-round passive controller over its hash backends passes main and packet queries
 one for one to the six-round interface. -/
@@ -1206,7 +1186,7 @@ theorem withCompressed_tables (main : Bool) {W α : Type}
   erw [QMachine.liftRight_comp (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))
     (PassiveReads.controller P) (PassiveReads.backend (P := P)),
     QMachine.host_comp_link, Machine.link_comp]
-  exact Cslib.Crypto.Protocols.UC.Quantum.isCostBounded_simulate_wireMap _
+  exact portCost_simulate_wireMap _
     (passive_backend_tables main (passive_controller_tables main Y hY))
 
 /-- **Six-round counts in the passive test.** The six-round program handed to the passive
@@ -1222,7 +1202,7 @@ theorem passive_six_queries {Q R : Type} {L : ℕ → Q → Type} [Nonempty P.Ta
   change IsCostBounded _ (((((A κ ∅).comp PassiveReads.withCompressed).liftRight _ _).host _).link (Z κ z)) q
   erw [QMachine.liftRight_comp (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output)) (A κ ∅)
     PassiveReads.withCompressed, QMachine.host_comp_link, Machine.link_comp]
-  exact Cslib.Crypto.Protocols.UC.Quantum.isCostBounded_simulate_wireMap _
+  exact portCost_simulate_wireMap _
     (withCompressed_tables main _ h)
 
 /-- The internal calls of the passive test, per domain: the reduction's reads of the main table

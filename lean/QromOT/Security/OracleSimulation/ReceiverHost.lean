@@ -1,7 +1,7 @@
 module
 
 public import QromOT.Security.OracleSimulation.ReceiverWorld
-public import CslibFrontier.Crypto.Protocols.UC.Machine.RunWith
+public import CslibFrontier.Crypto.Protocols.UC.Machine.Execution
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.ClosedRun
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Invariant
 public import CslibFrontier.Languages.Probabilistic.Oracle.Substitution.RunWith

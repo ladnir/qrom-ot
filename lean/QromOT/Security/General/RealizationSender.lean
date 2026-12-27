@@ -5,7 +5,7 @@ noncomputable section
 namespace QromOT.BatchOT.General.Realization
 open QromOT.BatchOT.FS QromOT.BatchOTq Cslib Cslib.Quantum Cslib.Crypto CorruptSender Finset
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators Classical
 variable {P : Params}
 /-- Event probability at the first check, averaged over the protocol's three tables.

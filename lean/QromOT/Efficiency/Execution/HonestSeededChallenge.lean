@@ -11,7 +11,7 @@ namespace QromOT.BatchOT.Global.CertifiedHonest
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open QromOT.BatchOTq QromOT.BatchOTq.Compact QromOT.BatchOTq.Compact.PassiveReduction
 open QromOT.BatchOTq.Passive QromOT.BatchOTq.Receiver.Rows
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 variable {P : Params}
 
@@ -70,16 +70,14 @@ variable [Nonempty P.Seed] [Nonempty P.OutSeed] [Nonempty {Δ : P.L // P.π Δ =
 
 private theorem controller_step (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins)
     (H : RowHiding P) (q : PIdx P) (s : State H) :
-    IsCostBoundedPot (portCost (keyOnly P)) (fun r => left r.2)
+    IsCostBoundedWithPotential (portCost (keyOnly P)) (fun r => left r.2)
       (((controller encS keyS H).handle q).run s) (left s) := by
   let program := ((controller encS keyS H).handle q).run s
-  have hw : IsCostBoundedPot (portCost (keyOnly P)) (fun r => left r.2) program (0 + left s + 0) := by
-    refine (IsCostBoundedPot.of_isCostBounded (m := 0) (Φ := fun _ => 0) (ready_key H s)
-      (fun _ => le_rfl)).bind (m := 0) fun ⟨w,t⟩ => ?_
-    refine (IsCostBoundedPot.of_isCostBounded (m := 0) (Φ := fun _ => 0) (step_noKey w q t)
-      (fun _ => le_rfl)).bind (m := 0) fun ⟨r,t'⟩ => ?_
+  have hw : IsCostBoundedWithPotential (portCost (keyOnly P)) (fun r => left r.2) program (left s + 0) := by
+    refine (IsCostBoundedWithPotential.zero_iff.mpr (ready_key H s)).bind (m := 0) fun ⟨w,t⟩ => ?_
+    refine (IsCostBoundedWithPotential.zero_iff.mpr (step_noKey w q t)).bind (m := 0) fun ⟨r,t'⟩ => ?_
     exact .pure _ _ le_rfl
-  simpa only [Nat.zero_add, Nat.add_zero] using hw
+  exact hw
 
 /-- The read-explicit passive reduction uses at most one key challenge.
 Every classical internal table read is free only in this separate charge. -/
@@ -88,8 +86,8 @@ theorem controller_oneKey {W α : Type} (encS : ProbComp P.EncCoins) (keyS : Pro
     IsCostBounded (portCost (keyOnly P)) (((controller encS keyS H).host W).link Y) 1 := by
   have hY : IsCostBounded (portCost (fun _ : PIdx P => 0)) Y 0 :=
     IsCostBounded.of_forall_cost_eq_zero (fun i => by rcases i with _ | _ | _ <;> rfl) _
-  have h := QMachine.isCostBounded_host_link_of_pot (controller encS keyS H) W
-    (cI := keyOnly P) left 1 (fun s => by cases s <;> simp [left])
+  have h := QMachine.isCostBounded_host_link_of_potential (controller encS keyS H) W
+    (cI := keyOnly P) left 1 (fun s _ => by cases s <;> simp [left])
     (fun q s => by simpa only [Nat.zero_add] using controller_step encS keyS H q s) hY
   simpa only [Nat.zero_add] using h
 
@@ -115,10 +113,9 @@ private theorem keepRight_key {O W α : Type}
         · exact IsCostBounded.query _
         · exact i.elim
       · exact IsCostBounded.of_forall_cost_eq_zero (fun i => by cases i <;> rfl) _
-  have h := QMachine.isCostBounded_host_link_of_pot M W (c := keyOnly P) (cI := fun _ => 1)
-    (fun _ => 0) 0 (fun _ => le_rfl) (fun j s => by
-      simpa only [Nat.add_zero, Nat.zero_add] using
-        (IsCostBoundedPot.of_isCostBounded (m := 0) (stepCost j s) (fun _ => le_rfl))) hY
+  have h := QMachine.isCostBounded_host_link_of_potential M W (c := keyOnly P) (cI := fun _ => 1)
+    (fun _ => 0) 0 (fun _ _ => le_rfl) (fun j s => by
+      exact IsCostBoundedWithPotential.zero_iff.mpr (stepCost j s)) hY
   simpa only [Nat.add_zero] using h
 
 open QromOT.BatchOT.FS.Domains QromOT.BatchOT.FS.Seeded
@@ -131,9 +128,9 @@ theorem seededReduction_oneKey {W α : Type} (encS : ProbComp P.EncCoins)
       (((seededReduction encS keyS H h c).host W).link Y) 1 := by
   unfold seededReduction
   erw [QMachine.host_comp_link, Machine.link_comp]
-  apply isCostBounded_simulate_wireMap
+  apply portCost_simulate_wireMap
   erw [QMachine.host_comp_link, Machine.link_comp]
-  apply isCostBounded_simulate_wireMap
+  apply portCost_simulate_wireMap
   exact keepRight_key _ _ (controller_oneKey encS keyS H _)
 
 variable {Sid AQ AR : Type} [Session Sid] [DecidableEq Sid] {LA : ℕ → AQ → Type}

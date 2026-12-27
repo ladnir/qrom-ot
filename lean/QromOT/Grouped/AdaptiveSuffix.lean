@@ -13,7 +13,7 @@ noncomputable section
 namespace QromOT.BatchOT.Grouped.Shape
 
 open Cslib Cslib.Quantum Finset FS General.Realization.AsymFS
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Cslib.Probability Cslib.Probability.PMF
 open scoped Classical BigOperators
 local notation "𝒰" => Cslib.Probability.PMF.uniformOfFintype

@@ -22,11 +22,11 @@ namespace Stop
 open QromOT.BatchOTq
 set_option exponentiation.threshold 500
 
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 set_option exponentiation.threshold 6000
 
 def loss (Q : ℕ) (c : ℝ) :=
-  7*c + 28 * (freshLoss Q * (√(rmsCap^2 / (4*c)) + √((Q : ℝ) / Fintype.card Pad)) ^ 2)
+  7*c + 28 * (pairLoss Q * (√(rmsCap^2 / (4*c)) + √((Q : ℝ) / Fintype.card Pad)) ^ 2)
 
 def rareCost : ℝ := 7 / (108 * (2:ℝ)^4930)
 

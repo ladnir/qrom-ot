@@ -1,7 +1,7 @@
 import QromOT.Regev.Gaussian.Read
 import QromOT.Regev.Universal
 import CslibFrontier.Crypto.Computational.LWE.QuantumWord
-import CslibFrontier.Crypto.Computational.ProductHybrid
+import CslibFrontier.Probability.Product
 
 /-! # Matching one growing Regev row to CSLib's decision-LWE experiment -/
 

@@ -12,7 +12,7 @@ open Cslib.Crypto.Protocols.UC.ProgrammableRO (Position)
 open Cslib.Crypto.Protocols.UC.Quantum.ProgrammableRO (held)
 open QromOT.BatchOTq AuthenticatedLayout AuthenticatedAbsorb AuthenticatedReceiver
 open AuthReceiverReplayCaller CertifiedSimComposition CertifiedSimBudget
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 variable {P : Params} {Sid AQ AR : Type} [Session Sid] [DecidableEq Sid] {LA : ℕ → AQ → Type}
 
@@ -59,13 +59,12 @@ theorem joint_ideal_cost (sid : Sid) (C : Finset (Fin 2)) (A : IdealAdv P sid AQ
         (outside (held sid 2) Position.party C) Z k z) b := by
     apply port_sim hZ
     rintro (op | ⟨(j | i) | r, e⟩) <;> exact IsCostBounded.query _
-  apply QMachine.isCostBounded_host_link_of_pot M (Z.Reg k) (fun _ => 0) 0
-    (fun _ => le_rfl) _ hz
+  apply QMachine.isCostBounded_host_link_of_potential M (Z.Reg k) (fun _ => 0) 0
+    (fun _ _ => le_rfl) _ hz
   intro q s
   simp only [Nat.add_zero]
   suffices h : IsCostBounded (portCost (frontPrice (P := P) c)) ((M.handle q).run s) (envPrice c a q) by
-    simpa only [Nat.zero_add] using (IsCostBoundedPot.of_isCostBounded (m := 0)
-      (Φ := fun _ => 0) h (fun _ => le_rfl))
+    exact IsCostBoundedWithPotential.zero_iff.mpr h
   rcases q with (p | i) | g
   · unfold M outer
     rw [QMachine.gLiftAdversary_handle_party]
@@ -139,10 +138,9 @@ theorem setup_program_cost (sid : Sid) (C : Finset (Fin 2))
     IsCostBounded (portCost (globalPrice (P := P) c))
       (setupProgram (AuthenticatedForward.protocol (P := P) sid) A C Z k z) b := by
   change IsCostBounded _ (((idealFront sid C k).host _).link (joint A C Z k z)) b
-  exact (QMachine.isCostBounded_host_link_of_pot (idealFront sid C k) ((joint A C Z).Reg k)
-    (fun _ => 0) 0 (fun _ => le_rfl) (fun q s => by
-      simpa only [Nat.zero_add, Nat.add_zero] using
-        (IsCostBoundedPot.of_isCostBounded (m := 0) (front_ideal_cost sid C k c q s) (fun _ => le_rfl)))
+  exact (QMachine.isCostBounded_host_link_of_potential (idealFront sid C k) ((joint A C Z).Reg k)
+    (fun _ => 0) 0 (fun _ _ => le_rfl) (fun q s => by
+      exact IsCostBoundedWithPotential.zero_iff.mpr (front_ideal_cost sid C k c q s))
     (joint_ideal_cost sid C A Z k z c a hA hZ)).mono (by omega)
 /-- The complete program seen by the native setup obeys the environment's
 pathwise budget after accounting for each adversary activation's private

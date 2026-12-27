@@ -1,7 +1,7 @@
 module
 
 public import QromOT.Grouped.Score
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.TableOracle
+public import QromOT.Security.OracleSimulation.HandlerPair
 
 /-!
 # Quantum freshness for any two branches of a group
@@ -16,7 +16,7 @@ The two branches need not share a ciphertext head.
 namespace QromOT.BatchOT.Grouped.Cells
 
 open Layout Cslib Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators
 
 variable {A K P X D : Type} {V : X → Type} (C : Cells A K P X V)
@@ -32,17 +32,17 @@ variable {A K P X D : Type} {V : X → Type} (C : Cells A K P X V)
 /-- Bound the smaller score for any two distinct branches. An incomplete
 execution can be assigned any default packet and only increases the bound. -/
 theorem pair_quantum {s : Score A K V} {ε : ℝ} (hs : C.Fresh s ε)
-    (hM : M.HandlerTableLocal Rest e μ cost)
+    (hM : HandlerTableLocal M Rest e μ cost)
     {Z : ProbOracleComp (QPorts WZ LE Rp) β} {Q : ℕ}
     (hZ : OracleComp.IsCostBounded (portCost cost) Z Q) (ρ : DeviceState (Wires.card WZ) Ref Unit)
     (p : β → Packet K D) {a b : A} (hab : a ≠ b) :
     ∑ x, (M.runState Z ρ x).toReal *
       min (s (e x.2).1 (C.keys ℓ (e x.2).1 (p x.1)) a)
           (s (e x.2).1 (C.keys ℓ (e x.2).1 (p x.1)) b) ≤
-      freshLoss Q * (√ε + √((Q : ℝ) / Fintype.card P)) ^ 2 := by
+      pairLoss Q * (√ε + √((Q : ℝ) / Fintype.card P)) ^ 2 := by
   have : Nonempty P := ⟨0⟩
   let adm (z w : X) := ∃ r : Location A K D, z = C.addr ℓ r.p r.a ∧ w = C.addr ℓ r.p r.b
-  refine QMachine.runState_score_le_of_outerCell hM hZ ρ
+  refine runState_score_le_of_outerCell hM hZ ρ
     (fun y => (C.addr ℓ (p y) a, C.addr ℓ (p y) b))
     (fun y T => min (s T (C.keys ℓ T (p y)) a) (s T (C.keys ℓ T (p y)) b))
     adm (C.next ℓ) (C.pairScore ℓ s) ε (Fintype.card P)

@@ -11,7 +11,7 @@ open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Qua
 open Cslib.Crypto.Protocols.UC.GlobalPort (Stamped)
 open Cslib.Crypto.Protocols.UC.ProgrammableRO (Position Writes)
 open QromOT.BatchOTq AuthenticatedLayout AuthReceiverReplay
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 variable {P : Params} {Sid J W : Type} [Session Sid] [DecidableEq Sid] {L R : J → Type}
 
@@ -83,20 +83,6 @@ theorem handle_length (t : Sid) (q)
       rw [he]
       exact Nat.le_add_left _ _
 
-/-- The supported outputs of any potential-bounded program satisfy its
-potential bound, independently of whether all syntactic replies are realizable. -/
-theorem potential_support {ι α : Type} {S : ι → Type} {cost : ι → ℕ} {Φ : α → ℕ}
-    {p : OracleComp S α} {n : ℕ} (h : IsCostBoundedPot cost Φ p n)
-    {x : α} (hx : x ∈ OracleComp.support p) : Φ x ≤ n := by
-  induction h with
-  | pure a n h =>
-    have he : x = a := by simpa using hx
-    exact he.symm ▸ h
-  | liftBind q cont n hc ih =>
-    rw [OracleComp.mem_supportWith_bind_iff] at hx
-    obtain ⟨z,_,hz⟩ := hx
-    exact (ih z hz).trans (Nat.le_add_right _ _)
-
 /-- Every possible execution prefix with a write-entry allowance bounds
 the exact replay dictionary size by initial length plus that allowance. -/
 theorem runFrom_length {α : Type} (t : Sid)
@@ -105,15 +91,15 @@ theorem runFrom_length {α : Type} (t : Sid)
     (d : Cache P Sid) (x : α × Cache P Sid)
     (hx : x ∈ OracleComp.support (((machine (L := L) (R := R) t).host W).runFrom Y d)) :
     x.2.length ≤ d.length + Qw := by
-  have hs := QMachine.isCostBoundedPot_host_runFrom (machine (L := L) (R := R) t) W
+  have hs := QMachine.isCostBoundedWithPotential_host_runFrom (machine (L := L) (R := R) t) W
     (cI := fun _ => 0) List.length
     (fun q s => by
       have hz : IsCostBounded (portCost (fun _ => 0)) ((((machine (L := L) (R := R) t).handle q).run s)) 0 :=
         IsCostBounded.of_forall_cost_eq_zero (fun x => by rcases x with _ | _ | _ <;> rfl) _
-      have h := IsCostBoundedPot.of_isCostBounded_support (m := entries (P := P) q + s.length) hz
+      have h := IsCostBoundedWithPotential.of_isCostBounded_support (m := entries (P := P) q + s.length) hz
         (fun a ha => handle_length t q s a ha)
       simpa only [Nat.add_zero] using h) hq d
   rw [Nat.add_comm]
-  exact potential_support hs hx
+  exact hs.potential_le_of_mem_support hx
 
 end QromOT.BatchOT.Global.CertifiedReplay

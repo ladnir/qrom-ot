@@ -1,6 +1,6 @@
 import QromOT.Security.FiatShamir.Key.Trial
 import QromOT.Concrete.FiatShamirInstances
-import CslibFrontier.Crypto.Protocols.UC.Quantum.PortBudget
+import QromOT.Efficiency.Cost.WireBudget
 
 /-! # The native four-round sender case for the two benchmark profiles -/
 noncomputable section

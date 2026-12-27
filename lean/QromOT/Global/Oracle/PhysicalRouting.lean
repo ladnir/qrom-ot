@@ -1,6 +1,6 @@
 import QromOT.Global.Oracle.FourPortQuery
 import QromOT.Global.Oracle.NativeSequence
-import CslibFrontier.Crypto.Protocols.UC.Quantum.ExtractableOracle
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QueryHybrid
 
 /-! # Physical wiring of the atomic four-port query -/
 noncomputable section
@@ -183,9 +183,41 @@ def lend : (h : HashPort) → FS.lend P (h.command P) ↪ Wires P a b
 def routing (L : Layout P Sid a b) (s : Sid) (foreign : Word a → Word b) : Routing P (Wires P a b) :=
   ⟨lend, switchGate L s, switchGate L s, ⟨a+b, publicEmbedding, xorGate (foreignAnswer L s foreign)⟩⟩
 
-open FreshPair Extraction Matrix
+open OracleHistory Matrix
 
 variable {Ref : Type} [Fintype Ref] [DecidableEq Ref]
+
+private theorem placed_involutive_coord {V : Type} [Quantum.Wires V] {k : ℕ}
+    (w : Fin k ↪ V) (f : (Fin k → Bool) → Fin k → Bool) (hf : Function.Involutive f)
+    (φ : EuclideanSpace ℂ (ClosedDev V Ref)) (x y : Fin (Quantum.Wires.card V) → Bool)
+    (r : Ref)
+    (on : y ∘ (w.trans Quantum.Wires.equiv.toEmbedding) =
+      f (x ∘ (w.trans Quantum.Wires.equiv.toEmbedding)))
+    (off : ∀ j, (¬∃ i, (w.trans Quantum.Wires.equiv.toEmbedding) i = j) → y j = x j) :
+    ((placedGate Ref w (Gate.ofInvolutive f hf)).toEuclideanLin φ).ofLp (x, r) =
+      φ.ofLp (y, r) := by
+  let e := w.trans Quantum.Wires.equiv.toEmbedding
+  have row (z : ClosedDev V Ref) :
+      placedGate Ref w (Gate.ofInvolutive f hf) (x, r) z = if z = (y, r) then 1 else 0 := by
+    obtain ⟨z, r'⟩ := z
+    rw [placedGate, kronecker_apply, place_apply, Gate.ofInvolutive, Gate.ofPerm_apply,
+      Function.Involutive.coe_toPerm, Matrix.one_apply]
+    by_cases h : (z, r') = (y, r)
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+      rw [ite_eq_left (fun j hj => (off j hj).symm), on, hf]
+      simp
+    · rw [ite_eq_right h]
+      split_ifs with hout hin hr
+      · exfalso
+        apply h
+        refine Prod.ext (funext fun j => ?_) hr.symm
+        by_cases hj : ∃ i, e i = j
+        · obtain ⟨i, rfl⟩ := hj
+          exact congrFun (on.trans ((congrArg f hin).trans (hf _))).symm i
+        · exact (hout j hj).symm.trans (off j hj).symm
+      all_goals simp
+  rw [Matrix.toLpLin_apply, WithLp.ofLp_toLp, mulVec, dotProduct]
+  simp only [row, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
 private theorem placed_involutive_apply (op : Unitary (Wires P a b))
     (f : Word op.arity → Word op.arity) (hf : Function.Involutive f)
@@ -195,26 +227,18 @@ private theorem placed_involutive_apply (op : Unitary (Wires P a b))
     (off : ∀ j, (¬∃ i, op.wires i = j) → y j = x j) :
     ((placedGate Ref op.wires op.gate).toEuclideanLin φ).ofLp (numberBasis x,r) =
       φ.ofLp (numberBasis y,r) := by
-  rw [placedGate_apply_of_perm Ref op.wires op.gate (hf.toPerm f) (by
-    rw [hop, Gate.ofInvolutive]
-    exact Gate.ofPerm_apply _)]
-  apply congrArg (fun z => φ.ofLp (z,r))
-  let e := op.wires.trans (Quantum.Wires.equiv (W := Wires P a b)).toEmbedding
-  change (splitEquiv e).symm (f (numberBasis x ∘ e),(splitEquiv e (numberBasis x)).2) = numberBasis y
-  have hcomp (u : Basis P a b) : numberBasis u ∘ e = u ∘ op.wires := by
-    funext i
-    change u (Quantum.Wires.equiv.symm (Quantum.Wires.equiv (op.wires i))) = u (op.wires i)
-    simp
-  funext j
-  by_cases h : ∃ i, e i = j
-  · obtain ⟨i,rfl⟩ := h
-    rw [splitEquiv_symm_apply_wire, hcomp, ← on]
-    exact (congrFun (hcomp y) i).symm
-  · rw [splitEquiv_symm_apply_of_not _ _ _ _ h, splitEquiv_apply_snd]
-    symm
+  rw [hop]
+  apply placed_involutive_coord op.wires f hf φ (numberBasis x) (numberBasis y) r
+  · have hcomp (u : Basis P a b) :
+        numberBasis u ∘ (op.wires.trans Quantum.Wires.equiv.toEmbedding) = u ∘ op.wires := by
+      funext i
+      change u (Quantum.Wires.equiv.symm (Quantum.Wires.equiv (op.wires i))) = u (op.wires i)
+      simp
+    rw [hcomp, hcomp, on]
+  · intro j hj
     apply off
     rintro ⟨i, hi⟩
-    apply h
+    apply hj
     refine ⟨i, ?_⟩
     change Quantum.Wires.equiv (op.wires i) = j
     rw [hi, Equiv.apply_symm_apply]

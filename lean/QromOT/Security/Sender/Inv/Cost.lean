@@ -63,19 +63,19 @@ variable [Nonempty P.Table] [Nonempty P.OutSeed] (scfg : SimConfig P) (kn : Knob
 `hc read ≤ 1`. -/
 theorem coreHandle_pot (hc : HashQ P → ℕ) (hext : ∀ t, hc (.extract t) = 0)
     (hread : ∀ p, hc (.read p) ≤ 1) (q : RIdx P) (c : Core P) :
-    OracleComp.IsCostBoundedPot (portCost (LE := HashLend P) (WZ := Empty ⊕ RLend P q) hc)
+    OracleComp.IsCostBoundedWithPotential (portCost (LE := HashLend P) (WZ := Empty ⊕ RLend P q) hc)
       (fun x : RSpec P q × Core P => sPot x.2) ((coreHandle scfg kn q).run c)
       (hc .query * bindCost P q + sPot c) := by
   have hcost := coreHandle_cost scfg kn hc q c
   rcases coreHandle_cases scfg kn q c with ⟨hq, hcall⟩ | ⟨w, c₀, h, h₀, hph, hcall, he⟩ |
     ⟨w, c₀, h, f4, σ, h₀, hph, hσ, hcall, he⟩
   · rw [hcall] at hcost
-    refine (OracleComp.IsCostBoundedPot.of_isCostBounded_support hcost fun x hx =>
+    refine (OracleComp.IsCostBoundedWithPotential.of_isCostBounded_support hcost fun x hx =>
       (hq x hx).sPot_le).mono ?_
     simp only [callCost]
     omega
   · rw [hcall] at hcost
-    refine (OracleComp.IsCostBoundedPot.of_isCostBounded_support hcost fun x hx =>
+    refine (OracleComp.IsCostBoundedWithPotential.of_isCostBounded_support hcost fun x hx =>
       (coreHandle_step scfg kn q c x hx).sPot_le).mono ?_
     simp only [callCost, hext]
     omega
@@ -87,7 +87,7 @@ theorem coreHandle_pot (hc : HashQ P → ℕ) (hext : ∀ t, hc (.extract t) = 0
       rw [hx']
       simp [sPot, hp]
     have h1 : sPot c = 1 := by simp [sPot, hph, isPre]
-    refine (OracleComp.IsCostBoundedPot.of_isCostBounded_support hcost h0).mono ?_
+    refine (OracleComp.IsCostBoundedWithPotential.of_isCostBounded_support hcost h0).mono ?_
     simp only [callCost, h1]
     have := hread f4.1
     omega
@@ -105,7 +105,8 @@ theorem SFix_link_cost (hc : HashQ P → ℕ) (hext : ∀ t, hc (.extract t) = 0
       (portCost (LE := RLend P) (WZ := W) fun q => hc .query * bindCost P q) Y Q) :
     OracleComp.IsCostBounded (portCost (LE := HashLend P) (WZ := W ⊕ Empty) hc)
       (((SFix P keyS scfg kn cfg).host W).link Y) (Q + 1) :=
-  QMachine.isCostBounded_host_link_of_pot (SFix P keyS scfg kn cfg) W sPot 1 sPot_le_one
+  QMachine.isCostBounded_host_link_of_potential (SFix P keyS scfg kn cfg) W sPot 1
+    (fun s _ => sPot_le_one s)
     (fun q s => coreHandle_pot scfg kn hc hext hread q s) hY
 
 /-- **At most `Qb + 1` calls of `query` and `read` together**: for port costs with

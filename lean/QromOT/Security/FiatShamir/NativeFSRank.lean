@@ -1,7 +1,6 @@
 module
 
 public import QromOT.Security.FiatShamir.NativeFSCut
-import all CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.TableOracle
 import QromOT.Security.FiatShamir.NativeFSHelpers
 
 /-! # The private rank test after adaptive selection of a full response
@@ -11,7 +10,7 @@ after the caller fixes both the ciphertext packet and its tags.
 @[expose] public noncomputable section
 namespace QromOT.BatchOT.FS
 open QromOT.BatchOTq Cslib Cslib.Quantum Finset
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open CorruptSender CorruptSender.Proofs
 open scoped BigOperators Classical
 variable {P : Params}

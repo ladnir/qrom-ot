@@ -78,11 +78,11 @@ theorem exists_replayQuery {enc : A ↪ List Bool} {s : A → ℕ}
     (hr : ComputableInPolyTime (routeWords sid C target) (encProd enc encBits) routeEncoding)
     (he : ComputableInPolyTime (encodeWords (Sid := Sid) C)
       (encProd (encProd enc encBits) encBits) encBits) :
-    Nonempty (Quantum.CleanXor.Family (replayEncoding enc) (ReplayInputWidth P Sid)
+    Nonempty (CleanXor.Family (replayEncoding enc) (ReplayInputWidth P Sid)
       (ReplayOutputWidth P) (replayReply sid C target)) := by
   have hp : ComputableInPolyTime (fun p : ReplayParameters A => p.1.1)
       (replayEncoding enc) enc := (fst _ _).comp (fst _ _)
-  exact Quantum.CleanXor.exists_family_getD (ha.comp hp) (hb.comp hp)
+  exact CleanXor.exists_family_getD (ha.comp hp) (hb.comp hp)
     (polyTime_replayWord sid C target ha hb hr he)
 
 /-- Exact for every replay cache, independently of the program that produced it. -/

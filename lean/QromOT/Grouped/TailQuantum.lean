@@ -10,7 +10,7 @@ namespace QromOT.BatchOT.Grouped.Shape
 
 open QromOT.BatchOTq.Receiver.Rows
 open Cslib Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Finset
 
 variable {P : Params} (S : Shape P) (H : RowHiding P)
@@ -41,7 +41,7 @@ theorem best_cost (f : S.A → ℝ) (a : S.A) (ha : ∀ t, f t ≤ f a) :
 def tailLoss (Q : ℕ) (c : ℝ) : ℝ :=
   Fintype.card S.G * ((↑(Fintype.card S.A - 1) : ℝ) * c +
     (Fintype.card S.A : ℝ) * (↑(Fintype.card S.A - 1) : ℝ) / 2 *
-      (freshLoss Q * (√(H.τ^2 / (4*c)) + √((Q : ℝ) / Fintype.card P.Pad)) ^ 2))
+      (pairLoss Q * (√(H.τ^2 / (4*c)) + √((Q : ℝ) / Fintype.card P.Pad)) ^ 2))
 
 variable [∀ x, Nonempty (S.Value x)]
   {O ιE : Type} {LE : ιE → Type} {Rp : ιE → Type}
@@ -51,7 +51,7 @@ variable [∀ x, Nonempty (S.Value x)]
   [Fintype β] [Fintype M.State] {Ref : Type} [Fintype Ref] [DecidableEq Ref]
 
 theorem expected_tail_cost {c : ℝ} (hc : 0 < c)
-    (hM : M.HandlerTableLocal Rest e μ cost)
+    (hM : HandlerTableLocal M Rest e μ cost)
     {Z : ProbOracleComp (QPorts WZ LE Rp) β} {Q : ℕ}
     (hZ : OracleComp.IsCostBounded (portCost cost) Z Q) (ρ : DeviceState (Wires.card WZ) Ref Unit)
     (p : β → S.First) :

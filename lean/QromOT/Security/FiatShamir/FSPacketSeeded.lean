@@ -25,7 +25,7 @@ noncomputable section
 namespace QromOT.BatchOT.FS.KeyMemory
 open QromOT.BatchOTq Cslib Cslib.Quantum Cslib.Quantum.CompressedOracle CorruptSender
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum RoutedOracle
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair Cslib.Quantum.TableRegister
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory Cslib.Quantum.TableRegister
 open Cslib.Quantum.PurifiedOracle
 open OracleComp (IsCostBounded)
 open QromOT.PacketHash.Adaptive (reinit run_reinit_seeded)
@@ -117,7 +117,7 @@ theorem tablesWithPacket_init (draw : ProbComp P.BindTable) :
 /-- **The four tables are table-local in the packet table**, with one query or read
 per packet call and none for the other three domains. -/
 theorem tablesLocal :
-    (Oracles.tables P).HandlerTableLocal (Val := fun _ : P.Packet => BitVec P.wb)
+    HandlerTableLocal (Oracles.tables P) (Val := fun _ : P.Packet => BitVec P.wb)
       (OtherTables P) (packetSplit _ _ _) (otherLaw (P := P)) (packetCost (P := P)) where
   init := by
     have h := tablesWithPacket_init (P := P) (ProbComp.uniform P.BindTable)

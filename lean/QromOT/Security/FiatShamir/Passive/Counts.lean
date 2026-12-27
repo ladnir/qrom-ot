@@ -5,7 +5,7 @@ import QromOT.Security.FiatShamir.Receiver.Counts
 noncomputable section
 namespace QromOT.BatchOT.FS.PassiveExchange
 open QromOT.BatchOTq Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 open ReceiverExchange (innerPrice outerPrice lowerPrice wireCall Ports OuterRep RSpec4)
 variable {P : Params}
 
@@ -63,10 +63,9 @@ theorem linkPrice [Nonempty P.Seed] (main : Bool) {W α : Type}
     (h : IsCostBounded (portCost (outerPrice main)) Z n) :
     IsCostBounded (portCost (lowerPrice main))
       ((((adapter (P := P)).liftRight (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output))).host W).link Z) n := by
-  apply QMachine.isCostBounded_host_link_of_pot _ W (fun _ => 0) 0 (fun _ => le_rfl) _ h
+  apply QMachine.isCostBounded_host_link_of_potential _ W (fun _ => 0) 0 (fun _ _ => le_rfl) _ h
   intro q s
-  rw [Nat.add_comm (outerPrice main q) 0]
-  refine IsCostBoundedPot.of_isCostBounded (m := 0) ?_ (fun _ => le_rfl)
+  apply IsCostBoundedWithPotential.zero_iff.mpr
   rcases q with ⟨i,x⟩ | a | q
   · erw [QMachine.liftRight_handle_inl]
     exact (OracleComp.isCostBounded_map_iff _ _ _).2 (.query _)
@@ -84,6 +83,6 @@ theorem adaptedPrice [Nonempty P.Seed] {Q R : Type} {L : ℕ → Q → Type} (A 
   change IsCostBounded _ (((((A κ ∅).comp adapter).liftRight _ _).host W).link Z) n
   erw [QMachine.liftRight_comp (LP P) (partySpec 2 (BatchInput P) (OTOutput P.Output)) (A κ ∅) adapter,
     QMachine.host_comp_link,Machine.link_comp]
-  exact Sender.Case.isCostBounded_simulate_wireMap _ (linkPrice main _ h)
+  exact portCost_simulate_wireMap _ (linkPrice main _ h)
 
 end QromOT.BatchOT.FS.PassiveExchange

@@ -12,7 +12,7 @@ noncomputable section
 namespace QromOT.BatchOT.FS.KeyMemory
 open QromOT.BatchOTq Cslib Cslib.Quantum Cslib.Quantum.CompressedOracle CorruptSender
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum RoutedOracle
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 variable {P : Params}
 
 /-- The second of the four imported oracle domains is the packet hash. -/
@@ -47,21 +47,21 @@ private theorem eval_free {V β : Type} (w : Write P) (T : P.Table) (u : Finset 
 /-- A zero-packet-cost prefix can precede a continuation with terminal potential. -/
 private theorem free_then {ι α β : Type} {spec : ι → Type} {c : ι → ℕ}
     {p : OracleComp spec α} {f : α → OracleComp spec β} {Φ : β → ℕ} {n : ℕ}
-    (hp : IsCostBounded c p 0) (hf : ∀ a, IsCostBoundedPot c Φ (f a) n) :
-    IsCostBoundedPot c Φ (p >>= f) n :=
+    (hp : IsCostBounded c p 0) (hf : ∀ a, IsCostBoundedWithPotential c Φ (f a) n) :
+    IsCostBoundedWithPotential c Φ (p >>= f) n :=
   by
-    simpa using (IsCostBoundedPot.of_isCostBounded (Φ := fun _ => 0) (m := 0) hp (fun _ => le_rfl)).bind
+    simpa using (IsCostBoundedWithPotential.zero_iff.mpr hp).bind
       (m := n) (fun a => by simpa using hf a)
 
 private theorem tick_packet {V : Type} [Nonempty P.Table] (w : Write P) (b : Bool) (s : Memory P) :
-    IsCostBoundedPot (cost P V) (fun x => remaining x.2) (tickQ w b s) (remaining s) := by
+    IsCostBoundedWithPotential (cost P V) (fun x => remaining x.2) (tickQ w b s) (remaining s) := by
   obtain ⟨r,k,c,ph,fromR,fromS⟩ := s
   cases ph with
   | done => exact .pure _ _ le_rfl
   | start =>
     cases b with
     | false => exact .pure _ _ le_rfl
-    | true => exact .query_bind fun _ => .pure _ _ le_rfl
+    | true => exact .liftBind _ _ _ fun _ => .pure _ _ le_rfl
   | checking d =>
     cases fromS with
     | none => exact .pure _ _ le_rfl
@@ -73,11 +73,11 @@ private theorem tick_packet {V : Type} [Nonempty P.Table] (w : Write P) (b : Boo
         simp only [tickQ,tick,Option.isNone_some,Bool.false_eq_true,ite_false,atResponse,
           receiverOnQ,ProbOracleComp.simulate_bind,readBind,ProbOracleComp.simulate_query,core,
           bind_assoc]
-        apply IsCostBoundedPot.query_bind (n := 1)
+        refine IsCostBoundedWithPotential.liftBind _ _ 1 ?_
         intro h
-        apply IsCostBoundedPot.query_bind (n := 1)
+        refine IsCostBoundedWithPotential.liftBind _ _ 1 ?_
         intro ρ
-        apply IsCostBoundedPot.query_bind (n := 0)
+        refine IsCostBoundedWithPotential.liftBind _ _ 0 ?_
         intro h'
         apply free_then (eval_free _ _ _ _ _)
         intro lab
@@ -96,7 +96,7 @@ private theorem tick_packet {V : Type} [Nonempty P.Table] (w : Write P) (b : Boo
         cases out <;> exact .pure _ _ le_rfl
 
 theorem net_packet [Nonempty P.Table] (w : Write P) (q : Query P) (s : Memory P) :
-    IsCostBoundedPot (cost P (Empty ⊕ lend P q)) (fun x => remaining x.2)
+    IsCostBoundedWithPotential (cost P (Empty ⊕ lend P q)) (fun x => remaining x.2)
       (net w q s) (bindCost (.inr q) + remaining s) := by
   cases q with
   | read => exact .pure _ _ (by simp [bindCost])
@@ -112,17 +112,13 @@ theorem net_packet [Nonempty P.Table] (w : Write P) (q : Query P) (s : Memory P)
     · exact .pure _ _ (by simp [bindCost])
   | main =>
     simp only [net, core, bind_assoc, bindCost, zero_add]
-    exact .query_bind fun _ => .query_bind fun _ => .pure _ _ le_rfl
+    exact .liftBind _ _ _ fun _ => .liftBind _ _ _ fun _ => .pure _ _ le_rfl
   | bind =>
     rw [show bindCost (P := P) (.inr .bind) + remaining s = remaining s + 1 by simp [bindCost,Nat.add_comm]]
-    exact
-      (IsCostBoundedPot.query_bind (cost := cost P (Empty ⊕ lend P .bind))
-        (n := remaining s) (Φ := fun x : Option (Message P) × Memory P => remaining x.2)
-        (cont := fun _ => pure (none,s)) (fun _ => .pure _ _ le_rfl) :
-        IsCostBoundedPot _ _ (net w .bind s) (remaining s + 1))
+    exact .liftBind _ _ (remaining s) fun _ => .pure _ _ le_rfl
   | first | challenge =>
     simp only [bindCost,zero_add]
-    exact .query_bind fun _ => .pure _ _ le_rfl
+    exact .liftBind _ _ _ fun _ => .pure _ _ le_rfl
 
 theorem party_remaining (i : Fin 2) (x : BatchInput P) (s : Memory P) :
     remaining (partyCall i x s).2 = remaining s := by
@@ -142,14 +138,14 @@ theorem linked_packet_queries {W α : Type} (keyS : ProbComp P.KeyCoins) (ch : L
     (Y : ProbOracleComp (QPorts W (CutLend P) (CutReply P)) α) {q : ℕ}
     (hY : IsCostBounded (portCost bindCost) Y q) :
     IsCostBounded (cost P (W ⊕ Empty)) (((sampleMachine keyS ch).host W).link Y) (q + 2) := by
-  apply QMachine.isCostBounded_host_link_of_pot (sampleMachine keyS ch) W
+  apply QMachine.isCostBounded_host_link_of_potential (sampleMachine keyS ch) W
     (fun s => remaining s.2) 2 _ _ hY
-  · intro s
+  · intro s _
     cases h : s.2.phase <;> simp [remaining,h]
   · rintro p ⟨d,s⟩
-    apply IsCostBoundedPot.map
+    apply IsCostBoundedWithPotential.map
     rcases p with ⟨i,x⟩ | nq
-    · apply IsCostBoundedPot.pure
+    · apply IsCostBoundedWithPotential.pure
       simp only [bindCost,zero_add,party_remaining]
       exact le_rfl
     · exact net_packet (d.write ch) nq s

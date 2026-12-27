@@ -10,7 +10,7 @@ open Cslib.Crypto.Protocols.UC.ProgrammableRO (Position)
 open QromOT.BatchOTq Compact AuthenticatedLayout
 open AuthReceiverReplayCaller (Command LocalL LocalR LegacyL LegacyR ScopedCaller environment)
 open AuthReceiverReplay (Ports Scratch Cache)
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 open Programmable (Public PublicLend)
 open GlobalLayout (layout)
 
@@ -106,13 +106,11 @@ theorem environment_all (s : Sid) (A : AuthenticatedReceiver.RealAdv P s AQ AR L
     rintro (_ | _ | ⟨_ | ⟨_,_ | _⟩,_⟩) <;> simp [portCost, inputCalls, localCalls, AuthReceiverReplay.inputCost]
   unfold environment AuthReceiverReplayCaller.compile
   apply narrow_all
-  have hh := QMachine.isCostBounded_host_link_of_pot
+  have hh := QMachine.isCostBounded_host_link_of_potential
     (AuthReceiverReplay.machine (L := LocalL P k) (R := LocalR P) s) _
-    (c := inputCalls) (cI := fun _ => 1) (fun _ => 0) 0 (fun _ => le_rfl)
+    (c := inputCalls) (cI := fun _ => 1) (fun _ => 0) 0 (fun _ _ => le_rfl)
     (fun q d => by
-      simpa only [Nat.add_zero, Nat.zero_add] using
-        (IsCostBoundedPot.of_isCostBounded (m := 0) (Φ := fun _ => 0)
-          (replay_handle_cost s k q d) (fun _ => le_rfl))) h
+      exact IsCostBoundedWithPotential.zero_iff.mpr (replay_handle_cost s k q d)) h
   simpa only [Nat.add_zero] using hh
 
 /-- The exact parsed caller passed to the challenge controller by the dense test. -/

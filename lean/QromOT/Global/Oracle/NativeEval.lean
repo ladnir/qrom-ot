@@ -1,6 +1,6 @@
 import QromOT.Global.Oracle.NativeSequence
 import CslibFrontier.Computability.Circuit.Quantum.Oracle.Controller.Circuit
-import CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.Programs
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QueryHybrid
 
 /-! # Closed-device execution of the sequential native hash calls -/
 
@@ -8,7 +8,7 @@ noncomputable section
 namespace QromOT.BatchOT.Global.NativeEval
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open QromOT.BatchOTq FS NativeSequence
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair Matrix
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory Matrix
 open scoped Kronecker
 
 variable {P : Params} {W : Type}

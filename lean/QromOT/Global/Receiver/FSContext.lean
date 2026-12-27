@@ -136,16 +136,16 @@ def publicCost : ((Fin 2 × BatchInput P) ⊕ ClassicalQuery P) ⊕ Public → �
   | .inr _ => 1
   | .inl _ => 0
 
-open OracleComp (IsCostBoundedPot)
+open OracleComp (IsCostBoundedWithPotential)
 
 private theorem context_cost (initial : ProbComp (FS.State P))
     (i : ((Fin 2 × BatchInput P) ⊕ ClassicalQuery P) ⊕ Public) (s : FS.State P) :
-    IsCostBoundedPot (portCost (LE := ImportsL P a b)
+    IsCostBoundedWithPotential (portCost (LE := ImportsL P a b)
       (ReceiverShadow.publicCost (P := P) (K := P.Flight1))) (fun _ => 0)
         (((context (a := a) (b := b) initial).handle i).run s) (publicCost i) := by
   rcases i with (⟨i,x⟩ | q) | ⟨⟩
   · exact .pure _ 0 le_rfl
-  · change IsCostBoundedPot _ _ (network a b q s) 0
+  · change IsCostBoundedWithPotential _ _ (network a b q s) 0
     cases h : responseKeys s q.native with
     | none =>
       obtain ⟨out, he⟩ := baseNetwork_pure q s
@@ -165,8 +165,8 @@ theorem linked_public_cost {W α : Type} (initial : ProbComp (FS.State P))
     OracleComp.IsCostBounded (portCost (ReceiverShadow.publicCost (P := P) (K := P.Flight1)))
       (((context (a := a) (b := b) initial).host W).link Z) Q := by
   simpa only [Nat.add_zero] using
-    QMachine.isCostBounded_host_link_of_pot (context (a := a) (b := b) initial) W
-      (fun _ => 0) 0 (fun _ => le_rfl)
+    QMachine.isCostBounded_host_link_of_potential (context (a := a) (b := b) initial) W
+      (fun _ => 0) 0 (fun _ _ => le_rfl)
       (fun q s => by simpa only [Nat.add_zero] using context_cost (a := a) (b := b) initial q s) hQ
 
 /-- The context consumes the entire external schedule. After linking it,

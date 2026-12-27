@@ -2,7 +2,8 @@ module
 
 public import QromOT.Security.Passive.Outer
 public import QromOT.Security.Passive.World
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.InitLaw
+import CslibFrontier.Probability.StatisticalDistance.BindBad
+import CslibFrontier.Probability.PMF.Event
 public import QromOT.Algebra.Passive.Steps
 public import QromOT.Algebra.Label
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.QueryCoupling
@@ -575,14 +576,14 @@ theorem step1_le (hfmt : HonestFormat P) (Y : ProbOracleComp (QPorts WZ (RLend P
     |(((POuter P encS keyS H (PCfg.h0 P)).run Y ρ).toOuterMeasure S).toReal -
         (((POuter P encS keyS H (PCfg.h1 P)).run Y ρ).toOuterMeasure S).toReal| ≤
       ((drawAll P encS keyS H).eval.toOuterMeasure {d | DecBad H d}).toReal := by
-  refine (QMachine.abs_sub_run_withInit_map_le (POuter₀ P encS keyS H)
-    (drawAll P encS keyS H).eval (eagerOf H (PCfg.h0 P)) (eagerOf H (PCfg.h1 P))
-    (init₀ P encS keyS H (PCfg.h0 P)) (init₀ P encS keyS H (PCfg.h1 P))
-    (init₀_eval encS keyS H _) (init₀_eval encS keyS H _) Y ρ S).trans ?_
-  refine ENNReal.toReal_mono (Cslib.Probability.PMF.toOuterMeasure_ne_top _ _)
-    (MeasureTheory.measure_mono fun d hd => ?_)
-  by_contra h
-  exact hd (eagerOf_h0_h1 hfmt d h)
+  have hc := Cslib.Probability.CloseTo.map_of_bad (drawAll P encS keyS H).eval
+    {d | DecBad H d} (eagerOf H (PCfg.h0 P)) (eagerOf H (PCfg.h1 P))
+    (fun d _ hd => eagerOf_h0_h1 hfmt d hd)
+  rw [← init₀_eval encS keyS H _, ← init₀_eval encS keyS H _] at hc
+  rw [QMachine.run_eq_bind, QMachine.run_eq_bind]
+  refine Cslib.Probability.CloseTo.abs_toReal_sub_le ENNReal.toReal_nonneg ?_ S
+  rw [ENNReal.ofReal_toReal (Cslib.Probability.PMF.toOuterMeasure_ne_top _ _)]
+  exact hc.bind_left _
 
 variable (H) in
 /-- **Step 1 with its bound**: given `Pr[DecBad] ≤ ε` (P1: `ε = S.decFail`, from

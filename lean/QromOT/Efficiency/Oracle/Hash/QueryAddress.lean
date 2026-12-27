@@ -58,7 +58,7 @@ theorem addressQuery_encoding_length {w k : ℕ} (hw : w ≠ 0) (a b : ℕ)
 /-- A single pair of polynomials bounds the register width and gate count for all
 valid address, modulus, and seed widths. -/
 theorem addressQuery_bounds
-    (D : Quantum.CleanXor.Family queryEncoding queryInput queryOutput queryReply) :
+    (D : CleanXor.Family queryEncoding queryInput queryOutput queryReply) :
     ∃ p q : Polynomial ℕ, ∀ {w k : ℕ} (hw : w ≠ 0) (a b : ℕ)
       (c : Fin k → BinaryField w),
       let L := 4 * a + 2 * w + 2 * b + 6 + k * (2 * w + 1)

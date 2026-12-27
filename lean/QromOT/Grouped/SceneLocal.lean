@@ -1,6 +1,6 @@
 import QromOT.Grouped.Scene
 import CslibFrontier.Computability.QueryComplexity.Quantum.PurifiedOracle.LocalQuery
-import CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.TableOracle
+import CslibFrontier.Crypto.Protocols.UC.Quantum.OracleHistory.AdaptivePair
 
 /-! # Counting evaluations of one slice in a compiled transcript -/
 
@@ -14,7 +14,7 @@ set_option maxHeartbeats 900000
 variable {P : Params} {S : Shape P}
 
 open Cslib.Quantum.PurifiedOracle Cslib.Quantum.TableRegister
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open PadSwap (Word)
 
 variable {Sid W X α β J : Type} [DecidableEq Sid] (E : S.Encoding Sid) (sid : Sid)
@@ -73,9 +73,9 @@ theorem local_compile (route : E.Route W X α β) (finish : α → β)
       | inr z => exact .pure z
     · change 1 ≤ Q at hle
       refine .mono (Nat.sub_add_cancel hle).le ?_
-      refine .query e (fun H => xorGate (E.answerAt sid (F H x)
-        (g.answer E.answer E.address.dec))) _
-        (isLocalKraus_placedGate Ref e (local_eval E sid pick F agree x g)) _ (ih () x g (hcont ()))
+      refine .queryGate e (fun H => xorGate (E.answerAt sid (F H x)
+        (g.answer E.answer E.address.dec)))
+        (local_eval E sid pick F agree x g) (ih () x g (hcont ()))
     · exact ih _ x _ (hcont _)
 
 end QromOT.BatchOT.Grouped.Shape.Encoding

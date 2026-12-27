@@ -12,7 +12,7 @@ import QromOT.Grouped.Certified.Seeded.Compile
 noncomputable section
 namespace QromOT.BatchOT.Grouped.Lattice.Certified.Seeded
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Cslib.Quantum.PurifiedOracle
 open QromOT.BatchOTq QromOT.BatchOT.Grouped.Shape QromOT.BatchOT.Grouped.Shape.Encoding
 open scoped Classical
@@ -82,10 +82,10 @@ theorem compile_reads (hW : Pointwise Wt) (step : (i : _) → X → S.Code (CR S
         fun r hr => (ih r.1 r.2 g (hcont _)).mono (by omega))
     · change 1 ≤ Q at hle
       refine .mono (by omega : Q - 1 + pot x + 1 ≤ Q + pot x) ?_
-      refine .query e (fun H => xorGate (E.answerAt sid (Wt H)
-        (g.answer E.answer E.address.dec))) _
-        (isLocalKraus_placedGate Ref e (local_eval E sid some (fun H (_ : X) => Wt H)
-          (fun _ a H H' h => hW H H' a (h a rfl)) x g)) _ (ih () x g (hcont ()))
+      refine .queryGate e (fun H => xorGate (E.answerAt sid (Wt H)
+        (g.answer E.answer E.address.dec)))
+        (local_eval E sid some (fun H (_ : X) => Wt H)
+          (fun _ a H H' h => hW H H' a (h a rfl)) x g) (ih () x g (hcont ()))
     · exact ih _ x _ (hcont _)
 
 end QromOT.BatchOT.Grouped.Lattice.Certified.Seeded

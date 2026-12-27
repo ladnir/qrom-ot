@@ -1,4 +1,3 @@
-import CslibFrontier.Crypto.Protocols.UC.Quantum.Potential
 import QromOT.Global.Authenticated.AbsorbScope
 import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.ImportedCalls
 
@@ -10,7 +9,7 @@ namespace QromOT.BatchOT.Global.CertifiedSimComposition
 
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open Cslib.Crypto.Protocols.UC.GlobalPort
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded)
 
 section Weighted
 
@@ -38,11 +37,11 @@ theorem comp_handle_cost (A : QMachine OA LJ J LE E) (B : QMachine OB LI I LJ J)
     · change IsCostBounded _ (((B.below OA _).handle (.inr ⟨j,f⟩)).run t) _
       rw [QMachine.below_handle_inr]
       exact portCost_simulate_wireMap _ (hB j t)
-  have hr := Machine.isCostBoundedPot_runFrom M (fun _ => rfl) (fun _ => 0)
-    (fun j t => by
-      simpa only [Nat.add_zero, Nat.zero_add] using
-        (IsCostBoundedPot.of_isCostBounded (m := 0) (hb j t) (fun _ => le_rfl))) hA s.2
-  simpa only [Nat.add_zero, Nat.zero_add] using hr.toIsCostBounded
+  refine hA.run_interpret (handler := M.handler) (fun j t => ?_) s.2
+  rcases j with k | j
+  · exact (IsCostBounded.query (spec := probOracleSpec (QPorts ((OA ⊕ OB) ⊕ LE q) LI I))
+      (cost := portCost c) (.inl k)).bind (m := 0) (fun _ => .pure _ _)
+  · exact hb j t
 
 end Weighted
 

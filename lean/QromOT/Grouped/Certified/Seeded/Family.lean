@@ -87,7 +87,7 @@ theorem Replaces.congr {H : D → Tab} {F G : Tab → PMF α} (h : Replaces H F)
     Replaces H G := by
   rwa [show G = F from funext fun T => (e T).symm]
 
-open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.FreshPair in
+open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.OracleHistory in
 /-- **A table-local closed program is replaced exactly** by a family fooling functions of twice
 its number of table queries and reads, from every initial state entangled with a reference. The
 caller is quantum: its table queries act coherently on its own wires. -/

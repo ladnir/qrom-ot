@@ -8,7 +8,7 @@ public import QromOT.Grouped.Quantum
 namespace QromOT.BatchOT.Grouped.Cells
 
 open Layout Cslib Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators
 
 variable {A K P X D : Type} {V : X → Type} (C : Cells A K P X V)
@@ -33,7 +33,7 @@ theorem discarded_quantum (s : Score A K V)
     (hside : ∀ T a p (v : V (C.f a p)), s (Function.update T (C.f a p) v) = s T)
     {τ c : ℝ} (hc : 0 < c)
     (hme : ∀ T k a, (𝔼 v : K, s T (Function.update k a v) a ^ 2) ≤ τ^2)
-    (hM : M.HandlerTableLocal Rest e μ cost)
+    (hM : HandlerTableLocal M Rest e μ cost)
     {Z : ProbOracleComp (QPorts WZ LE Rp) β} {Q : ℕ}
     (hZ : OracleComp.IsCostBounded (portCost cost) Z Q) (ρ : DeviceState (Wires.card WZ) Ref Unit)
     (p : β → Packet K D) :
@@ -44,7 +44,7 @@ theorem discarded_quantum (s : Score A K V)
           s (e x.2).1 (C.keys ℓ (e x.2).1 (p x.1)) a) ≤
       (↑(Fintype.card A - 1) : ℝ) * c +
         (Fintype.card A : ℝ) * (↑(Fintype.card A - 1) : ℝ) / 2 *
-          (freshLoss Q * (√(τ^2 / (4*c)) + √((Q : ℝ) / Fintype.card P)) ^ 2) := by
+          (pairLoss Q * (√(τ^2 / (4*c)) + √((Q : ℝ) / Fintype.card P)) ^ 2) := by
   have hm (q : Packet K D) (T : Table V) :
       ∃ a, ∀ b, s T (C.keys ℓ T q) b ≤ s T (C.keys ℓ T q) a := by
     obtain ⟨a, -, ha⟩ := Finset.exists_max_image Finset.univ

@@ -5,7 +5,7 @@ public import QromOT.Security.Sender.Bridge.E1
 /-!
 # E2 at the sender's packet-hash interface (steps 5 and 8)
 
-Stream 1's E2 (`succProbability_bad_le`) below a closed outer machine `M` that calls the packet
+The upstream E2 (`prob_extractRO_lateDisagree_le`) below a closed outer machine `M` that calls the packet
 hash: in the blind composite with the extractable oracle, the oracle's bookkeeping ends with `bad`
 raised with probability at most `ε₂ = extractErr₂ P.wb q r`, where `q` bounds the packet-hash
 queries and reads of `(M.host WZ).link Z` and `r` its reads.
@@ -62,7 +62,10 @@ theorem succProbability_hashBook_bad_le (M : QMachine OA (HashLend P) (HashSpec 
     (map_bind _ _ _).symm
   rw [hY, OracleComp.isCostBounded_map_iff] at hq hr
   rw [Receiver.Rows.runState_comp, PMF.map_comp, runState_hashOfBlind]
-  exact succProbability_bad_le (decode P.Packet) _ (isCostBounded_liftHash_cost _ hq)
-    (isCostBounded_liftHash_readCost _ hr) _
+  rw [← NNReal.coe_le_coe, Game.coe_succProbability, coe_extractErr₂]
+  erw [bad_eq_lateDisagree]
+  refine (prob_extractRO_lateDisagree_le (decode P.Packet) _ (isCostBounded_liftHash_cost _ hq)
+    (isCostBounded_liftHash_readCost _ hr) _).trans_eq ?_
+  ring
 
 end QromOT.BatchOTq.Sender.Bridge

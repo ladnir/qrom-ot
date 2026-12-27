@@ -15,7 +15,7 @@ open Finset
 open scoped BigOperators Classical
 open QromOT.BatchOTq Cslib Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 
 variable {P : Params}
 
@@ -75,7 +75,7 @@ theorem bindLocal (P : Params) :
 /-- The stopped machine uses one binding query on a live explicit binding port.
 All other ports, including the call that selects the packet, cost zero. -/
 theorem cutLocal (st₀ : State P) (K : Option P.Flight1) :
-    (cutMachine st₀ K).HandlerTableLocal (Val := fun _ : P.Packet => BitVec P.wb)
+    HandlerTableLocal (cutMachine st₀ K) (Val := fun _ : P.Packet => BitVec P.wb)
       (CutRest P) (Equiv.refl _) (PMF.pure (.inl st₀)) bindCost where
   init := by
     simp [cutMachine, ProbComp.eval_uniform]
@@ -134,7 +134,7 @@ theorem cutProgramLocal {W β Ref : Type} [Wires W] [Fintype Ref] [DecidableEq R
     {Z : ProbOracleComp (QPorts W (CutLend P) (CutReply P)) β} {q : ℕ}
     (cost : OracleComp.IsCostBounded (portCost bindCost) Z q) :
     TableLocal (Val := fun _ : P.Packet => BitVec P.wb) Ref q (cutProgram st K Z) := by
-  refine ((QMachine.gatesTableLocal_runFrom (cutLocal st K) cost (.inl st)).map
+  refine ((gatesTableLocal_runFrom (cutLocal st K) cost (.inl st)).map
     (fun x => selected x.2.2) (P' := fun b => ∃ a, ∀ T, b T = a) ?_).toTableLocal Ref fun _ hb => hb
   rintro b ⟨y, r', hb⟩
   exact ⟨selected r', fun T => congrArg (fun x : β × (cutMachine st K).State => selected x.2.2) (hb T)⟩

@@ -17,7 +17,7 @@ namespace QromOT.BatchOT.Grouped.Shape
 
 open QromOT.BatchOTq.Receiver.Rows QromOT.BatchOTq.Receiver.Rows.Score
 open Cslib Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators
 
 variable {P : Params} (S : Shape P) (H : RowHiding P)
@@ -73,7 +73,7 @@ variable [∀ x, Nonempty (S.Value x)]
 /-- Apply the pairwise bound to the actual first message in any table-local
 prefix, with no restriction on which keys the caller can reconstruct. -/
 theorem head_bound (i : S.G) {c : ℝ} (hc : 0 < c)
-    (hM : M.HandlerTableLocal Rest e μ cost)
+    (hM : HandlerTableLocal M Rest e μ cost)
     {Z : ProbOracleComp (QPorts WZ LE Rp) β} {Q : ℕ}
     (hZ : OracleComp.IsCostBounded (portCost cost) Z Q) (ρ : DeviceState (Wires.card WZ) Ref Unit)
     (p : β → S.First) :
@@ -85,7 +85,7 @@ theorem head_bound (i : S.G) {c : ℝ} (hc : 0 < c)
           S.rms H i (e x.2).1 (keys (e x.2).1 (p x.1) i) a) ≤
       (↑(Fintype.card S.A - 1) : ℝ) * c +
         (Fintype.card S.A : ℝ) * (↑(Fintype.card S.A - 1) : ℝ) / 2 *
-          (freshLoss Q * (√(H.τ^2 / (4*c)) + √((Q : ℝ) / Fintype.card P.Pad)) ^ 2) := by
+          (pairLoss Q * (√(H.τ^2 / (4*c)) + √((Q : ℝ) / Fintype.card P.Pad)) ^ 2) := by
   have : Nonempty S.A := ⟨S.bits.symm 0⟩
   exact (S.cells i).discarded_quantum S.layout (S.rms H i)
     (S.rms_le H i) (S.rms_side H i) hc (S.rms_mean H i) hM hZ ρ (fun y => p y i)

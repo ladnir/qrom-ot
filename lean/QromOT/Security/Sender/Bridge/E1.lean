@@ -6,7 +6,7 @@ public import QromOT.Security.Receiver.Rows.Cut
 /-!
 # E1 at the sender's packet-hash interface (steps 4 and 9)
 
-Stream 1's E1 (`advantage_forget_extractable_table_le`) below a closed outer machine `M` that
+Stream 1's E1 (`abs_extractRO_sub_tableHiddenRO_le`) below a closed outer machine `M` that
 calls the packet hash, in the event form of `SenderCase`: for every event `S` of the output, the
 blind composites with the extractable oracle and with the table oracle give `S` probabilities
 within `ε₁ = extractErr₁ P.wb q`, where `q` bounds the packet-hash queries and reads of
@@ -91,9 +91,11 @@ theorem abs_run_comp_extractable_table_le (M : QMachine OA (HashLend P) (HashSpe
       extractErr₁ P.wb q := by
   rw [QMachine.run_comp, QMachine.run_comp, run_hashOfBlind, run_hashOfBlind,
     toReal_toOuterMeasure_eq, toReal_toOuterMeasure_eq, ← run_map_eq,
-    ← run_map_eq, ← Game.coe_advantage, NNReal.coe_le_coe]
-  exact advantage_forget_extractable_table_le (decode P.Packet) _
-    ((OracleComp.isCostBounded_map_iff _ _ _).2 (isCostBounded_liftHash_cost _ hq)) _
+    ← run_map_eq, Game.coe_succProbability, Game.coe_succProbability, extractableHash, tableHash,
+    run_forget_extractable, run_forget_table, coe_extractErr₁]
+  refine (abs_extractRO_sub_tableHiddenRO_le (decode P.Packet) _
+    ((OracleComp.isCostBounded_map_iff _ _ _).2 (isCostBounded_liftHash_cost _ hq)) _).trans_eq ?_
+  ring
 
 /-- **E1 against `hashTable`** (step 4): below a closed outer machine `M` whose link with the
 program makes at most `q` packet-hash queries and reads, the blind composite with the extractable
