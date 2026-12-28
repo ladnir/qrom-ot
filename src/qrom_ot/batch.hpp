@@ -24,15 +24,15 @@ inline constexpr std::array<std::size_t, 6> flight_bytes{
 
 enum class Profile { reference, compact };
 inline constexpr std::array<std::size_t,6> compact_flight_bytes{
-    455117,52,34,188160,32,4130};
+    456976,52,34,188160,32,4130};
 
 inline constexpr unsigned fs_checks=3200;
 inline constexpr std::array<std::size_t,4> fs_flight_bytes{543504,221320,32,4130};
-inline constexpr std::array<std::size_t,4> compact_fs_flight_bytes{455117,188462,32,4130};
+inline constexpr std::array<std::size_t,4> compact_fs_flight_bytes{456976,188462,32,4130};
 
 inline constexpr unsigned fs256_checks = 4608;
 inline constexpr std::array<std::size_t,4> fs256_flight_bytes{955152,387816,64,8226};
-inline constexpr std::array<std::size_t,4> compact_fs256_flight_bytes{799821,330126,64,8226};
+inline constexpr std::array<std::size_t,4> compact_fs256_flight_bytes{803088,330126,64,8226};
 
 // One fresh, authenticated session per pair of objects. Supply just the packet
 // body to each method. A rejected packet or an out-of-order call ends the session.
@@ -115,4 +115,32 @@ private:
     std::unique_ptr<State> state_;
 };
 } // namespace four_way
+// One shared head per three raw bits. These are the 65/108-group
+// schedules. The decoder, like the compact four-way decoder, is variable-time.
+namespace eight_way {
+template<unsigned N> class Receiver {
+    static_assert(N == 128 || N == 256);
+public:
+    explicit Receiver(const Session&);
+    ~Receiver();
+    Packet start_fs();
+    Packet correct(Input, const std::array<Byte,N/8>&);
+    std::array<Block,N> finish(Input);
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
+
+template<unsigned N> class Sender {
+    static_assert(N == 128 || N == 256);
+public:
+    explicit Sender(const Session&);
+    ~Sender();
+    Packet respond(Input);
+    Packet deliver(Input, const std::array<std::array<Block,2>,N>&);
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
+} // namespace eight_way
 } // namespace qrom_ot::batch

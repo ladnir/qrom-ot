@@ -170,7 +170,7 @@ void malformed_committed(bool bad_field,Profile profile=Profile::reference) {
     if (bad_field) std::fill_n(p.begin()+34,compact ? 1052 : 2,0xff);
     else std::fill_n(p.begin()+34+(compact ? 1052 : 1124),compact ? 1104 : 1298,0xff);
     const std::size_t body_size=p.size()-498;
-    std::string prefix(compact ? "qrom-ot/batch169/v2" : "qrom-ot/batch169/v1");
+    std::string prefix(compact ? "qrom-ot/batch169/v3" : "qrom-ot/batch169/v1");
     prefix.push_back('\0');
     prefix.append(reinterpret_cast<const char*>(id.data()),id.size());
     prefix.append("bind",5);

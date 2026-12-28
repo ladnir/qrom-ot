@@ -96,6 +96,12 @@ void malformed(Profile p) {
     four_way::Receiver<128> r(sid,p);
     four_way::Sender<128> s(sid,p);
     auto first=start(r);
+    if (soft) {
+        four_way::Sender<128> malformed_sender(sid,p);
+        auto bad=first;
+        std::fill_n(bad.end()-144-5,5,0xff);
+        rejects([&]{malformed_sender.respond(bad);},"noncanonical compact key triple");
+    }
     first.pop_back();
     rejects([&]{s.respond(first);},"wrong key packet length");
 }
@@ -129,9 +135,9 @@ extern "C" int __wrap_RAND_priv_bytes_ex(OSSL_LIB_CTX* ctx,unsigned char* dst,st
 
 int main() {
     compact_boundary();
-    roundtrip<128>(Profile::compact,{258528,240030,32,4130});
+    roundtrip<128>(Profile::compact,{259584,240030,32,4130});
     roundtrip<128>(Profile::reference,{308736,277350,32,4130});
-    roundtrip<256>(Profile::compact,{430880,399102,64,8226});
+    roundtrip<256>(Profile::compact,{432640,399102,64,8226});
     roundtrip<256>(Profile::reference,{514560,461254,64,8226});
     malformed(Profile::reference);
     malformed(Profile::compact);

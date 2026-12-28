@@ -19,8 +19,10 @@ Label decode(const Residues&);
 Packed pack(const Bins&);
 bool is_canonical(const Packed&);
 Bins unpack(const Packed&);
-void write_key(std::span<std::uint8_t,2549>, const Key&);
-Key read_key(std::span<const std::uint8_t,2549>);
+// One little-endian 40-bit word per column of the three-polynomial key.
+inline constexpr std::size_t key_bytes = 5 * degree;
+void write_key(std::span<std::uint8_t,key_bytes>, const Key&);
+Key read_key(std::span<const std::uint8_t,key_bytes>);
 void write_offsets(std::span<std::uint8_t,1052>, const TailOffsets&);
 TailOffsets read_offsets(std::span<const std::uint8_t,1052>);
 Key keygen(const Matrix&, Secret&);

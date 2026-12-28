@@ -57,7 +57,7 @@ struct Oracle {
     const bool compact;
     const int q;
     Oracle(const Session& sid,bool small,unsigned raw,bool paired) : compact(small),q(small ? 9901 : 65437) {
-        const std::string domain=(paired ? "qrom-ot/four-" : "qrom-ot/batch")+std::to_string(raw)+(compact ? "/v2" : "/v1");
+        const std::string domain=(paired ? "qrom-ot/four-" : "qrom-ot/batch")+std::to_string(raw)+(compact ? "/v3" : "/v1");
         for (char c : domain) prefix.push_back(Byte(c));
         prefix.push_back(0);
         append(prefix,sid);
@@ -100,7 +100,7 @@ int sign(unsigned i,unsigned col) { return (i+col)%3 ? 1 : -1; }
 
 Packet first_flight(const Oracle& oracle, unsigned raw, bool paired) {
     Packet first;
-    first.reserve(raw*(oracle.compact ? 2693 : 3216));
+    first.reserve(raw*(oracle.compact ? 2704 : 3216));
     for (unsigned i=0; i<raw; ++i) {
         const unsigned b = paired ? i%4 : branch(i);
         auto ix = integer(i,2);
@@ -127,16 +127,12 @@ Packet first_flight(const Oracle& oracle, unsigned raw, bool paired) {
             }
         }
         if (oracle.compact) {
-            mpz_t z;
-            mpz_init(z);
-            for (unsigned k=digits.size();k--;) {
-                mpz_mul_ui(z,z,oracle.q);
-                mpz_add_ui(z,z,digits[k]);
+            for (unsigned j=0;j<512;++j) {
+                Word x=digits[1024+j];
+                x=x*oracle.q+digits[512+j];
+                x=x*oracle.q+digits[j];
+                for (unsigned b=0;b<5;++b) t.push_back(Byte(x>>(8*b)));
             }
-            t.resize(2549);
-            std::size_t count;
-            mpz_export(t.data(),&count,-1,1,0,0,z);
-            mpz_clear(z);
         }
         auto other=oracle.digest("H",{ix,t,own},72);
         for (std::size_t k=0; k<z.size(); ++k) other[k]^=z[k];
@@ -283,7 +279,7 @@ void exercise() {
     std::copy(name.begin(),name.end(),sid.begin());
     Oracle oracle(sid,Small,raw,paired);
     const auto first=first_flight(oracle,groups,paired);
-    require(first.size()==groups*(Small ? 2693 : 3216),"wrong first flight length");
+    require(first.size()==groups*(Small ? 2704 : 3216),"wrong first flight length");
 #ifndef QROM_OT_BATCH_BLAKE3
     // SHAKE-suite fixture: hashlib's SHA-256 of an independently generated Python/struct.pack transcript.
     constexpr std::array<Byte,32> expected{

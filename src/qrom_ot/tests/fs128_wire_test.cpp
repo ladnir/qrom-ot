@@ -1,4 +1,4 @@
-// SHA-256 of the four packets produced by ce0aee081a5b7832a31dd1d4d15adff45b1495ce.
+// SHA-256 of the four FS packets for reference v1 and compact v3.
 // Only this test executable wraps the two OpenSSL random-byte APIs used by batch OT.
 #include "../batch.hpp"
 
@@ -46,10 +46,10 @@ constexpr Digests reference_hashes = {
     "83aa15fe9d7f72578d2c8686055205cc91fada4fcd6a0fc7b9108ff1b1a6e5bf"
 };
 constexpr Digests compact_hashes = {
-    "f1fb84b67241cf3e3d0ad7fc60995674db9aa24cec0dde6b4f0dc31d2ef28f71",
-    "a3e1be8816d0b9696e11740ab02c026e5ab5a4762e239d84b4d25b77ac737ec9",
+    "afbba9e6ca3c1f4e3c6e523de55e8dbf394ba8993419e8f30abf51666d50b0b6",
+    "45eabb8a70f508142340958cae116ed63d46a701ebcfba8700394045011137cf",
     "b8175445209cf2d1b65c25d899f3e5d8091d53a3cfc7c0c66efd4a857c0450b6",
-    "1eabcd909c0ea5cf427c4f53e0f4c4ce11e665739287c2f0429e2b06a6da4e29"
+    "9b742d8c14509ad95b24be586db66dc77e5713b806d719d9b4d8c5c1eabfcc4a"
 };
 #else
 constexpr Digests reference_hashes = {
@@ -59,10 +59,10 @@ constexpr Digests reference_hashes = {
     "c4001060ee3f1b68bf1f3fe2f3de633d64106a6b58f3ed4b51ee05ffc8511694"
 };
 constexpr Digests compact_hashes = {
-    "c27c76d53fddc160bbe8848f79f4cd64ae6f326e7a38ca86ebff287d5830557a",
-    "815bd84b8d57728ecee4f6fbaa4534c6e9ba49a79c01fc717084f0105a8e0757",
+    "eb1813759fdf8e34c99800eea2e25978f82f1e17f6d4d4322d9981de36d169b2",
+    "61c907551db4ab64fff28ac626158e0a578a6dc5ddd250e1303fc5fa565f70f7",
     "b8175445209cf2d1b65c25d899f3e5d8091d53a3cfc7c0c66efd4a857c0450b6",
-    "2542757c25cfca19bc40e346efe24478ee00496b1691a708e3064e096f8a430b"
+    "e239c6c282639024baab4ce6b38d851d75c0dd5480270dc38fd68d179f59fc86"
 };
 #endif
 

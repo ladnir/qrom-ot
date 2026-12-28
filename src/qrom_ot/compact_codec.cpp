@@ -1,3 +1,4 @@
+#include "eight_rows.hpp"
 #include "compact_rows.hpp"
 #include <algorithm>
 #include <bit>
@@ -118,8 +119,35 @@ T read_q(std::span<const std::uint8_t,W> wire) {
 }
 }
 
-void write_key(std::span<std::uint8_t,2549> dst,const Key& key) {write_q<1536,2549>(dst,key);}
-Key read_key(std::span<const std::uint8_t,2549> src) {return read_q<1536,2549,Key>(src);}
+namespace {
+constexpr std::uint64_t q2 = std::uint64_t(q) * q;
+constexpr std::uint64_t q3 = q2 * q;
+static_assert(q3 <= (std::uint64_t{1} << 40) && std::tuple_size_v<Key> == 3);
+}
+
+void write_key(std::span<std::uint8_t,key_bytes> dst,const Key& key) {
+    for (std::size_t i=0;i<degree;++i) {
+        const unsigned a=key[0][i], b=key[1][i], c=key[2][i];
+        if (a>=q || b>=q || c>=q) throw std::invalid_argument("invalid compact key coefficient");
+        const std::uint64_t v=a+q*b+q2*c;
+        std::memcpy(dst.data()+5*i,&v,5);
+    }
+}
+Key read_key(std::span<const std::uint8_t,key_bytes> src) {
+    Key key;
+    for (std::size_t i=0;i<degree;++i) {
+        std::uint32_t low;
+        std::memcpy(&low,src.data()+5*i,4);
+        const auto v=low | (std::uint64_t(src[5*i+4])<<32);
+        if (v>=q3) throw std::invalid_argument("noncanonical compact key triple");
+        // Independent constant divisors let the two quotients execute in parallel.
+        const auto hi=v/q2, mid=v/q;
+        key[0][i]=v-q*mid;
+        key[1][i]=mid-q*hi;
+        key[2][i]=hi;
+    }
+    return key;
+}
 void write_offsets(std::span<std::uint8_t,1052> dst,const TailOffsets& x) {write_q<634,1052>(dst,x);}
 TailOffsets read_offsets(std::span<const std::uint8_t,1052> src) {return read_q<634,1052,TailOffsets>(src);}
 
@@ -167,3 +195,89 @@ Bins unpack(const Packed& wire) {
     return result;
 }
 }
+
+namespace qrom_ot::rows::eight {
+// Five radix-q digits fit in 72 bits. 307 words and a final LE16
+// occupy the same 2,765 bytes as one full-width radix conversion.
+using Wide=__uint128_t;
+constexpr std::uint64_t q2=std::uint64_t(q)*q, q4=q2*q2;
+constexpr Wide q5=Wide(q4)*q;
+static_assert(q5<(Wide(1)<<72) && 307*9+2==key_bytes);
+static_assert(sizeof(Key)==1536*sizeof(std::uint16_t));
+
+void write_key(std::span<Byte,key_bytes> out,const Key& key) {
+    std::array<std::uint16_t,1536> digits;
+    std::memcpy(digits.data(),key.data(),sizeof(key));
+    for (unsigned i=0;i<307;++i) {
+        const auto* p=digits.data()+5*i;
+        if (p[0]>=q || p[1]>=q || p[2]>=q || p[3]>=q || p[4]>=q)
+            throw std::invalid_argument("invalid eight-way key digit");
+        const unsigned lo=p[0]+q*p[1],hi=p[2]+q*p[3];
+        const Wide w=(lo+q2*hi)+Wide(q4)*p[4];
+        std::memcpy(out.data()+9*i,&w,9);
+    }
+    if (digits.back()>=q) throw std::invalid_argument("invalid eight-way key digit");
+    std::memcpy(out.data()+307*9,&digits.back(),2);
+}
+Key read_key(std::span<const Byte,key_bytes> in) {
+    std::array<std::uint16_t,1536> digits;
+    // The truncated reciprocal underestimates by < 2^-8 before
+    // flooring. At most one correction, with a 95-bit product.
+    constexpr Wide reciprocal=(Wide(1)<<80)/q4;
+    for (unsigned i=0;i<307;++i) {
+        Wide w=0;
+        std::memcpy(&w,in.data()+9*i,9);
+        if (w>=q5) throw std::invalid_argument("noncanonical eight-way shift");
+        const unsigned top=(w*reciprocal)>>80;
+        std::uint64_t rest=w-Wide(q4)*top;
+        const unsigned carry=rest>=q4;
+        rest-=q4*carry;
+        const unsigned lo=rest%q2,hi=rest/q2;
+        auto* p=digits.data()+5*i;
+        p[0]=lo%q; p[1]=lo/q;
+        p[2]=hi%q; p[3]=hi/q;
+        p[4]=top+carry;
+    }
+    std::memcpy(&digits.back(),in.data()+307*9,2);
+    if (digits.back()>=q) throw std::invalid_argument("noncanonical eight-way shift");
+    Key key;
+    std::memcpy(key.data(),digits.data(),sizeof(key));
+    return key;
+}
+
+// Each complete chunk fits in 80 bits. Splitting after five digits
+// leaves two native-size integers for the constant-divisor loops.
+constexpr std::uint64_t radix5=std::uint64_t(154)*154*154*154*154;
+constexpr Wide radix11=Wide(radix5)*radix5*154;
+Head pack_head(const HeadOffset& bins) {
+    Head out;
+    auto digit=[&](unsigned j){ return bins[j/512][j%512]; };
+    for (unsigned i=0;i<93;++i) {
+        std::uint64_t lo=0,hi=0;
+        for (unsigned j=5;j--;) lo=lo*154+digit(11*i+j);
+        for (unsigned j=11;j-->5;) hi=hi*154+digit(11*i+j);
+        const Wide word=lo+Wide(radix5)*hi;
+        std::memcpy(out.data()+10*i,&word,10);
+    }
+    out.back()=digit(1023);
+    return out;
+}
+HeadOffset unpack_head(const Head& head) {
+    HeadOffset bins;
+    auto set=[&](unsigned i,unsigned v){bins[i/512][i%512]=v;};
+    for (unsigned i=0;i<93;++i) {
+        Wide word=0;
+        std::memcpy(&word,head.data()+10*i,10);
+        if (word>=radix11) throw std::invalid_argument("noncanonical eight-way head");
+        std::uint64_t lo=word%radix5,hi=word/radix5;
+        for (unsigned j=0;j<5;++j) {
+            set(11*i+j,lo%154); lo/=154;
+            set(11*i+5+j,hi%154); hi/=154;
+        }
+        set(11*i+10,hi);
+    }
+    if (head.back()>=154) throw std::invalid_argument("noncanonical last head digit");
+    set(1023,head.back());
+    return bins;
+}
+} // namespace qrom_ot::rows::eight

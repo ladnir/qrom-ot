@@ -1,0 +1,12 @@
+Fri Dec 18 18:46:14 UTC 2026
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+Model name:                           13th Gen Intel(R) Core(TM) i7-13700H
+pq-crystals/kyber 3edd5af5991927164edd4aacebfcbee00b8064e7 (git archive, avx2)
+BLAKE3 df610ddc3b93841ffc59a87e3da659a15910eb46
+bash src/qrom_ot/build_aesop.sh /root/ot-aesop-3edd5af /root/qrom-four
+taskset -c 2 /root/qrom-four/aesop/bench_aesop
+3c3b5c5b27d880cc27cbac1cc253926f6ba3e396f190f8f819a0e8e56af348a1  /root/qrom-four/aesop/bench_aesop
+a7d3a5c6d9fb37601ce1d75c2b7c20d46b2c8ba5fcb56cda7226f03d87a22201  src/qrom_ot/bench_aesop.cpp
+f04f3112e7a7764dd5042e146f5fa53451b0babdd8563ecdfc71d1342e0b6f5d  src/qrom_ot/build_aesop.sh
+738d1a509a2354bb7d1c31815642c395a07d6dbedb8b9985804ca384368517d0  output/qrom-ot-aesop-i7-13700h.csv

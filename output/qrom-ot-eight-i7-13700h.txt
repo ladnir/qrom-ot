@@ -1,0 +1,46 @@
+Sun Dec 27 23:33:24 UTC 2026
+6.6.87.2-microsoft-standard-WSL2
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+Model name:                           13th Gen Intel(R) Core(TM) i7-13700H
+BLAKE3 df610ddc3b93841ffc59a87e3da659a15910eb46
+cmake -S src/qrom_ot -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQROM_OT_NATIVE=ON
+cmake --build build -j4
+ctest --test-dir build --output-on-failure -j1
+taskset -c 2 build/qrom_ot_bench compare-eight 60
+Single process, one trial at a time. Three warmups per setting, then 60 measured batches. Six balanced orderings.
+Timings include the four messages and receiver finish. Random application inputs, construction, destruction and correctness checks are outside timing. CPU times are elapsed wall times. Background Lean builds on the same host.
+b3840f608d89e4759f68665749b3a45503e6ff8e5f98506e0c84f03f0d75f045  /root/qrom-eight-fs/qrom_ot_bench
+3eae9c7f385236121de329dcf97fe12e35334f4e4a2d56243be1ad68545bd880  output/qrom-ot-eight-i7-13700h.csv
+c700bc48cb80cb73b97affe1bd8b8f5416a240593361fd23d85aa75bbf697d8f  src/qrom_ot/batch.cpp
+85f7fccc466f1212e1f58ef32500418fa480b6b5d44e8ee84127464d6e055a2b  src/qrom_ot/batch.hpp
+33ef38c4d8ffc331957926f38e7b7de156f3388a51aaacea9105d0c95faedf72  src/qrom_ot/bench.cpp
+6effec053dc934c177090149edcfdb45cb6820cc5a6582ae1f9eff5ea41a3846  src/qrom_ot/compact_bch.cpp
+7812ef263c0c580cc629aa245b329832bbfdbd142fc42c001c174a19bdaec36c  src/qrom_ot/compact_codec.cpp
+b68b3683b824720baf8bd93685359bf66aea57b581085c85de0b8450be991b56  src/qrom_ot/rows.cpp
+7433943672bcc16d138a2051ea6b2b8a19a8415d70759aef6c2bef1fa7d37646  src/qrom_ot/eight_rows.hpp
+71fd34c2f927e1ec6c7b8fd8a6353b7e70d96981f965aade38daef60e940dd1d  src/qrom_ot/sender_fft.cpp
+352e40692a23187c5312d7331b8b02f92b3eb6082b069618a6586cd8b0066eef  src/qrom_ot/sender_fft.hpp
+a48efc7bac048d392a8bf7f9f2449c39b038917b29efecbeaf8e618381a61abc  src/qrom_ot/batch_blake3.hpp
+b5e3d24cff68dcce315e831d5e965cca27f401a71ff4b2c8092d787ed097797a  src/qrom_ot/tests/eight_way_test.cpp
+
+The source hashes reflect the final SHAKE-only compile fix. Rebuilding after it reproduced the benchmark executable hash exactly.
+2da64b87093d9ed6a3e49b9933b3db01f35d08f1e8aa7ee00ef39e1b5fe5a588  src/qrom_ot/CMakeLists.txt
+94eebb9e3eeb86c11136e67e0c40d862f2deba153a8df8744e039f6d6a89f83f  src/qrom_ot/compact_rows.hpp
+d0e2c7c2218fe33c492f759e66fa1c9584dd4d61b148cdb15bb8e31d5222d451  src/qrom_ot/rows.hpp
+19a28a7b852d851aa65f68cc1b596af14f221db9dee61ad8b552c668bdc0d2eb  src/qrom_ot/sender_profile.hpp
+
+Git stores text as LF. The source hashes above are for the measured working tree.
+The following files have different SHA-256 hashes after Git newline normalization.
+1586c3ebd88e96811fb11f955a395bd2a4b693f78e67102bd10ba5947af0eb38  src/qrom_ot/batch.cpp
+58eab964a1f25fdd660e35ae538cb9fb8340852ffc56a9f9f52dcee50e42ebeb  src/qrom_ot/batch.hpp
+d6a8642c6f35db985da117d65523094a61c7e7b692c421f030c36e5d7f463592  src/qrom_ot/bench.cpp
+9d17999ecb947e3757e2d30e97477500ec156b07e2a2eeeaffca290343c3672c  src/qrom_ot/compact_bch.cpp
+492cb0ceda0cb4f2149e8cee95dcac05d912b1e3ddff338174c3cf83e45a090f  src/qrom_ot/compact_codec.cpp
+c1ffc7f596156a3ea3ea014490d188bc9f8952f28890045b3373ef262eec9029  src/qrom_ot/rows.cpp
+d207d95c10d4756662f13763b9cbe98a2ac2638232f0aeb7d29ac09ea6783736  src/qrom_ot/eight_rows.hpp
+7e8d9a2923c33200dd08bfe7b798fc662da59d8322db5d463b482b71aa5a16f0  src/qrom_ot/sender_fft.hpp
+d3d570ef3d3bdead6a5d0a4a9f1e482a93d4407449b6cf9bb367ff804fc402ae  src/qrom_ot/batch_blake3.hpp
+77df986fade85960053fefe4b76f6466d7ca64c3b10838da5e8e461144a4b60a  src/qrom_ot/tests/eight_way_test.cpp
+3feddbcf2928f9e6b1bcfdff5a01682a7199620a5224264273ab74b8b3f08b4e  src/qrom_ot/CMakeLists.txt
+a844fe36dc47461c016cab72f26a2ced3cfa6cce7ba2b16c822a455bc98f0206  src/qrom_ot/sender_profile.hpp

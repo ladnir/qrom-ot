@@ -1,3 +1,4 @@
+#include "eight_rows.hpp"
 #include "batch.hpp"
 #include "sender_profile.hpp"
 #ifdef QROM_OT_BATCH_BLAKE3
@@ -35,7 +36,7 @@ template<bool Soft> struct Wire {
     using Packed=std::conditional_t<Soft,rows::compact::Packed,rows::Packed>;
     using TailOffsets=std::conditional_t<Soft,rows::compact::TailOffsets,rows::TailOffsets>;
     static constexpr unsigned q=Soft ? rows::compact::q : rows::modulus;
-    static constexpr std::size_t key_bytes=Soft ? 2549 : sizeof(Key);
+    static constexpr std::size_t key_bytes=Soft ? rows::compact::key_bytes : sizeof(Key);
     static constexpr std::size_t first_row=key_bytes+2*sizeof(Address);
     static constexpr std::size_t offset_bytes=Soft ? 1052 : sizeof(TailOffsets);
 };
@@ -66,8 +67,8 @@ template<bool Soft, unsigned outputs, bool paired> struct PacketLayout : Wire<So
                   (Soft ? compact_flight_bytes : flight_bytes)[3]);
 };
 
-constexpr char reference_domain[] = "qrom-ot/batch169/v1", compact_domain[] = "qrom-ot/batch169/v2";
-constexpr char reference256_domain[] = "qrom-ot/batch297/v1", compact256_domain[] = "qrom-ot/batch297/v2";
+constexpr char reference_domain[] = "qrom-ot/batch169/v1", compact_domain[] = "qrom-ot/batch169/v3";
+constexpr char reference256_domain[] = "qrom-ot/batch297/v1", compact256_domain[] = "qrom-ot/batch297/v3";
 static_assert(sizeof(reference_domain) == sizeof(compact_domain) &&
               sizeof(reference_domain) == sizeof(reference256_domain) &&
               sizeof(reference_domain) == sizeof(compact256_domain));
@@ -76,8 +77,8 @@ template<unsigned outputs, bool paired = false> const char* domain(Profile profi
     if constexpr (paired) {
         static_assert(sizeof("qrom-ot/four-192/v1") == sizeof(reference_domain));
         if constexpr (outputs == 128)
-            return profile == Profile::compact ? "qrom-ot/four-192/v2" : "qrom-ot/four-192/v1";
-        return profile == Profile::compact ? "qrom-ot/four-320/v2" : "qrom-ot/four-320/v1";
+            return profile == Profile::compact ? "qrom-ot/four-192/v3" : "qrom-ot/four-192/v1";
+        return profile == Profile::compact ? "qrom-ot/four-320/v3" : "qrom-ot/four-320/v1";
     }
     if constexpr (outputs == 128) return profile == Profile::compact ? compact_domain : reference_domain;
     return profile == Profile::compact ? compact256_domain : reference256_domain;
@@ -165,9 +166,8 @@ public:
 
 // Append the prefix of accepted little-endian words that fits in dst.
 // If fewer than capacity words are returned, the whole block was consumed.
-template<bool Soft>
+template<bool Soft,unsigned q=Wire<Soft>::q>
 std::size_t accept_fields(Byte* dst, std::size_t capacity, Input block) {
-    constexpr unsigned q=Wire<Soft>::q;
     constexpr unsigned limit=(65536/q)*q;
     std::size_t n=0, pos=0;
     while (pos < block.size() && n < capacity) {
@@ -196,7 +196,7 @@ std::size_t accept_fields(Byte* dst, std::size_t capacity, Input block) {
 
 // Canonical rejection sampling, independently indexed XOF inputs so that
 // retrying after a rejected field element never reuses an input.
-template<bool Soft,class T>
+template<bool Soft,class T,unsigned prime=Wire<Soft>::q>
 T public_fields(Xof& hash, std::string_view domain, Input index = {}, Input address = {}) {
     T out;
     constexpr std::size_t count = sizeof(T) / sizeof(std::uint16_t);
@@ -211,12 +211,13 @@ T public_fields(Xof& hash, std::string_view domain, Input index = {}, Input addr
         // XOF outputs are prefix-consistent. On the last block, squeeze
         // only the part likely to be needed. If too many candidates are
         // rejected, resume at the same offset in that same full block.
-        std::size_t len = std::min(buf.size(), 2 * ((count-produced)*(Soft ? 111u : 100u)/100+16));
+        constexpr unsigned percent=prime==rows::eight::q ? 102 : (Soft ? 111 : 100);
+        std::size_t len = std::min(buf.size(), 2 * ((count-produced)*percent/100+16));
         hash(domain, {index,address,ctr}, std::span(buf).first(len));
-        produced += accept_fields<Soft>(dst+2*produced,count-produced,Input(buf).first(len));
+        produced += accept_fields<Soft,prime>(dst+2*produced,count-produced,Input(buf).first(len));
         if (produced < count && len < buf.size()) {
             hash(domain, {index,address,ctr}, buf);
-            produced += accept_fields<Soft>(dst+2*produced,count-produced,Input(buf).subspan(len));
+            produced += accept_fields<Soft,prime>(dst+2*produced,count-produced,Input(buf).subspan(len));
         }
     }
     return out;
@@ -267,7 +268,7 @@ void encode_key(Byte* dst, const Key& a, const Key& minus) {
         Key difference;
         for (unsigned k=0;k<3;++k) for (unsigned j=0;j<512;++j)
             difference[k][j]=(unsigned(a[k][j])+q-minus[k][j])%q;
-        rows::compact::write_key(std::span<Byte,2549>(dst,2549),difference);
+        rows::compact::write_key(std::span<Byte,rows::compact::key_bytes>(dst,rows::compact::key_bytes),difference);
         return;
     }
     for (unsigned k = 0; k < 3; ++k) for (unsigned j = 0; j < 512; ++j) {
@@ -277,7 +278,7 @@ void encode_key(Byte* dst, const Key& a, const Key& minus) {
 }
 template<bool Soft>
 Key parse_key(Input t) {
-    if constexpr (Soft) return rows::compact::read_key(t.first<2549>());
+    if constexpr (Soft) return rows::compact::read_key(t.first<rows::compact::key_bytes>());
     constexpr unsigned q=Wire<Soft>::q;
     Key k;
     std::size_t pos = 0;
@@ -427,24 +428,18 @@ std::uint64_t grid_mul(std::uint64_t a, unsigned t) {
 // the *polynomial* coefficients of beta*t^k. Evaluate eight inputs
 // at a time with the public-index subset tables used by bench_batch_maps.
 template<unsigned checks, std::size_t raw>
-std::vector<Label> check_labels(Xof& h, const Label& rho, const std::array<Label,raw>& labels) {
+std::vector<Label> check_labels(Xof& h, Input rho, const std::array<Label,raw>& labels) {
     std::array<Byte,8*checks> words;
     h("checks", {rho}, words);
     constexpr unsigned blocks = (raw+63)/64;
-    static_assert(blocks == 3 || blocks == 5);
+    static_assert(blocks >= 3 && blocks <= 6);
     std::array<std::array<std::uint64_t,blocks>,checks> masks;
     for (unsigned j=0;j<checks;++j) {
         auto b = le64(&words[8*j]);
         if (!b) b = 1;
         const auto t = j^(j>>1);
-        const auto bt = grid_mul(b,t);
-        const auto bt2 = grid_mul(bt,t);
-        if constexpr (blocks == 3) {
-            masks[j] = {b, bt, bt2};
-        } else {
-            const auto bt3 = grid_mul(bt2,t);
-            masks[j] = {b, bt, bt2, bt3, grid_mul(bt3,t)};
-        }
+        masks[j][0]=b;
+        for (unsigned k=1;k<blocks;++k) masks[j][k]=grid_mul(masks[j][k-1],t);
     }
     std::vector<Label> sums(checks);
     std::array<Label,256> table;
@@ -464,24 +459,49 @@ std::vector<Label> check_labels(Xof& h, const Label& rho, const std::array<Label
 }
 template<unsigned outputs, std::size_t raw>
 std::array<Label,outputs> out_labels(Input seed, const std::array<Label,raw>& labels) {
-    static_assert(raw > outputs && raw <= outputs + 64);
-    constexpr auto mask = UINT64_MAX >> (64 - (raw - outputs));
-    std::array<Label,outputs> out;
-    std::copy_n(labels.begin(),outputs,out.begin());
-    for (unsigned block=0; block<outputs/64; ++block) {
-        auto word = le64(seed.data()+8*block);
-        for (unsigned j=0;j<64;++j,word=times_x(word)) {
-            auto bits = word & mask;
-            while (bits) {
-                const unsigned k = std::countr_zero(bits);
-                out[64*block+j] = add(out[64*block+j], labels[outputs+k]);
-                bits &= bits-1;
+    static_assert(raw > outputs && raw <= outputs + 128);
+    if constexpr (raw > outputs + 64) {
+        // Eight-way: row j uses the low d bits of z X^j in GF(2^n).
+        // n=128: X^128+X^7+X^2+X+1, n=256: X^256+X^10+X^5+X^2+1.
+        static_assert(outputs==128 || outputs==256);
+        constexpr std::uint64_t reduction=outputs==128 ? 0x87 : 0x425;
+        std::array<std::uint64_t,outputs/64> z;
+        for (unsigned k=0;k<z.size();++k) z[k]=le64(seed.data()+8*k);
+        std::array<Label,outputs> out;
+        for (unsigned j=0;j<outputs;++j) {
+            out[j]=labels[j];
+            for (unsigned k=0;k<2;++k) {
+                auto bits=z[k];
+                if (k) bits &= UINT64_MAX >> (128-(raw-outputs));
+                while (bits) {
+                    out[j]=add(out[j],labels[outputs+64*k+std::countr_zero(bits)]);
+                    bits&=bits-1;
+                }
+            }
+            const auto carry=z.back()>>63;
+            for (unsigned k=z.size()-1;k>0;--k) z[k]=(z[k]<<1)|(z[k-1]>>63);
+            z[0]=(z[0]<<1)^((0-carry)&reduction);
+        }
+        return out;
+    } else {
+        constexpr auto mask = UINT64_MAX >> (64 - (raw - outputs));
+        std::array<Label,outputs> out;
+        std::copy_n(labels.begin(),outputs,out.begin());
+        for (unsigned block=0; block<outputs/64; ++block) {
+            auto word = le64(seed.data()+8*block);
+            for (unsigned j=0;j<64;++j,word=times_x(word)) {
+                auto bits = word & mask;
+                while (bits) {
+                    const unsigned k = std::countr_zero(bits);
+                    out[64*block+j] = add(out[64*block+j], labels[outputs+k]);
+                    bits &= bits-1;
+                }
             }
         }
+        return out;
     }
-    return out;
 }
-Label tweak(Xof& h, const Label& rho) {
+Label tweak(Xof& h, Input rho) {
     Label g;
     h("tweak", {rho}, g);
     g[0] &= 0xfe;
@@ -604,6 +624,76 @@ void enter(Phase& phase, Phase expected) {
     const auto current = phase;
     phase = Phase::closed;
     require(current == expected, "unexpected batch OT flight");
+}
+
+
+template<unsigned checks,class State>
+void append_checks(Xof& h,State& s,Packet& packet,Input rho) {
+    auto sums = [&] {
+        QROM_SENDER_TIMER(check_maps);
+        return check_labels<checks>(h,rho,s.labels);
+    }();
+    const auto body_bytes=packet.size();
+    packet.resize(body_bytes+(2*checks+7)/8);
+    auto tags = std::span<Byte>(packet).subspan(body_bytes);
+    QROM_SENDER_TIMER(check_tags);
+    label_hashes<1>(h,"bit",s.eta,rho,2*checks,[&](unsigned i) {
+        return HashLabel{i/2,i%2,slot(sums[i/2],i%2,s.delta)};
+    },[&](unsigned i,const auto& digest) { set_bit(tags,i,digest[0]&1); });
+}
+
+template<unsigned outputs,unsigned checks,class State,std::size_t raw>
+Packet checked_correction(Xof& h,State& s,Input eta,Input tags,const std::array<Label,raw>& labels,
+                          const std::array<Byte,outputs/8>& choices) {
+    using D=typename State::D;
+    auto sums = check_labels<checks>(h,s.rho,labels);
+    unsigned mismatch = 0;
+    label_hashes<1>(h,"bit",eta,s.rho,checks,[&](unsigned j) {
+        return HashLabel{j,sums[j][0]&1u,sums[j]};
+    },[&](unsigned j,const auto& digest) {
+        mismatch |= bit(tags,2*j+(sums[j][0]&1)) ^ (digest[0]&1);
+    });
+    require(mismatch==0,"label consistency check failed");
+    Packet correction(D::correction_bytes);
+    random_bytes(std::span<Byte>(correction).first(D::seed_bytes));
+    s.mixed = out_labels<outputs>(Input(correction).first(D::seed_bytes),labels);
+    s.selected = choices;
+    s.correction = choices;
+    for (unsigned j=0;j<outputs;++j)
+        s.correction[j/8] ^= Byte((s.mixed[j][0]&1)<<(j%8));
+    std::copy(s.correction.begin(),s.correction.end(),correction.begin()+D::seed_bytes);
+    s.phase = Phase::final;
+    return correction;
+}
+
+template<unsigned outputs,class State>
+Packet send_payload(Xof& h,State& s,Input correction,const std::array<std::array<Block,2>,outputs>& messages) {
+    using D=typename State::D;
+    auto mixed = out_labels<outputs>(correction.first(D::seed_bytes),s.labels);
+    Packet payload(D::payload_bytes);
+    auto salt = std::span<Byte>(payload).first(34);
+    random_bytes(salt);
+    QROM_SENDER_TIMER(pads);
+    label_hashes<16>(h,"out",salt,{},2*outputs,[&](unsigned i) {
+        unsigned j=i/2, v=(i%2)^bit(correction.subspan(D::seed_bytes),j);
+        return HashLabel{j,v,slot(mixed[j],v,s.delta)};
+    },[&](unsigned i,const Block& pad) {
+        auto y=add(messages[i/2][i%2],pad);
+        std::memcpy(payload.data()+34+16*i,y.data(),16);
+    });
+    return payload;
+}
+
+template<unsigned outputs,class State>
+std::array<Block,outputs> take_payload(Xof& h,State& s,Input payload) {
+    std::array<Block,outputs> result;
+    label_hashes<16>(h,"out",payload.first(34),{},outputs,[&](unsigned j) {
+        return HashLabel{j,bit(s.selected,j)^bit(s.correction,j),s.mixed[j]};
+    },[&](unsigned j,const Block& pad) {
+        auto y=read_bytes<16>(payload,34+16*(2*j+bit(s.selected,j)));
+        result[j]=add(y,pad);
+    });
+    return result;
 }
 
 template<unsigned outputs, bool paired = false>
@@ -819,20 +909,9 @@ Packet SendState<outputs,paired>::open_impl(Input challenge) {
     const auto rho = read_bytes<34>(challenge,0);
     Xof h(s.sid,domain<outputs,paired>(s.profile));
     s.delta = add(s.delta,tweak(h,rho));
-    auto sums = [&] {
-        QROM_SENDER_TIMER(check_maps);
-        return check_labels<checks>(h,rho,s.labels);
-    }();
-    auto packet = std::move(s.body);
-    const auto body_bytes=packet.size();
-    packet.resize(body_bytes+(2*checks+7)/8);
-    auto tags = std::span<Byte>(packet).subspan(body_bytes);
-    QROM_SENDER_TIMER(check_tags);
-    label_hashes<1>(h,"bit",s.eta,rho,2*checks,[&](unsigned i) {
-        return HashLabel{i/2,i%2,slot(sums[i/2],i%2,s.delta)};
-    },[&](unsigned i,const auto& digest) { set_bit(tags,i,digest[0]&1); });
+    append_checks<checks>(h,s,s.body,rho);
     s.phase = Phase::fifth;
-    return packet;
+    return std::move(s.body);
 }
 template<unsigned outputs, bool paired>
 Packet ReceiveState<outputs,paired>::correct(Input opening, const Choices& choices) {
@@ -892,24 +971,7 @@ Packet ReceiveState<outputs,paired>::correct_impl(Input opening, const Choices& 
             pos += packed.size();
         }
     }
-    auto sums = check_labels<checks>(h,s.rho,labels);
-    unsigned mismatch = 0;
-    label_hashes<1>(h,"bit",eta,s.rho,checks,[&](unsigned j) {
-        return HashLabel{j,sums[j][0]&1u,sums[j]};
-    },[&](unsigned j,const auto& digest) {
-        mismatch |= bit(tags,2*j+(sums[j][0]&1)) ^ (digest[0]&1);
-    });
-    require(mismatch==0,"label consistency check failed");
-    Packet correction(D::correction_bytes);
-    random_bytes(std::span<Byte>(correction).first(D::seed_bytes));
-    s.mixed = out_labels<outputs>(Input(correction).first(D::seed_bytes),labels);
-    s.selected = choices;
-    s.correction = choices;
-    for (unsigned j=0;j<outputs;++j)
-        s.correction[j/8] ^= Byte((s.mixed[j][0]&1)<<(j%8));
-    std::copy(s.correction.begin(),s.correction.end(),correction.begin()+D::seed_bytes);
-    s.phase = Phase::final;
-    return correction;
+    return checked_correction<outputs,checks>(h,s,eta,tags,labels,choices);
 }
 template<unsigned outputs, bool paired>
 Packet SendState<outputs,paired>::deliver(Input correction, const Messages& messages) {
@@ -917,19 +979,7 @@ Packet SendState<outputs,paired>::deliver(Input correction, const Messages& mess
     enter(s.phase,Phase::fifth);
     require(correction.size()==D::correction_bytes,"wrong correction length");
     Xof h(s.sid,domain<outputs,paired>(s.profile));
-    auto mixed = out_labels<outputs>(correction.first(D::seed_bytes),s.labels);
-    Packet payload(D::payload_bytes);
-    auto salt = std::span<Byte>(payload).first(34);
-    random_bytes(salt);
-    QROM_SENDER_TIMER(pads);
-    label_hashes<16>(h,"out",salt,{},2*outputs,[&](unsigned i) {
-        unsigned j=i/2, v=(i%2)^bit(correction.subspan(D::seed_bytes),j);
-        return HashLabel{j,v,slot(mixed[j],v,s.delta)};
-    },[&](unsigned i,const Block& pad) {
-        auto y=add(messages[i/2][i%2],pad);
-        std::memcpy(payload.data()+34+16*i,y.data(),16);
-    });
-    return payload;
+    return send_payload<outputs>(h,s,correction,messages);
 }
 template<unsigned outputs, bool paired>
 auto ReceiveState<outputs,paired>::finish(Input payload) -> Outputs {
@@ -937,14 +987,7 @@ auto ReceiveState<outputs,paired>::finish(Input payload) -> Outputs {
     enter(s.phase,Phase::final);
     require(payload.size()==D::payload_bytes,"wrong payload length");
     Xof h(s.sid,domain<outputs,paired>(s.profile));
-    Outputs result;
-    label_hashes<16>(h,"out",payload.first(34),{},outputs,[&](unsigned j) {
-        return HashLabel{j,bit(s.selected,j)^bit(s.correction,j),s.mixed[j]};
-    },[&](unsigned j,const Block& pad) {
-        auto y=read_bytes<16>(payload,34+16*(2*j+bit(s.selected,j)));
-        result[j]=add(y,pad);
-    });
-    return result;
+    return take_payload<outputs>(h,s,payload);
 }
 
 } // namespace
@@ -1006,5 +1049,245 @@ template class Sender<256>;
 template class Receiver<128>;
 template class Receiver<256>;
 } // namespace four_way
+
+namespace eight_way {
+namespace {
+namespace row=rows::eight;
+using Challenge=std::array<Byte,36>;
+using Triple=std::array<Label,3>;
+static_assert(sizeof(Triple)==102);
+template<unsigned N> struct Schedule : Dimensions<N,true> {
+    static constexpr unsigned groups=N==128 ? 65 : 108;
+    static constexpr unsigned raw=3*groups;
+    static constexpr unsigned first=row::key_bytes+2*sizeof(Address);
+    static constexpr unsigned prefix=sizeof(Address)+sizeof(Label);
+    static constexpr unsigned stride=sizeof(row::Row)+7*sizeof(Triple);
+    static constexpr unsigned body=prefix+stride*groups;
+    static constexpr unsigned response=body+Dimensions<N,true>::checks/4;
+    static constexpr const char* domain=N==128 ? "qrom-ot/eight195/v1" : "qrom-ot/eight324/v1";
+    static_assert(std::char_traits<char>::length(domain)+1==sizeof(reference_domain));
+    static_assert(stride==1989 && first==2909);
+};
+
+// Three bit planes, each holding 192 coordinates. X maps (u,v,w)
+// to (w,u+w,v) modulo X^3+X+1. Each lane handles 64 evaluations.
+Address project(Address x,const Address& y,unsigned a) {
+    const auto m0=0-std::uint64_t(a&1),m1=0-std::uint64_t((a>>1)&1),m2=0-std::uint64_t(a>>2);
+    for (unsigned j=0;j<24;j+=8) {
+        const auto u=le64(&y[j]),v=le64(&y[24+j]),w=le64(&y[48+j]);
+        const std::uint64_t t[]={(m0&u)^(m1&w)^(m2&v),
+                                  (m0&v)^(m1&(u^w))^(m2&(w^v)),
+                                  (m0&w)^(m1&v)^(m2&(u^w))};
+        for (unsigned k=0;k<3;++k) {
+            auto* dst=&x[24*k+j];
+            const auto word=le64(dst)^t[k];
+            std::memcpy(dst,&word,8);
+        }
+    }
+    return x;
+}
+
+template<class T>
+T fields(Xof& h,std::string_view tag,Input i={},Input address={}) {
+    return public_fields<true,T,row::q>(h,tag,i,address);
+}
+
+Triple pad(Xof& h,const Address& xi,unsigned i,unsigned a,const Label& seed) {
+    Triple r;
+    h("seed-pad",{xi,row_branch(i,a),seed},{reinterpret_cast<Byte*>(&r),sizeof(r)});
+    return r;
+}
+Challenge challenge8(Xof& h,const Digest& first,Input body) {
+    Digest digest;
+    Challenge rho;
+    h("bind",{body},digest);
+    h("fs-challenge",{first,digest},rho);
+    return rho;
+}
+
+void create_group(Xof& h,unsigned i,Byte* dst,unsigned a,rows::Secret& secret) {
+    auto pub=row::keygen(fields<rows::Matrix>(h,"A",index16(i)),secret);
+    const Address z=draw<72>(),l=draw<72>();
+    const auto mask=fields<Key>(h,"F",row_branch(i,a),z);
+    for (unsigned j=0;j<3;++j) for (unsigned k=0;k<rows::degree;++k)
+        pub[j][k]=(pub[j][k]+row::q-mask[j][k])%row::q;
+    const std::span<Byte,row::key_bytes> t(dst,row::key_bytes);
+    row::write_key(t,pub);
+    const auto y=add(z,inner(h,i,a,t,l));
+    const auto x=project(l,y,a);
+    std::memcpy(dst+row::key_bytes,x.data(),x.size());
+    std::memcpy(dst+row::key_bytes+x.size(),y.data(),y.size());
+}
+
+void respond_group(Xof& h,unsigned i,Input first,Byte* dst,const Address& xi,
+                   const rows::HeadOffset& du,const row::TailOffsets& shifts,
+                   const Label& delta,Label* base) {
+    const auto t=first.first<row::key_bytes>();
+    const Key shift=row::read_key(t);
+    const auto x=read_bytes<72>(first,t.size()),y=read_bytes<72>(first,t.size()+72);
+    std::array<Key,8> keys;
+    for (unsigned a=0;a<8;++a) {
+        const auto z=add(y,inner(h,i,a,t,project(x,y,a)));
+        keys[a]=fields<Key>(h,"F",row_branch(i,a),z);
+        for (unsigned j=0;j<3;++j) for (unsigned k=0;k<rows::degree;++k) {
+            const unsigned v=keys[a][j][k]+shift[j][k];
+            keys[a][j][k]=v>=row::q ? v-row::q : v;
+        }
+    }
+    std::array<Label,8> seeds;
+    const auto ciphertext=row::encrypt(fields<rows::Matrix>(h,"A",index16(i)),keys,du,shifts,seeds);
+    std::memcpy(dst,&ciphertext,sizeof(ciphertext));
+    dst+=sizeof(ciphertext);
+    // The zero pad is the base, so the zero mask is identically zero.
+    const auto r=pad(h,xi,i,0,seeds[0]);
+    std::copy(r.begin(),r.end(),base);
+    for (unsigned a=1;a<8;++a) {
+        auto mask=pad(h,xi,i,a,seeds[a]);
+        for (unsigned j=0;j<3;++j) {
+            mask[j]=add(mask[j],r[j]);
+            masked_add(mask[j],delta,(a>>j)&1);
+        }
+        std::memcpy(dst,&mask,sizeof(mask));
+        dst+=sizeof(mask);
+    }
+    OPENSSL_cleanse(&seeds,sizeof(seeds));
+}
+
+void recover_group(Xof& h,unsigned i,Input in,const Address& xi,const rows::HeadOffset& du,
+                   const row::TailOffsets& shifts,const rows::Secret& secret,unsigned a,
+                   const Label& gamma,Label* dst) {
+    row::Row ciphertext;
+    std::memcpy(&ciphertext,in.data(),sizeof(ciphertext));
+    auto seed=row::decrypt(secret,a,du,shifts,ciphertext);
+    auto labels=pad(h,xi,i,a,seed);
+    OPENSSL_cleanse(seed.data(),seed.size());
+    // Scan all seven masks, including when the selected branch is zero.
+    for (unsigned b=1;b<8;++b) for (unsigned j=0;j<3;++j)
+        masked_add(labels[j],read_bytes<34>(in,sizeof(ciphertext)+(3*(b-1)+j)*34),a==b);
+    for (unsigned j=0;j<3;++j) {
+        dst[j]=labels[j];
+        masked_add(dst[j],gamma,(a>>j)&1);
+    }
+}
+} // namespace
+
+template<unsigned N> struct Receiver<N>::State {
+    using D=Schedule<N>;
+    Session sid;
+    Phase phase=Phase::initial;
+    std::array<rows::Secret,D::groups> secrets;
+    std::array<Byte,D::groups> choices;
+    Digest digest;
+    Challenge rho;
+    std::array<Label,N> mixed;
+    std::array<Byte,N/8> selected,correction;
+    explicit State(const Session& id):sid(id) {}
+    ~State() {OPENSSL_cleanse(this,sizeof(*this));}
+};
+template<unsigned N> struct Sender<N>::State {
+    using D=Schedule<N>;
+    Session sid;
+    Phase phase=Phase::initial;
+    std::array<Label,D::raw> labels;
+    Label delta,eta;
+    explicit State(const Session& id):sid(id) {}
+    ~State() {OPENSSL_cleanse(this,sizeof(*this));}
+};
+template<unsigned N>
+Receiver<N>::Receiver(const Session& id):state_(std::make_unique<State>(id)) {}
+template<unsigned N> Receiver<N>::~Receiver()=default;
+template<unsigned N>
+Sender<N>::Sender(const Session& id):state_(std::make_unique<State>(id)) {}
+template<unsigned N> Sender<N>::~Sender()=default;
+
+template<unsigned N> Packet Receiver<N>::start_fs() {
+    using D=Schedule<N>;
+    auto& s=*state_;
+    enter(s.phase,Phase::initial);
+    Xof h(s.sid,D::domain);
+    Packet first(D::groups*D::first);
+    random_bytes(s.choices);
+    for (unsigned i=0;i<D::groups;++i) {
+        s.choices[i]&=7;
+        create_group(h,i,first.data()+D::first*i,s.choices[i],s.secrets[i]);
+    }
+    h("fs-first",{first},s.digest);
+    s.phase=Phase::third;
+    return first;
+}
+
+template<unsigned N> Packet Sender<N>::respond(Input first) {
+    using D=Schedule<N>;
+    auto& s=*state_;
+    enter(s.phase,Phase::initial);
+    require(first.size()==D::groups*D::first,"wrong eight-way key length");
+    Xof h(s.sid,D::domain);
+    Digest digest;
+    h("fs-first",{first},digest);
+    const Address xi=draw<72>();
+    const auto shifts=fields<row::TailOffsets>(h,"D",xi);
+    const auto du=fields<rows::HeadOffset>(h,"DU");
+    s.eta=draw<34>();
+    s.delta=draw<34>();
+    s.delta[0]|=1;
+    Packet packet;
+    packet.reserve(D::response);
+    packet.resize(D::body);
+    std::memcpy(packet.data(),xi.data(),xi.size());
+    std::memcpy(packet.data()+xi.size(),s.eta.data(),s.eta.size());
+    for (unsigned i=0;i<D::groups;++i)
+        respond_group(h,i,first.subspan(i*D::first,D::first),packet.data()+D::prefix+i*D::stride,
+                      xi,du,shifts,s.delta,s.labels.data()+3*i);
+    const auto rho=challenge8(h,digest,packet);
+    s.delta=add(s.delta,tweak(h,rho));
+    append_checks<D::checks>(h,s,packet,rho);
+    s.phase=Phase::fifth;
+    return packet;
+}
+
+template<unsigned N>
+Packet Receiver<N>::correct(Input response,const std::array<Byte,N/8>& choices) {
+    using D=Schedule<N>;
+    auto& s=*state_;
+    enter(s.phase,Phase::third);
+    require(response.size()==D::response,"wrong eight-way response length");
+    Xof h(s.sid,D::domain);
+    s.rho=challenge8(h,s.digest,response.first(D::body));
+    const auto xi=read_bytes<72>(response,0);
+    const auto eta=read_bytes<34>(response,72);
+    const auto shifts=fields<row::TailOffsets>(h,"D",xi);
+    const auto du=fields<rows::HeadOffset>(h,"DU");
+    const auto gamma=tweak(h,s.rho);
+    std::array<Label,D::raw> labels;
+    for (unsigned i=0;i<D::groups;++i)
+        recover_group(h,i,response.subspan(D::prefix+i*D::stride,D::stride),xi,du,shifts,
+                      s.secrets[i],s.choices[i],gamma,labels.data()+3*i);
+    return checked_correction<N,D::checks>(h,s,eta,response.subspan(D::body),labels,choices);
+}
+
+template<unsigned N>
+Packet Sender<N>::deliver(Input correction,const std::array<std::array<Block,2>,N>& messages) {
+    using D=Schedule<N>;
+    auto& s=*state_;
+    enter(s.phase,Phase::fifth);
+    require(correction.size()==D::correction_bytes,"wrong correction length");
+    Xof h(s.sid,D::domain);
+    return send_payload<N>(h,s,correction,messages);
+}
+
+template<unsigned N>
+std::array<Block,N> Receiver<N>::finish(Input payload) {
+    using D=Schedule<N>;
+    auto& s=*state_;
+    enter(s.phase,Phase::final);
+    require(payload.size()==D::payload_bytes,"wrong payload length");
+    Xof h(s.sid,D::domain);
+    return take_payload<N>(h,s,payload);
+}
+template class Sender<128>;
+template class Sender<256>;
+template class Receiver<128>;
+template class Receiver<256>;
+} // namespace eight_way
 
 } // namespace qrom_ot::batch

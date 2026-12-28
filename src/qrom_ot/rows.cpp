@@ -1,3 +1,4 @@
+#include "eight_rows.hpp"
 #include "rows.hpp"
 #include "compact_rows.hpp"
 #include "sender_profile.hpp"
@@ -30,7 +31,7 @@ void fill_random(std::array<std::uint8_t, N>& block) {
 }
 
 class RandomWords {
-    // Fresh coins for a single row; one OS-seeded DRBG call normally suffices.
+    // Fresh words from the DRBG. A shared eight-way head needs three refills.
     std::array<std::uint8_t, 6400> block_;
     std::size_t pos_ = block_.size();
 
@@ -78,7 +79,7 @@ struct Kernel {
 
 int coefficient(const Centered& factor, const Kernel& kernel, std::size_t k) {
     const auto* window = kernel.words.data() + degree - 1 - k;
-    // |sum| <= 512 * 32718 * 66 < INT32_MAX, including all partial sums.
+    // All partial sums fit int32, even for 512 * 21612 * 102.
 #if defined(__AVX2__)
     __m256i a = _mm256_setzero_si256(), b = a;
     __m256i c = a, d = a;
@@ -113,7 +114,7 @@ void accumulate(const Poly& poly, const Kernel& kernel, std::array<std::int64_t,
     std::size_t k = 0;
 #if defined(__AVX2__)
     // Four consecutive coefficients share each loaded polynomial vector.
-    // Each accumulator is bounded by 512 * 32718 * 66 < INT32_MAX.
+    // Both 512 * 32718 * 66 and 512 * 21612 * 102 fit int32.
     for (; k + 4 <= N; k += 4) {
         const auto* w = kernel.words.data() + degree - 1 - k;
         __m256i a = _mm256_setzero_si256(), b = a, c = a, d = a;
@@ -353,3 +354,109 @@ Label decrypt(const Secret& secret,unsigned branch,const HeadOffset& du,
 }
 }
 } // namespace qrom_ot::rows
+
+namespace qrom_ot::rows::eight {
+Key keygen(const Matrix& matrix,Secret& secret) {
+    std::array<Byte,5*degree> tape;
+    fill_random(tape);
+    auto ternary=[&](unsigned i) {
+        const unsigned x=tape[i]&31;
+        return int(x>=29)-int(x<3);
+    };
+    std::array<Kernel,2> kernels;
+    for (unsigned i=0;i<2;++i) for (unsigned j=0;j<degree;++j) {
+        secret[i][j]=ternary(i*degree+j);
+        kernels[i].set(j,secret[i][j]);
+    }
+    Key result;
+    for (unsigned i=0;i<3;++i) {
+        std::array<std::int64_t,degree> product{};
+        for (unsigned j=0;j<2;++j) accumulate(matrix[i][j],kernels[j],product);
+        for (unsigned k=0;k<degree;++k) {
+            const int x=(product[k]+ternary((2+i)*degree+k))%int(q);
+            result[i][k]=x+(x<0)*q;
+        }
+    }
+    OPENSSL_cleanse(tape.data(),sizeof(tape));
+    OPENSSL_cleanse(kernels.data(),sizeof(kernels));
+    return result;
+}
+
+Row encrypt(const Matrix& matrix,const std::array<Key,8>& keys,const HeadOffset& du,
+            const TailOffsets& shifts,std::array<Label,8>& seeds) {
+    RandomWords rng;
+    auto sample=[&] { const int x=rng.uniform<103>(); return x-rng.uniform<103>(); };
+#ifdef QROM_OT_ROW_FFT
+    std::array<fft::Spectrum,3> tape;
+    for (auto& spectrum:tape) {
+        fft::Noise y;
+        for (auto& v:y) v=sample();
+        spectrum=fft::transform_noise(y);
+        OPENSSL_cleanse(y.data(),sizeof(y));
+    }
+#else
+    std::array<Kernel,3> tape;
+    for (auto& row:tape) for (unsigned j=0;j<degree;++j) row.set(j,sample());
+#endif
+    auto product=[&](std::array<const Poly*,3> factors,auto& out) {
+#ifdef QROM_OT_ROW_FFT
+        fft::dot(tape,factors,out);
+#else
+        for (unsigned j=0;j<3;++j) accumulate(*factors[j],tape[j],out);
+#endif
+    };
+    HeadOffset bins;
+    for (unsigned j=0;j<2;++j) {
+        std::array<std::int64_t,degree> out{};
+        product({&matrix[0][j],&matrix[1][j],&matrix[2][j]},out);
+        for (unsigned k=0;k<degree;++k)
+            bins[j][k]=quantize<154,q>(out[k]+du[j][k],rng);
+    }
+    Row row{pack_head(bins),{}};
+    for (unsigned a=0;a<8;++a) {
+        std::array<std::int64_t,length> out{};
+        product({&keys[a][0],&keys[a][1],&keys[a][2]},out);
+        // Low bits occupy positions 0..307 of the hint. The first
+        // 272 high bits form the seed. Only the parity residual is sent.
+        auto& hint=row.hints[a];
+        auto& mu=seeds[a];
+        mu.fill(0);
+        for (unsigned k=0;k<272;++k) {
+            const unsigned z=quantize<4,q>(out[k]+shifts[a][k],rng);
+            hint[k/8]|=(z&1)<<(k%8);
+            mu[k/8]|=(z>>1)<<(k%8);
+        }
+        const Code code=encode(mu);
+        for (unsigned k=272;k<length;++k) {
+            const unsigned z=quantize<4,q>(out[k]+shifts[a][k],rng);
+            hint[k/8]|=(z&1)<<(k%8);
+            hint[(k+36)/8]|=((z>>1)^code[k])<<((k+36)%8);
+        }
+    }
+    OPENSSL_cleanse(tape.data(),sizeof(tape));
+    return row;
+}
+
+Label decrypt(const Secret& secret,unsigned a,const HeadOffset& du,
+              const TailOffsets& shifts,const Row& row) {
+    if (a>=8) throw std::invalid_argument("invalid eight-way choice");
+    const auto bins=unpack_head(row.head);
+    std::array<std::int64_t,length> head{},offset{};
+    for (unsigned i=0;i<2;++i) {
+        Kernel k;
+        for (unsigned j=0;j<degree;++j) k.set(j,secret[i][j]);
+        accumulate(bins[i],k,head);
+        accumulate(du[i],k,offset);
+        OPENSSL_cleanse(&k,sizeof(k));
+    }
+    Residues w;
+    auto hint=[&](unsigned i){return int((row.hints[a][i/8]>>(i%8))&1);};
+    for (unsigned j=0;j<length;++j) {
+        const auto r=2*std::int64_t(q)*head[j]+308*(shifts[a][j]-offset[j])
+                    -77*int(q)*hint(j)+(j<272 ? 0 : (circle/2)*hint(j+36));
+        const int v=r%circle;
+        w[j]=v+(v<0)*circle;
+    }
+    return decode(w);
+}
+} // namespace qrom_ot::rows::eight

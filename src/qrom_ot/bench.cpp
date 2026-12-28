@@ -80,12 +80,12 @@ struct BatchTiming {
 
 // Match batch_trial's timing boundaries. Each endpoint pair has a fresh
 // session and fresh protocol coins. Check every selected payload after timing.
-template<class Sender, class Receiver, class Choices, class Messages>
-BatchTiming time_fs(batch::Profile profile, const Choices& choice, const Messages& messages) {
+template<class Sender, class Receiver, class Choices, class Messages, class... Options>
+BatchTiming run_fs(const Choices& choice, const Messages& messages, Options... options) {
     batch::Session sid;
     randomize(sid);
-    Sender sender(sid,profile);
-    Receiver receiver(sid,profile);
+    Sender sender(sid,options...);
+    Receiver receiver(sid,options...);
     const auto t0=Clock::now();
     auto keys=receiver.start_fs();
     const auto t1=Clock::now();
@@ -102,6 +102,34 @@ BatchTiming time_fs(batch::Profile profile, const Choices& choice, const Message
             throw std::runtime_error("FS batch comparison produced incorrect output");
     return {response.size()+payload.size(),keys.size()+correction.size(),
             elapsed(t1,t2)+elapsed(t3,t4),elapsed(t0,t1)+elapsed(t2,t3)+elapsed(t4,t5)};
+}
+
+template<class Sender, class Receiver, class Choices, class Messages>
+BatchTiming time_fs(batch::Profile profile, const Choices& choice, const Messages& messages) {
+    return run_fs<Sender,Receiver>(choice,messages,profile);
+}
+
+template<unsigned N>
+void compare_eight(unsigned trials) {
+    // Rotate all six orderings, keeping the application inputs fixed per trial.
+    constexpr unsigned order[6][3]={{0,1,2},{1,2,0},{2,0,1},{2,1,0},{1,0,2},{0,2,1}};
+    constexpr const char* names[]={"compact","reference","one-head"};
+    for (std::uint64_t trial=0;trial<std::uint64_t(trials)+3;++trial) {
+        std::array<std::array<batch::Block,2>,N> messages;
+        std::array<batch::Byte,N/8> choices;
+        randomize(messages);
+        randomize(choices);
+        for (unsigned which:order[trial%6]) {
+            const auto v=which==2
+                ? run_fs<batch::eight_way::Sender<N>,batch::eight_way::Receiver<N>>(choices,messages)
+                : run_fs<batch::four_way::Sender<N>,batch::four_way::Receiver<N>>(
+                    choices,messages,which ? batch::Profile::reference : batch::Profile::compact);
+            if (trial>=3)
+                std::cout << trial-3 << ',' << names[which] << ',' << N << ',' << (which==2 ? 8 : 4)
+                          << ',' << v.sender_bytes << ',' << v.receiver_bytes << ',' << v.sender_ms
+                          << ',' << v.receiver_ms << ',' << v.sender_ms+v.receiver_ms << '\n';
+        }
+    }
 }
 
 void compare_fs(unsigned trials) {
@@ -192,7 +220,7 @@ void pvw_trial(unsigned trial) {
 
 int main(int argc, char** argv) {
     try {
-        if (argc!=3) throw std::invalid_argument("usage: qrom_ot_bench batch[-compact][-interactive]|compare-fs|compare-branches|pvw TRIALS");
+        if (argc!=3) throw std::invalid_argument("usage: qrom_ot_bench batch[-compact][-interactive]|compare-fs|compare-branches|compare-eight|pvw TRIALS");
         unsigned trials;
         std::string_view arg(argv[2]);
         auto [end,error]=std::from_chars(arg.begin(),arg.end(),trials);
@@ -209,6 +237,10 @@ int main(int argc, char** argv) {
 #endif
             std::cout << '\n';
             for (unsigned i=0;i<trials;++i) batch_trial(i,scheme=="batch" ? batch::Profile::reference : batch::Profile::compact,!interactive);
+        } else if (scheme=="compare-eight" && !interactive) {
+            std::cout << "trial,profile,ots,branches,sender_bytes,receiver_bytes,sender_ms,receiver_ms,total_ms\n";
+            compare_eight<128>(trials);
+            compare_eight<256>(trials);
         } else if (scheme=="compare-branches" && !interactive) {
             std::cout << "trial,profile,ots,branches,sender_bytes,receiver_bytes,sender_ms,receiver_ms,total_ms\n";
             compare_branches<128>(trials);

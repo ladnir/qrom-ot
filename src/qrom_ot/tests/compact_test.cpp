@@ -46,7 +46,11 @@ void test_wire(std::mt19937& prng) {
         for (auto& row:offsets) for(auto& x:row) x=digit(9901);
         for (auto& row:bins.head) for(auto& x:row) x=digit(130);
         for (auto& row:bins.tail) for(auto& x:row) x=digit(6);
-        auto k=wire_ref<2549>(1536,[](unsigned){return 9901;},[&](unsigned j){return key[j/512][j%512];});
+        std::array<std::uint8_t,2560> k;
+        for (unsigned i=0;i<512;++i) {
+            auto word=wire_ref<5>(3,[](unsigned){return 9901;},[&](unsigned j){return key[j][i];});
+            std::copy(word.begin(),word.end(),k.begin()+5*i);
+        }
         auto o=wire_ref<1052>(634,[](unsigned){return 9901;},[&](unsigned j){return offsets[j/317][j%317];});
         auto c=wire_ref<1104>(1658,[](unsigned j){return j<1024 ? 130 : 6;},[&](unsigned j){
             return j<1024 ? unsigned(bins.head[j/512][j%512]) : bins.tail[(j-1024)/317][(j-1024)%317];});
@@ -59,8 +63,19 @@ void test_wire(std::mt19937& prng) {
         check(small::read_key(k)==key && small::read_offsets(o)==offsets &&
               decoded.head==bins.head && decoded.tail==bins.tail,"radix decoder mismatch");
         if (t!=1) continue;
-        increment(k);increment(o);increment(c);
-        reject([&]{small::read_key(k);});reject([&]{small::read_offsets(o);});reject([&]{small::unpack(c);});
+        for (unsigned i : {0u,255u,511u}) {
+            auto bad=k;
+            // Each maximal triple encodes q^3-1. Reject q^3 at any position.
+            for (unsigned j=0;j<5;++j) if (++bad[5*i+j]) break;
+            reject([&]{small::read_key(bad);});
+        }
+        for (auto& row:key) {
+            row.back()=small::q;
+            reject([&]{small::write_key(kp,key);});
+            row.back()=small::q-1;
+        }
+        increment(o);increment(c);
+        reject([&]{small::read_offsets(o);});reject([&]{small::unpack(c);});
         k.fill(255);o.fill(255);c.fill(255);
         reject([&]{small::read_key(k);});reject([&]{small::read_offsets(o);});reject([&]{small::unpack(c);});
     }

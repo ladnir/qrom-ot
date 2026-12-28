@@ -1,0 +1,25 @@
+Fri Dec 18 18:59:39 UTC 2026
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+Model name:                           13th Gen Intel(R) Core(TM) i7-13700H
+BLAKE3 df610ddc3b93841ffc59a87e3da659a15910eb46
+Release native builds. Before = compact v2, after = compact v3, reference = v1 throughout.
+/root/qrom-four/CMakeFiles/qrom_ot.dir/flags.make:CXX_FLAGS = -O3 -DNDEBUG -std=gnu++20 -march=native
+/root/qrom-triples/CMakeFiles/qrom_ot.dir/flags.make:CXX_FLAGS = -O3 -DNDEBUG -std=gnu++20 -march=native
+taskset -c 2 <build>/qrom_ot_bench compare-branches 32
+9f2cb0e259d6a397d08aadf7a39a7f7ccb6419158d41ea64414d9b69915aa438  /root/qrom-four/qrom_ot_bench
+1f6dee110a92157fc3ba0c9092774e7d59f6ce0d2efa8356d7d26cf380fba192  /root/qrom-triples/qrom_ot_bench
+03dc88c4fe288ff973c92a11db2da16d2b0abc781b36ebb6460594a28f25ff5f  output/qrom-ot-triples-after-i7-13700h.csv
+1d720039bf038d4764d2e8a1c0aa340ba2b60daddf354a5ee99344d0a3b70bc3  output/qrom-ot-triples-before-i7-13700h.csv
+
+Release timing: two warmups, 32 trials per setting. Medians of the per-trial times.
+Phase timing (separate run): python3 output/profile_four_way.py /root/qrom-triples 2 /root/ot-aesop-3edd5af
+d99d29bd6c5f4ea0a3d37e62d37f8759865ad7268c4af930db1cd1c171ef1dd5  output/qrom-ot-triples-phases-i7-13700h.csv
+Compare with output/qrom-ot-gap-i7-13700h.csv (compact v2). For each size and version,
+take the middle 18 of 36 trials ordered by total time and average r_codec + extra_r_codec
+and s_codec + extra_s_codec on those trials. Times in ms.
+bits,version,receiver_encode,sender_decode,total_codec
+128,v2,3.148,6.118,9.267
+128,v3,0.154,0.114,0.268
+256,v2,5.219,10.226,15.445
+256,v3,0.255,0.193,0.448

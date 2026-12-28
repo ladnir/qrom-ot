@@ -11,7 +11,7 @@ struct alignas(32) Spectrum {
     std::array<double, degree/2> re, im;
 };
 Spectrum transform_noise(const Noise& noise);
-// Canonical public coefficients and private coefficients in [-66,66].
+// Public/secret absolute bounds are 32718/66 or 21612/102 (eight-way).
 // Return the centered integer convolution sum, before reduction modulo q.
 void dot(const std::array<Spectrum,3>& noise, std::array<const Poly*,3> factors,
          std::span<std::int64_t> out);
