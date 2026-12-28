@@ -73,7 +73,7 @@ theorem closedCall_native {ok : τ × Bank P Sid → Prop}
         e.trans (Function.Embedding.inl : W ↪ W ⊕ O) := by
       ext i
       rfl
-    rw [he, trans_inl_wiresEquiv, zeroExtend_evolve_place]
+    rw [he, zeroExtend_evolve_place]
     rfl
   · rw [QMachine.closedCall_inr, show (placeState M repr ((u,g),ρ)).1 = repr (u,g) from rfl,
       setup.program c w u g h]

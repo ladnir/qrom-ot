@@ -1,5 +1,5 @@
 import QromOT.Efficiency.Sender.SeededGlobal
-import CslibFrontier.Crypto.Computational.ProductHybrid
+import QromOT.FixedContext
 import CslibFrontier.Crypto.Computational.QuantumSample
 import CslibFrontier.Crypto.Computational.LWE.Basic
 
@@ -70,7 +70,7 @@ theorem exists_row_context (keyS : ProbComp P.KeyCoins)
   let lift : (Fin (Fintype.card P.Row) → Row P) → (P.Row → Row P) := fun r i => r (e i)
   let test := readOnlyTest D k z ∘ lift
   let : NeZero (Fintype.card P.Row) := ⟨Fintype.card_ne_zero⟩
-  obtain ⟨⟨i, r⟩,hr⟩ := Game.exists_fixed_context (realRow keyS) uniformRow test
+  obtain ⟨⟨i, r⟩,hr⟩ := QromOT.exists_fixed_context (realRow keyS) uniformRow test
   refine ⟨⟨e.symm i,lift r⟩,?_⟩
   have out (x : Row P) : Function.update (lift r) (e.symm i) x = lift (Function.update r i x) := by
     funext j

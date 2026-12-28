@@ -38,23 +38,6 @@ section Until
 
 variable {ι : Type} {spec : ι → Type} {α β : Type}
 
-theorem untilCall_pure (stop : (q : ι) → spec q → Option β) (a : α) :
-    OracleComp.untilCall stop (PFunctor.FreeM.pure a : OracleComp spec α) = pure none :=
-  rfl
-
-theorem untilCall_liftBind (stop : (q : ι) → spec q → Option β) (q : ι)
-    (cont : spec q → OracleComp spec α) :
-    OracleComp.untilCall stop (PFunctor.FreeM.liftBind q cont : OracleComp spec α) =
-      (PFunctor.FreeM.liftBind q fun r => match stop q r with
-        | some b => pure (some b)
-        | none => OracleComp.untilCall stop (cont r) : OracleComp spec (Option β)) := by
-  unfold OracleComp.untilCall
-  change (PFunctor.FreeM.liftBind q (fun r => Prod.fst <$> (match stop q r with
-    | some b => pure (some b, cont r)
-    | none => OracleComp.splitAt stop (cont r))) : OracleComp spec (Option β)) = _
-  refine congrArg (PFunctor.FreeM.liftBind (P := ⟨ι, spec⟩) q) (funext fun r => ?_)
-  cases stop q r <;> rfl
-
 /-- **An exact step up to the stop.** If, from the states `Inv`, every call of `h₂` from `g t` is
 the call of `h₁` from `t` with the state mapped by `g`, and `Inv` holds after every call that does
 not stop, the runs truncated at the first stopping call have the same law, the final state mapped
@@ -69,12 +52,12 @@ theorem runWith_untilCall_map {τ₁ τ₂ : Type} (h₁ : (q : ι) → τ₁ �
       OracleComp.runWith h₂ (OracleComp.untilCall stop Z) (g t) := by
   induction Z generalizing t with
   | pure a =>
-    rw [untilCall_pure]
+    rw [OracleComp.untilCall]
     change (PMF.pure (none, t)).map _ = PMF.pure (none, g t)
     rw [PMF.pure_map]
     rfl
   | liftBind q cont ih =>
-    rw [untilCall_liftBind]
+    rw [OracleComp.untilCall]
     change ((h₁ q t).bind fun r => OracleComp.runWith h₁ (match stop q r.1 with
         | some b => pure (some b)
         | none => OracleComp.untilCall stop (cont r.1)) r.2).map _ =

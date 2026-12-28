@@ -1,5 +1,5 @@
-import QromOT.Grouped.Quantum
-import QromOT.Grouped.Scene
+import QromOT.Grouped.Score
+import QromOT.Security.OracleSimulation.ClosedPair
 
 /-! # Fresh-pair bound on a caller stopped at its first accepted packet -/
 
@@ -7,7 +7,7 @@ noncomputable section
 namespace QromOT.BatchOT.Grouped.Cells
 
 open Layout Cslib Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+  Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators
 
 variable {A K P X D : Type} {V : X → Type} (C : Cells A K P X V)
@@ -19,11 +19,10 @@ variable {A K P X D : Type} {V : X → Type} (C : Cells A K P X V)
   [Fintype β] {Ref : Type} [Fintype Ref] [DecidableEq Ref]
   {Z : Table V → ProbOracleComp (ClosedPorts WZ) β} {Q : ℕ}
 
-open Shape.Encoding
-
 def weight (Y : Table V → ProbOracleComp (ClosedPorts WZ) β)
     (ρ : DeviceState (Wires.card WZ) Ref Unit) (x : β × Table V) : ℝ :=
-  (Fintype.card (Table V) : ℝ)⁻¹ * (closed (Y x.2) ρ x.1).toReal
+  (Fintype.card (Table V) : ℝ)⁻¹ *
+    ((ProbOracleComp.runWith (closedHandler WZ) (Y x.2) ρ).map Prod.fst x.1).toReal
 
 private theorem outer_closed (hz : TableLocal Ref Q Z) (ρ : DeviceState (Wires.card WZ) Ref Unit)
     (t : β → X × X) (G : β → Table V → ℝ) (adm : X → X → Prop) (o : (z w : X) → V z → X)
@@ -37,21 +36,12 @@ private theorem outer_closed (hz : TableLocal Ref Q Z) (ρ : DeviceState (Wires.
     (hH2 : ∀ z w, adm z w → ∀ T : Table V, (Fintype.card (V (o z w (T z))) : ℝ)⁻¹ *
       ∑ v : V (o z w (T z)), Γ z w (Function.update T (o z w (T z)) v) ≤ ε)
     (hκV : ∀ z w, adm z w → κ ≤ Fintype.card (V z)) :
-    ∑ x, weight Z ρ x * G x.1 x.2 ≤ freshLoss Q * (√ε + √((Q : ℝ) / κ)) ^ 2 := by
+    ∑ x, weight Z ρ x * G x.1 x.2 ≤ pairLoss Q * (√ε + √((Q : ℝ) / κ)) ^ 2 := by
   classical
-  have hsplit := splitBound_of_outerCell adm o Γ Q hΓ0 hΓ1 hκ hadm hinj hne hH2 hκV
-  have hS : Eq4Setup (V := WZ) (Ref := Ref) Sparse Q t G Γ (√ε + √((Q : ℝ) / κ)) :=
-    { sparsity := sparsityModel_sparse
-      pair_ne := ht
-      G_nonneg := hG
-      Γ_nonneg := hΓ0
-      G_le := fun b T => (hGΓ b T).1
-      G_le_swap := fun b T => (hGΓ b T).2
-      split := fun z w ξ hzw hξ hE => hsplit _ z w ξ hzw hξ hE }
-  refine le_trans (le_of_eq ?_) (expect_score_le_deviceState hS hz le_rfl
-    (fun ψ => sparse_allPlus ψ) ρ)
+  refine le_of_eq_of_le ?_ (closed_pair_le_of_outerCell hz ρ t G adm o Γ ε κ ht hG
+    hGΓ hΓ0 hΓ1 hκ hadm hinj hne hH2 hκV)
   rw [Fintype.sum_prod_type,Finset.sum_comm]
-  simp only [weight,closed,Finset.mul_sum]
+  simp only [weight,Finset.mul_sum]
   exact Finset.sum_congr rfl fun T _ => Finset.sum_congr rfl fun b _ => by ring
 
 /-- Bound the smaller score for any two distinct branches. An incomplete
@@ -62,7 +52,7 @@ theorem pair_closed {s : Score A K V} {ε : ℝ} (hs : C.Fresh s ε)
     ∑ x, weight Z ρ x *
       min (s x.2 (C.keys ℓ x.2 (p x.1)) a)
           (s x.2 (C.keys ℓ x.2 (p x.1)) b) ≤
-      freshLoss Q * (√ε + √((Q : ℝ) / Fintype.card P)) ^ 2 := by
+      pairLoss Q * (√ε + √((Q : ℝ) / Fintype.card P)) ^ 2 := by
   have : Nonempty P := ⟨0⟩
   let adm (z w : X) := ∃ r : Location A K D, z = C.addr ℓ r.p r.a ∧ w = C.addr ℓ r.p r.b
   refine outer_closed hz ρ

@@ -1,5 +1,5 @@
 import QromOT.Efficiency.Oracle.Hash.Horner
-import CslibFrontier.Computability.Circuit.Quantum.CleanXor.Uniform
+import QromOT.Efficiency.Oracle.Bennett
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Length
 
 namespace QromOT.BatchOT.CertifiedHash
@@ -28,11 +28,12 @@ theorem polyTime_queryEval :
   unfold queryEval
   exact polyTime_evalWithModulus (by polytime) (by polytime) (by polytime)
 
-/-- One uniform generator computes, copies the answer by XOR, and uncomputes;
-the CSLib coherence theorem applies with an arbitrary entangled reference. -/
+/-- The uniform Bennett generator XORs into an arbitrary answer and restores
+the private work block. The placed circuit acts by the same basis permutation
+in the presence of a reference register. -/
 theorem exists_cleanQuery :
-    Nonempty (Quantum.CleanXor.Family queryEncoding queryInput queryOutput queryReply) :=
-  Quantum.CleanXor.exists_family_getD
+    Nonempty (CleanXor.Family queryEncoding queryInput queryOutput queryReply) :=
+  CleanXor.exists_family_getD
     (by unfold queryInput; polytime) (by unfold queryOutput; polytime) polyTime_queryEval
 
 /-- The circuit parameter for a sampled seed in the explicit binary field. -/
@@ -114,7 +115,7 @@ theorem seededQuery_encoding_length {w k : ℕ} (hw : w ≠ 0) (b : ℕ)
 /-- The same generator has polynomial scratch, total register and gate counts in
 the encoded seeded query parameters. The polynomials are uniform in `w,b,k`. -/
 theorem seededQuery_bounds
-    (D : Quantum.CleanXor.Family queryEncoding queryInput queryOutput queryReply) :
+    (D : CleanXor.Family queryEncoding queryInput queryOutput queryReply) :
     ∃ p q : Polynomial ℕ, ∀ {w k : ℕ} (hw : w ≠ 0) (b : ℕ)
       (c : Fin k → BinaryField w),
       w + D.work (seededQuery hw b c) + b ≤ p.eval (6 * w + 2 * b + 6 + k * (2 * w + 1)) ∧

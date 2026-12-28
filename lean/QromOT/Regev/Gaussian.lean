@@ -32,7 +32,6 @@ namespace QromOT.BatchOT.FS.Growing.Regev
 
 open Cslib Cslib.Crypto Cslib.Probability
 open Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Crypto.Protocols.UC.Quantum.Computational
 open scoped NNReal
 
 /-- Untruncated integer Gaussian error reduced modulo the public modulus. -/

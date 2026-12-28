@@ -202,14 +202,14 @@ omit [Session Sid] [DecidableEq Sid] [Nonempty P.Table] [Nonempty P.Seed]
 /-- Any of the four native targets, or the single foreign port, is called once per
 public evaluation on a stamped path. Writes are charged separately. -/
 theorem count_port (xs : List (Routing.Event Sid 2 (Value (P := P)))) (j : Option HashPort) :
-    (xs.flatMap fun e => Routing.ports e.2).count (j.map portTag) = Routing.reads xs :=
+    (xs.flatMap fun e => Routing.ports (domains := 4) e.2).count (j.map portTag) = Routing.reads xs :=
   Routing.calls xs (j.map portTag)
 
 /-- The public query budget and a reduction's additional internal queries add per port. -/
 theorem count_port_le (xs : List (Routing.Event Sid 2 (Value (P := P))))
-    (j : Option HashPort) (internal : List Routing.Port) {Q I : ℕ}
+    (j : Option HashPort) (internal : List (Routing.Port 4)) {Q I : ℕ}
     (hQ : Routing.reads xs ≤ Q) (hI : internal.count (j.map portTag) ≤ I) :
-    ((xs.flatMap fun e => Routing.ports e.2) ++ internal).count (j.map portTag) ≤ Q + I :=
+    ((xs.flatMap fun e => Routing.ports (domains := 4) e.2) ++ internal).count (j.map portTag) ≤ Q + I :=
   Routing.calls_le xs (j.map portTag) internal hQ hI
 
 end QromOT.BatchOT.Global.AuthenticatedLayout

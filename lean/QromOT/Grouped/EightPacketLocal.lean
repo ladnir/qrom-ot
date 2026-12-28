@@ -23,7 +23,7 @@ namespace Stop
 variable {Sid W Ref : Type} [DecidableEq Sid] (E : S.Encoding Sid) (sid : Sid)
 
 open Cslib.Quantum.PurifiedOracle Cslib.Quantum.TableRegister
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 
 def projectKey : Exit E W → Option S.KeysMsg
   | .inl _ => none
@@ -100,9 +100,9 @@ theorem view_local (n : Nonce) (f : S.Book → Strategy S) (base : Strategy S)
         exact .pure (some ((keyOf (action base i x).2).get (Option.isSome_iff_ne_none.mpr hk)))
     · change 1 ≤ Q at hle
       refine .mono (Nat.sub_add_cancel hle).le ?_
-      refine .query e (fun H => xorGate (E.answerAt sid (conceal H n)
-        (g.answer E.answer E.address.dec))) _
-        (isLocalKraus_placedGate Ref e (local_gate E sid n g)) _ (ih () x g (hcont ()))
+      refine .queryGate e (fun H => xorGate (E.answerAt sid (conceal H n)
+        (g.answer E.answer E.address.dec)))
+        (local_gate E sid n g) (ih () x g (hcont ()))
     · exact ih _ x _ (hcont _)
 
 end Stop

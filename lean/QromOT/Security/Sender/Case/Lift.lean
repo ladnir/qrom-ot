@@ -3,6 +3,7 @@ import QromOT.Security.Sender.Back.Agree
 import QromOT.Security.Sender.Back.Flags
 import QromOT.Security.Sender.Inv.Flags
 import QromOT.Security.Sender.Inv.Cost
+import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.ImportedCalls
 import CslibFrontier.Crypto.Protocols.UC.Quantum.CompKernel
 import CslibFrontier.Crypto.Protocols.UC.Quantum.CompUntilBad
 import QromOT.Security.Sender.Bridge.E1
@@ -90,7 +91,7 @@ theorem vLazy_comp_run_of (kn : Knobs) (cfg : HybCfg)
   QMachine.run_comp_eq_of_kernel (SFix P keyS scfg kn { cfg with vLazy := false })
     (SFix P keyS scfg kn { cfg with vLazy := true }) (fun _ => True) μV
     (fun q s _ τ oracle t => vLazy_step scfg kn q s τ oracle t)
-    (fun _ _ _ _ _ _ _ _ _ _ => trivial)
+    (fun _ _ _ _ _ _ _ _ => trivial)
     (vLazy_init keyS cfg) (fun _ _ => trivial) H Y ρ
 
 /-- **Lazy `(b, ab)` below every closed `H`**: `run_comp_eq_of_kernel` with `bLazy_step`,
@@ -103,7 +104,8 @@ theorem bLazy_comp_run_of (kn : Knobs) (cfg : HybCfg) (hopp : cfg.opp = .honest)
   QMachine.run_comp_eq_of_kernel (SFix P keyS scfg kn { cfg with bLazy := false })
     (SFix P keyS scfg kn { cfg with bLazy := true }) InvB μB
     (fun q s hs τ oracle t => bLazy_step scfg kn q s hs τ oracle t)
-    (fun q s hs τ oracle t r s' t' h => bLazy_keep scfg kn q s hs τ oracle t r s' t' h)
+    (fun q s hs τ oracle t ⟨⟨r, s'⟩, t'⟩ h =>
+      bLazy_keep scfg kn q s hs τ oracle t r s' t' h)
     (bLazy_init keyS cfg hopp) (initCore_invB keyS { cfg with bLazy := true } hopp) H Y ρ
 
 /-- **Step 6a below every closed `H`**: hybrid 5 and hybrid 5 with lazy `v`, `b`, `ab`. -/
@@ -124,7 +126,8 @@ theorem step7_comp_run_of (hrows : ∀ i, i ∈ scfg.rows) (hsolve : scfg.solve.
   QMachine.run_comp_eq_of_kernel (SFix P keyS scfg ⟨.sim, true⟩ HybCfg.h7)
     (SFix P keyS scfg ⟨.mixed, true⟩ HybCfg.h6) Inv7 (μ7 scfg)
     (fun q s hs τ oracle t => step7_kernel scfg hrows hsolve q s hs τ oracle t)
-    (fun q s hs τ oracle t r s' t' h => step7_keep scfg q s hs τ oracle t r s' t' h)
+    (fun q s hs τ oracle t ⟨⟨r, s'⟩, t'⟩ h =>
+      step7_keep scfg q s hs τ oracle t r s' t' h)
     (step7_init keyS scfg) (fun s hs => (initCore_inv7 keyS s hs).1) H Y ρ
 
 omit [Nonempty P.Seed] [Nonempty P.OutSeed] in
@@ -250,16 +253,6 @@ section Cost
 variable [Nonempty P.Table] [Nonempty P.Seed] [Nonempty P.OutSeed]
   (keyS : ProbComp P.KeyCoins) (scfg : SimConfig P)
 
-/-- **Renaming wires keeps a port budget.** -/
-theorem isCostBounded_simulate_wireMap {ι V V' β : Type} {L Q : ι → Type} (f : V ↪ V')
-    {cost : ι → ℕ} {program : ProbOracleComp (QPorts V L Q) β} {n : ℕ}
-    (h : OracleComp.IsCostBounded (portCost (LE := L) (WZ := V) cost) program n) :
-    OracleComp.IsCostBounded (portCost (LE := L) (WZ := V') cost)
-      (ProbOracleComp.simulate (wireMap f) program) n := by
-  have := ((OracleComp.IsCostBoundedPot.of_isCostBounded (Φ := fun _ : β => 0) (m := 0) h
-    fun _ => le_rfl).simulate_wireMap f).toIsCostBounded
-  rwa [Nat.zero_add] at this
-
 /-- **The cost glue for E1**: for a machine `X` above `SFix kn cfg` (the adversary layer of
 `SenderCase`), a program `Z` whose link with `X` makes packet-hash queries of cost at most `Qb`
 (`bindCost`) is linked against `X.comp (SFix kn cfg)` into a program whose calls of the packet hash
@@ -272,7 +265,7 @@ theorem link_cost_hash {OA ιE : Type} {LE E : ιE → Type}
     OracleComp.IsCostBounded (portCost hashCost)
       (((X.comp (SFix P keyS scfg kn cfg)).host WZ).link Z) (Qb + 1) := by
   rw [QMachine.host_comp_link, Machine.link_comp]
-  exact isCostBounded_simulate_wireMap _
+  exact portCost_simulate_wireMap _
     (Inv.SFix_link_cost_bind scfg kn keyS cfg hashCost (by simp [hashCost]) (fun _ => rfl)
       (fun _ => by simp [hashCost]) (WZ ⊕ OA) hQb)
 

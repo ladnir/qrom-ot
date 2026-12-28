@@ -56,7 +56,7 @@ private theorem host_preparing_replay
     rw [he]
     apply congrArg (PMF.bind _)
     funext r
-    rw [evolve_replay, trans_inl_wiresEquiv, zeroExtend_evolve_place]
+    rw [evolve_replay, zeroExtend_evolve_place]
     rfl
   · rw [QMachine.host_handle_inr]
     rcases c with _ | _ | ⟨i,_ | j⟩

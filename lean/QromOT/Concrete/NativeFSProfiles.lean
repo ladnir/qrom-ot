@@ -2,7 +2,6 @@ module
 
 public import QromOT.Security.FiatShamir.NativeFSSearch
 public import QromOT.Concrete.AdaptiveFSProfiles
-import all CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.TableOracle
 import QromOT.Security.FiatShamir.NativeFSHelpers
 
 /-! # Adaptive packet selection in a native execution
@@ -14,7 +13,7 @@ and a mixed reference state independent of the binding table. -/
 namespace QromOT.BatchOT.FS
 
 open Cslib Cslib.Quantum Finset
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators Classical
 attribute [local instance] tagsFintype saltTagsFintype dataFintype labelDecEq
 

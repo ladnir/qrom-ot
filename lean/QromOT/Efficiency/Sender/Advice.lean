@@ -111,7 +111,7 @@ theorem compile_matrix_resources (context : ∀ k, MatrixContext F k)
   refine ⟨prog,aux,wireCount,callCount,hprog,haux,hwire,hcall,?_⟩
   intro k M
   rw [he]
-  exact h k (Matrix.toBinary M) (Matrix.length_toBinary M)
+  exact h k (Matrix.toBinary M) (Matrix.length_toBinary M).le
 
 variable [∀ k, Nonempty (F k).Row] [∀ k, Nonempty (F k).RowPub] [∀ k, Nonempty (F k).Key]
 

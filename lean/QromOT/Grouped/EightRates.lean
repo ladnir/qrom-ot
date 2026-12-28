@@ -7,7 +7,7 @@ the number of local computation steps or the runtime of the reductions. -/
 
 noncomputable section
 namespace QromOT.BatchOT.Grouped.Eight
-open Cslib Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Suite.Encoding Suite.Encoding.Transcript Suite.Encoding.Transcript.MaskGame.Stop
 open Protocol
 set_option exponentiation.threshold 6000
@@ -41,12 +41,12 @@ theorem rare : rareCost ≤ (2:ℝ)⁻¹ ^ 300 := by
 variable {Q : ℕ} {x : ℝ} (hlo : 1 ≤ x * 2^128) (hhi : x ≤ 1) (hQ : (Q:ℝ) ≤ x * 2^128)
 
 include hlo hhi hQ in
-theorem fresh : freshLoss Q ≤ 4 * (2:ℝ)^384 * x^2 := by
+theorem fresh : pairLoss Q ≤ 4 * (2:ℝ)^384 * x^2 := by
   have hp : 0 < x := by linarith
   let W := x * 2^128
   have hw : 1 ≤ W := hlo
   refine le_trans (b := 4 * W * W^2) ?_ ?_
-  · rw [freshLoss_eq]
+  · rw [pairLoss]
     split
     · nlinarith [show 1 ≤ W^2 from one_le_pow₀ hw]
     · rename_i h
@@ -108,7 +108,7 @@ theorem receiver (S : Suite) (hg : Fintype.card S.G ≤ 108) :
     (add_le_add (packet hlo hhi hQ) rare)
     (show 0 ≤ MaskGame.Stop.loss Q (x/2^21) + rareCost by
       unfold MaskGame.Stop.loss rareCost
-      rw [freshLoss_eq]
+      rw [pairLoss]
       split
       · positivity
       · rename_i hn

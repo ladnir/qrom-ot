@@ -1,10 +1,10 @@
-import CslibFrontier.Crypto.Protocols.UC.Machine.RunWith
+import CslibFrontier.Crypto.Protocols.UC.Machine.Execution
 import CslibFrontier.Crypto.Protocols.UC.Quantum.QPT.Closed
 import CslibFrontier.Computability.Circuit.Quantum.Oracle.Controller.Circuit
 import QromOT.Global.Authenticated.Queries
 import QromOT.Global.Authenticated.Layout
 import QromOT.Global.Receiver.BasisRead
-import CslibFrontier.Computability.QueryComplexity.Quantum.XorComposition
+import CslibFrontier.Computability.Circuit.Quantum.Oracle.Basic
 
 /-! # Replaying authenticated foreign writes over a public oracle -/
 
@@ -68,7 +68,7 @@ def machine (t : Sid) :
           return (true, next ++ d)
       | _ => pure (false,d)
 
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 /-- The compiled caller charges a global evaluation once and reserves one
 unmodified oracle read for each submitted assignment. -/
@@ -132,12 +132,10 @@ theorem link_cost {W α : Type} (t : Sid)
       (R ⊕ₒ Stamped (Position Sid 2) (SetupR P))) α) {q : ℕ}
     (h : IsCostBounded (portCost inputCost) Y q) :
     IsCostBounded (portCost outputCost) (((machine (L := L) (R := R) t).host W).link Y) q := by
-  have hc := QMachine.isCostBounded_host_link_of_pot (machine (L := L) (R := R) t) W
-    (c := inputCost) (cI := outputCost) (fun _ => 0) 0 (fun _ => le_rfl)
+  have hc := QMachine.isCostBounded_host_link_of_potential (machine (L := L) (R := R) t) W
+    (c := inputCost) (cI := outputCost) (fun _ => 0) 0 (fun _ _ => le_rfl)
     (fun g s => by
-      simpa only [Nat.add_zero, Nat.zero_add] using
-        (IsCostBoundedPot.of_isCostBounded (m := 0) (Φ := fun _ => 0)
-          (handle_cost (L := L) (R := R) t g s) (fun _ => le_rfl))) h
+      exact IsCostBoundedWithPotential.zero_iff.mpr (handle_cost (L := L) (R := R) t g s)) h
   simpa only [Nat.add_zero, Nat.zero_add] using hc
 /-- The value computed by the batch compiler when its basis reads return the
 old public answers. This is used only to relate the executed programs. -/
@@ -498,7 +496,7 @@ theorem host_replay
         (resolve e) = e.trans (Function.Embedding.inl : W ↪ W ⊕ Scratch P Sid) := by
       ext i
       rfl
-    rw [he, evolve_replay, trans_inl_wiresEquiv, zeroExtend_evolve_place]
+    rw [he, evolve_replay, zeroExtend_evolve_place]
     rfl
   · rw [QMachine.host_handle_inr]
     rcases c with _ | _ | ⟨sid,_ | p⟩

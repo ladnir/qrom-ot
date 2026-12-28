@@ -201,10 +201,7 @@ private theorem handle_quiet (q : Schedule P) (m : Memory P) (g : Setup P Sid)
     rfl
   have huInr : ((Sum.inr (α := Option (OTOutput P.Output)) <$>
       (protocol s encS keyS k {1}).handle (.inr q))).run hm = pure (.inr (quiet q m).1, hm') := by
-    change (do
-      let (r, m') ← ((protocol s encS keyS k {1}).handle (.inr q)).run hm
-      pure (Sum.inr r, m')) = _
-    rw [hu, pure_bind]
+    rw [StateT.run_map, hu, map_pure]
   let lend := Sum.elim (Sum.elim (ReceiverReal.PL P k) (AuthenticatedReceiver.Lend P k))
     (Cslib.Crypto.Protocols.UC.GlobalPort.Stamped (Position Sid 2) (SetupL P Sid k))
   let stamped := Cslib.Crypto.Protocols.UC.GlobalPort.Stamped (Position Sid 2) (SetupR P)

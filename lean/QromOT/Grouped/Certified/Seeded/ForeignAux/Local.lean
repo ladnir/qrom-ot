@@ -21,7 +21,7 @@ noncomputable section
 namespace QromOT.BatchOT.Grouped.Lattice.Certified.Seeded
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC.Quantum
 open Cslib.Crypto.Protocols.UC.ProgrammableRO (Position Writes)
-open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Cslib.Quantum.PurifiedOracle
 open QromOT.BatchOTq QromOT.BatchOT.Grouped.Shape QromOT.BatchOT.Grouped.Shape.Encoding
 open scoped Classical
@@ -101,9 +101,9 @@ theorem foreign_compile {X α : Type} (view : X → S.Table) (act : Action S X) 
     · exact ih _ _ w (hcont _)
     · change 1 ≤ Q at hle
       refine .mono (Nat.sub_add_cancel hle).le ?_
-      refine .query e (fun B => xorGate (E.answerAt sid (view x)
-        ((stateOf sid T₀ w B).answer E.answer E.address.dec))) _
-        (isLocalKraus_placedGate Ref e (foreign_eval E sid (view x) T₀ w)) _
+      refine .queryGate e (fun B => xorGate (E.answerAt sid (view x)
+        ((stateOf sid T₀ w B).answer E.answer E.address.dec)))
+        (foreign_eval E sid (view x) T₀ w)
         (ih () x w (hcont ()))
     · simp only [program_stateOf]
       exact ih _ x _ (hcont _)

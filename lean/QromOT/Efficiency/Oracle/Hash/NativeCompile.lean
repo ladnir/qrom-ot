@@ -43,7 +43,7 @@ theorem exists_nativeQuery {enc : A ↪ List Bool} {s : A → ℕ}
     (hr : ComputableInPolyTime (routeWords sid C target) (encProd enc encBits) routeEncoding)
     (he : ComputableInPolyTime (encodeWords (Sid := Sid) C)
       (encProd (encProd enc encBits) encBits) encBits) :
-    Nonempty (Quantum.CleanXor.Family (encodeWidthFamily enc) (InputWidth P Sid)
+    Nonempty (CleanXor.Family (encodeWidthFamily enc) (InputWidth P Sid)
       (OutputWidth P) (nativeReply sid C target)) := by
   have hpub : ComputableInPolyTime (fun p : A × List QueryData => p.1)
       (encodeWidthFamily enc) enc := fst enc (encList queryEncoding)

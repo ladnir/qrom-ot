@@ -135,7 +135,7 @@ theorem legacy_run {α : Type} (sid : Sid) (encS : ProbComp P.EncCoins)
         · subst i
           simp [initBank]
         · simp [initBank, Function.update_of_ne hi, hbase i hi]
-      rw [he, closedHandler_unitary, PMF.pure_map, trans_inl_wiresEquiv, zeroExtend_evolve_place]
+      rw [he, closedHandler_unitary, PMF.pure_map, zeroExtend_evolve_place]
       rfl
 
 end AuthenticatedReal

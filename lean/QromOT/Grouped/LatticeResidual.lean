@@ -12,7 +12,7 @@ set_option maxRecDepth 8192
 set_option maxHeartbeats 1200000
 set_option synthInstance.maxSize 4096
 
-open Shape Shape.Encoding Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Shape Shape.Encoding Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 
 def cutoff (k : ℕ) := (rowBound k).τ
 
@@ -35,8 +35,8 @@ theorem honest_small (hq : PolynomiallyBounded q) :
   exact h.add (((h₁.add (h₂.scale (by norm_num : (0:ℝ) ≤ 4))).add h₁).add h)
 
 private theorem fresh_upper (Q : ℕ) :
-    0 ≤ freshLoss Q ∧ freshLoss Q ≤ ((4 * (Q+1) * (1+Q^2) : ℕ) : ℝ) := by
-  rw [freshLoss_eq]
+    0 ≤ pairLoss Q ∧ pairLoss Q ≤ ((4 * (Q+1) * (1+Q^2) : ℕ) : ℝ) := by
+  rw [pairLoss]
   by_cases h : Q = 0
   · subst Q; norm_num
   rw [ite_eq_right h]

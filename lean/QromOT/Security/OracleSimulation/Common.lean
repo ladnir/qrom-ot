@@ -1,6 +1,6 @@
 module
 
-public import CslibFrontier.Computability.QueryComplexity.Quantum.XorComposition
+public import CslibFrontier.Computability.Circuit.Quantum.Oracle.Basic
 
 public import QromOT.Oracle.Layout
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.RoutedOracle.Basic

@@ -6,7 +6,7 @@ Authors: Peter Rindal
 
 module
 
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.PortBudget
+public import QromOT.Efficiency.Cost.WireBudget
 public import QromOT.Security.Receiver.Statement
 public import QromOT.Security.Sender.Statement
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Security

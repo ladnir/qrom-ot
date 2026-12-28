@@ -1,15 +1,15 @@
 module
 
 public import QromOT.Security.Receiver.Freshness
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.FreshPair.TableOracle
+public import QromOT.Security.OracleSimulation.HandlerPair
 public import CslibFrontier.Computability.QueryComplexity.Quantum.PurifiedOracle.LocalQuery
 
 /-!
 # The freshness assumption proved: `paperFreshnessQ` (target T-fresh)
 
 `PaperFreshnessQ P` (`Receiver/Freshness.lean`) is eq. (4) of `mr19-one-row-qrom.tex` for the
-plain oracle `ro P`. This file proves it from the generic headline
-`QMachine.runState_score_le_of_outerCell` of cslib (`FreshPair/TableOracle.lean`), and derives
+plain oracle `ro P`. This file proves it using the OT handler bound
+`runState_score_le_of_outerCell`, and derives
 `TwoLevelFreshnessQ P` from it.
 
 The instantiation:
@@ -33,7 +33,7 @@ The instantiation:
   (`pairScore_update`), so (H2) is the mean hypothesis of `PaperFreshnessQ` after the translation
   `x = t + v` of `P.Key` (`pairScore_resample_le`). Here `κ = |Pad|`, the size of `Val z`.
 
-The loss of the headline is `freshLoss Q`, which is `paperL Q` (`FreshPair.freshLoss_eq`).
+The loss of the headline is `pairLoss Q`, which is `paperL Q`.
 
 ## Main definitions
 
@@ -54,7 +54,7 @@ namespace QromOT.BatchOTq.Receiver.FreshnessProof
 
 open QromOT.BatchOT QromOT.BatchOTq QromOT.BatchOTq.Receiver.Freshness Cslib Cslib.Quantum
   Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle Cslib.Crypto.Protocols.UC.Quantum
-  Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+  Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped BigOperators
 
 variable {P : Params}
@@ -296,7 +296,7 @@ theorem isLocalKraus_mainFun (P : Params) :
 independently, and each port is a local query, a gate of the packet hash, a read or a return, with
 cost `roCost`. -/
 theorem handlerTableLocal (P : Params) [Nonempty P.Table] [∀ a, Nonempty (P.Val a)] :
-    (ro P).HandlerTableLocal (X := P.Addr) (Val := P.Val) P.BindTable (Equiv.refl _)
+    HandlerTableLocal (ro P) (X := P.Addr) (Val := P.Val) P.BindTable (Equiv.refl _)
       (Cslib.Probability.PMF.uniformOfFintype P.BindTable) (roCost P) where
   init := by
     change (do
@@ -330,14 +330,14 @@ theorem isCostBounded_roCost {WZ : Type} {α : Type}
 
 /-! ### The theorems -/
 
-/-- **`PaperFreshnessQ` holds**: eq. (4) for `ro`, from the outer-cell headline of cslib. -/
+/-- **`PaperFreshnessQ` holds**: eq. (4) for `ro`, from the handler bound. -/
 theorem paperFreshnessQ (P : Params) [Nonempty P.Table] : PaperFreshnessQ P := by
   intro WZ _ Ref _ _ Y q hread hmain ρ i g ε hg0 hg1 hε
   have : ∀ a, Nonempty (P.Val a) := fun a => ⟨Classical.arbitrary P.Table a⟩
   let : Fintype (ro P).State := inferInstanceAs (Fintype (RO.State P))
-  have hL : paperL q = freshLoss q := by rw [freshLoss_eq]; rfl
+  have hL : paperL q = pairLoss q := by rfl
   rw [hL]
-  exact QMachine.runState_score_le_of_outerCell (handlerTableLocal P)
+  exact runState_score_le_of_outerCell (handlerTableLocal P)
     (isCostBounded_roCost hread hmain) ρ (target i) (fun b T => freshScore P g T i b) adm outer
     (pairScore g) ε (Fintype.card P.Pad) (target_ne i)
     (fun b T => freshScore_nonneg P hg0 T i b) (fun b T => freshScore_le_pairScore hg0 i b T)

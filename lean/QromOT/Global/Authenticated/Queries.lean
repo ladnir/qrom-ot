@@ -15,7 +15,7 @@ namespace QromOT.BatchOT.Global.AuthenticatedAbsorb
 
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open Cslib.Crypto.Protocols.UC.GlobalPort
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 private theorem port_sim {J J' V α : Type} {K R : J → Type} {K' R' : J' → Type}
     {c : J → ℕ} {d : J' → ℕ}
@@ -63,13 +63,12 @@ theorem joint_cost
       (Quantum.GlobalPort.bindEnv (LG := LG) (B := B) (outside D owner C) Z k z) b := by
     apply port_sim hZ
     rintro (op | ⟨(j | i) | r, e⟩) <;> exact IsCostBounded.query _
-  apply QMachine.isCostBounded_host_link_of_pot M (Z.Reg k) (fun _ => 0) 0
-    (fun _ => le_rfl) _ hz
+  apply QMachine.isCostBounded_host_link_of_potential M (Z.Reg k) (fun _ => 0) 0
+    (fun _ _ => le_rfl) _ hz
   intro q s
   simp only [Nat.add_zero]
   suffices h : IsCostBounded (portCost (direct c)) ((M.handle q).run s) (includingAdv c a q) by
-    simpa only [Nat.zero_add] using (IsCostBoundedPot.of_isCostBounded (m := 0)
-      (Φ := fun _ => 0) h (fun _ => le_rfl))
+    exact IsCostBoundedWithPotential.zero_iff.mpr h
   rcases q with (p | i) | g
   · unfold M outer
     rw [QMachine.gLiftAdversary_handle_party]

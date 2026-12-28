@@ -8,9 +8,9 @@ module
 
 public import QromOT.Security.Sender.Bridge.Erase
 public import QromOT.Security.Sender.Inv.Cost
-public import CslibFrontier.Crypto.Protocols.UC.Machine.Support
+public import CslibFrontier.Crypto.Protocols.UC.Machine.Execution
 public import CslibFrontier.Crypto.Protocols.UC.Quantum.Invariant
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.ExtractableOracle.Support
+public import QromOT.Security.Sender.Bridge.ReplySupport
 import CslibFrontier.Crypto.Game.Order
 import CslibFrontier.Probability.PMF.Bool
 
@@ -96,14 +96,14 @@ theorem mem_support_hashOf_extract (t : BitVec P.wb) (b : Book P.Packet P.wb)
   obtain ⟨x, hx, rfl⟩ := OracleComp.mem_supportWith_map_iff.mp hu
   exact mem_support_extractableOracle_extract _ _ b hx
 
-variable (OA : Type) {L V : Type} (ρ : (OA ⊕ OracleWires P.Packet P.wb) ⊕ L ↪ V)
+variable (OA : Type) {L V : Type} (ρ : (OA ⊕ ExtractWires P.Packet P.wb) ⊕ L ↪ V)
 
 /-- The empty hash call returns its dummy answer and leaves the bookkeeping. -/
 theorem mem_support_callH_idle (b : Book P.Packet P.wb) {z : HAns P × Book P.Packet P.wb}
     (hz : z ∈ OracleComp.support (((hashOf (extractableHash P)).below OA ρ).runFrom
       (callH (V := OA ⊕ L) .idle) b)) :
     z = ((none, 0), b) :=
-  Machine.mem_support_runFrom_pure _ hz
+  (Machine.mem_support_runFrom_pure _).mp hz
 
 /-- The extraction at `t`, answered by the packet hash below: the answer `(ξ, 0)` and the cut at
 the string of `t` with `ξ`. -/
@@ -144,11 +144,11 @@ theorem mem_support_runFrom_shape {ιI : Type} {I : ιI → Type} {V ρ' : Type}
       ProbOracleComp.sample (F a) >>= fun r => pure (w r.1, r.2)) s)) :
     ∃ z ∈ OracleComp.support (M.runFrom (callH call) s),
       ∃ r ∈ OracleComp.support (F z.1), y = ((w r.1, r.2), z.2) := by
-  obtain ⟨z, hz, hy⟩ := Machine.mem_support_runFrom_bind M hy
-  obtain ⟨u, hu, hy⟩ := Machine.mem_support_runFrom_bind M hy
-  obtain ⟨hu1, hu2⟩ := Machine.mem_support_runFrom_sample M _ _ hu
+  obtain ⟨z, hz, hy⟩ := (Machine.mem_support_runFrom_bind M).mp hy
+  obtain ⟨u, hu, hy⟩ := (Machine.mem_support_runFrom_bind M).mp hy
+  obtain ⟨hu1, hu2⟩ := (Machine.mem_support_runFrom_sample M _ _).mp hu
   refine ⟨z, hz, u.1, hu1, ?_⟩
-  rw [Machine.mem_support_runFrom_pure M hy, hu2]
+  rw [(Machine.mem_support_runFrom_pure M).mp hy, hu2]
 
 /-! ### The joint invariant -/
 
@@ -238,7 +238,7 @@ theorem MarkInv.decision {c c₀ : Core P} {b : Book P.Packet P.wb} (hJ : MarkIn
     obtain ⟨cut, log, bad⟩ := b
     change cut = some (bitVecEquiv P.wb y, e') at hb
     subst hb
-    simp [Book.read, hne]
+    simp [Book.read_eq, hne]
 
 section Step
 
@@ -246,7 +246,7 @@ variable [Nonempty P.Table] [Nonempty P.OutSeed] (scfg : SimConfig P) (kn : Knob
 
 /-- A network activation with no hash call leaves the bookkeeping of the packet hash below. -/
 theorem netAct_idle_book (nq : NetQ P) (c : Core P) (hcall : netCall c nq = .idle)
-    (b : Book P.Packet P.wb) {OA L V : Type} (ρ : (OA ⊕ OracleWires P.Packet P.wb) ⊕ L ↪ V)
+    (b : Book P.Packet P.wb) {OA L V : Type} (ρ : (OA ⊕ ExtractWires P.Packet P.wb) ⊕ L ↪ V)
     {y : (RoutedNetR (OTOutput P.Output) (NetR P) × Core P) × Book P.Packet P.wb}
     (hy : y ∈ OracleComp.support (((hashOf (extractableHash P)).below OA ρ).runFrom
       (netAct scfg kn nq c (V := OA ⊕ L)) b)) :
@@ -258,24 +258,24 @@ theorem netAct_idle_book (nq : NetQ P) (c : Core P) (hcall : netCall c nq = .idl
 /-- **An activation with no hash call** (`hashCall q c = idle`) leaves the bookkeeping of the
 packet hash below: its only packet-hash call is a forwarded `query`. -/
 theorem coreHandle_idle_book (q : RIdx P) (c : Core P) (hcall : Inv.hashCall q c = .idle)
-    (b : Book P.Packet P.wb) {V : Type} (ρ : (Empty ⊕ OracleWires P.Packet P.wb) ⊕ RLend P q ↪ V)
+    (b : Book P.Packet P.wb) {V : Type} (ρ : (Empty ⊕ ExtractWires P.Packet P.wb) ⊕ RLend P q ↪ V)
     {y : (RSpec P q × Core P) × Book P.Packet P.wb}
     (hy : y ∈ OracleComp.support (((hashOf (extractableHash P)).below Empty ρ).runFrom
       ((coreHandle scfg kn q).run c) b)) :
     y.2 = b := by
   rcases q with ⟨i, x⟩ | ⟨i, x⟩ | nq
-  · exact congrArg Prod.snd (Machine.mem_support_runFrom_pure _ hy)
-  · exact congrArg Prod.snd (Machine.mem_support_runFrom_pure _ hy)
+  · exact congrArg Prod.snd ((Machine.mem_support_runFrom_pure _).mp hy)
+  · exact congrArg Prod.snd ((Machine.mem_support_runFrom_pure _).mp hy)
   · rcases nq with i | i | ⟨i, m⟩ | cq
     · exact netAct_idle_book scfg kn (.deliver i) c hcall b ρ hy
     · exact netAct_idle_book scfg kn (.read i) c hcall b ρ hy
     · exact netAct_idle_book scfg kn (.inject i m) c hcall b ρ hy
     · cases cq
-      · obtain ⟨z, hz, hy⟩ := Machine.mem_support_runFrom_bind _ hy
-        rw [Machine.mem_support_runFrom_pure _ hy]
+      · obtain ⟨z, hz, hy⟩ := (Machine.mem_support_runFrom_bind _).mp hy
+        rw [(Machine.mem_support_runFrom_pure _).mp hy]
         exact QMachine.mem_support_below_query_inl _ _ _ _ _ hz
-      · obtain ⟨z, hz, hy⟩ := Machine.mem_support_runFrom_bind _ hy
-        rw [Machine.mem_support_runFrom_pure _ hy]
+      · obtain ⟨z, hz, hy⟩ := (Machine.mem_support_runFrom_bind _).mp hy
+        rw [(Machine.mem_support_runFrom_pure _).mp hy]
         exact mem_support_hashOf_query b
           ((hashOf (extractableHash P)).mem_support_below_query_inr Empty ρ HashQ.query _ b hz)
 
@@ -283,7 +283,7 @@ theorem coreHandle_idle_book (q : RIdx P) (c : Core P) (hcall : Inv.hashCall q c
 possible result of `coreHandle` run against the packet hash placed below ends in a core and a
 bookkeeping with `MarkInv`. -/
 theorem MarkInv.step (q : RIdx P) (c : Core P) (b : Book P.Packet P.wb) (hJ : MarkInv (c, b))
-    {V : Type} (ρ : (Empty ⊕ OracleWires P.Packet P.wb) ⊕ RLend P q ↪ V)
+    {V : Type} (ρ : (Empty ⊕ ExtractWires P.Packet P.wb) ⊕ RLend P q ↪ V)
     (y : (RSpec P q × Core P) × Book P.Packet P.wb)
     (hy : y ∈ OracleComp.support (((hashOf (extractableHash P)).below Empty ρ).runFrom
       ((coreHandle scfg kn q).run c) b)) :

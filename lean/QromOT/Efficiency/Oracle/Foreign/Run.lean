@@ -5,7 +5,7 @@ noncomputable section
 namespace QromOT.BatchOT.Global.ForeignSeed
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open QromOT.BatchOTq AuthenticatedLayout GlobalLayout SessionRouting FourPort NativeSequence
-open Cslib.Quantum.PurifiedOracle Cslib.Quantum.CompressedOracle FreshPair ReceiverWide
+open Cslib.Quantum.PurifiedOracle Cslib.Quantum.CompressedOracle OracleHistory ReceiverWide
 open OracleComp (IsCostBounded)
 set_option backward.isDefEq.respectTransparency false
 

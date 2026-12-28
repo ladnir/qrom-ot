@@ -38,9 +38,9 @@ theorem exists_routedQuery {A : Type} {enc : A ↪ List Bool} {a b : A → ℕ}
     (hs : ComputableInPolyTime bank enc (encList queryEncoding))
     (hr : ComputableInPolyTime route (encProd enc encBits) routeEncoding)
     (he : ComputableInPolyTime encode (encProd (encProd enc encBits) encBits) encBits) :
-    Nonempty (Quantum.CleanXor.Family enc a b fun p x j =>
+    Nonempty (CleanXor.Family enc a b fun p x j =>
       (routedEval bank route encode (p, List.ofFn x)).getD j.val false) :=
-  Quantum.CleanXor.exists_family_getD ha hb (polyTime_routedEval hs hr he)
+  CleanXor.exists_family_getD ha hb (polyTime_routedEval hs hr he)
 
 theorem routedEval_invalid {A : Type} (bank : A → List QueryData)
     (route : A × List Bool → Route)

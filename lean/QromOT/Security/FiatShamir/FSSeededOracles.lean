@@ -290,7 +290,7 @@ of the final measurement is quadratic in the amplitudes, so it is a sum of funct
 
 section Dependent
 open Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Quantum.PurifiedOracle
-open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 variable {X : Type} {Val : X → Type}
 
 /-- Finite sums of functions of the table, each of which depends on at most `d` entries. -/
@@ -484,7 +484,7 @@ theorem run_reinit_fools {X : Type} [Fintype X] [DecidableEq X] {Val : X → Typ
     [Fintype β]
     {M : Cslib.Crypto.Protocols.UC.Quantum.QMachine O (fun _ : Empty => Empty) OracleSpec.empty LE Rp}
     {Rest : Type} {e : M.State ≃ Cslib.Quantum.TableRegister.Table Val × Rest} {μ : PMF Rest}
-    {cost : ιE → ℕ} (hM : M.HandlerTableLocal Rest e μ cost) {D : Type} [Fintype D] [Nonempty D]
+    {cost : ιE → ℕ} (hM : HandlerTableLocal M Rest e μ cost) {D : Type} [Fintype D] [Nonempty D]
     {q : ℕ} {H : D → Cslib.Quantum.TableRegister.Table Val} (ind : FoolsLocal (2*q) H)
     (init : ProbComp M.State)
     (hinit : init.eval = (ProbComp.uniform D).eval.bind fun c => μ.map fun r => e.symm (H c, r))
@@ -509,7 +509,7 @@ theorem run_reinit_fools {X : Type} [Fintype X] [DecidableEq X] {Val : X → Typ
 
 section Backends
 open Cslib.Quantum Cslib.Quantum.TableRegister Cslib.Crypto.Protocols.UC.Quantum
-open Cslib.Crypto.Protocols.UC.Quantum.RoutedOracle Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.RoutedOracle Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open Cslib.Quantum.PurifiedOracle Cslib.Quantum.CompressedOracle
 
 variable {X : Type} [Fintype X] [DecidableEq X] (V : X → Type) [∀ x, Fintype (V x)]
@@ -544,7 +544,7 @@ theorem seededRO_run {D : Type} (sample : ProbComp D) (H : D → Table V) :
 omit [∀ x, DecidableEq (V x)] in
 /-- **The table oracle is table-local**, with no rest and one query or read per call. -/
 theorem tableRO_local :
-    (TableRO V addr enc).HandlerTableLocal (Val := V) PUnit (Equiv.prodPUnit _).symm (PMF.pure ())
+    HandlerTableLocal (TableRO V addr enc) (Val := V) PUnit (Equiv.prodPUnit _).symm (PMF.pure ())
       (fun _ => 1) where
   init := by
     rw [ProbComp.eval_uniform]
@@ -575,7 +575,7 @@ the budget (`comp`), and exact run equalities around it (`of_runEq`, `trans`). -
 
 section Within
 open Cslib.Quantum Cslib.Crypto.Protocols.UC.Quantum
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 /-- Every program costs nothing under a cost that vanishes. -/
 theorem isCostBounded_of_zero {ι β : Type} {spec : ι → Type} {cost : ι → ℕ}
@@ -613,15 +613,13 @@ theorem keepRight_link {W α : Type} (B : QMachine.Parallel.Closed OB LB EB) (c 
     (hZ : IsCostBounded (portCost (Sum.elim c fun _ => 0)) Z q) :
     IsCostBounded (portCost (LE := LA) (WZ := W ⊕ OB) c)
       (((QMachine.Parallel.keepRight B LA EA).host W).link Z) q := by
-  have h := QMachine.isCostBounded_host_link_of_pot (QMachine.Parallel.keepRight B LA EA) W
-    (c := Sum.elim c fun _ => 0) (cI := c) (fun _ => 0) 0 (fun _ => le_rfl) ?_ hZ
+  have h := QMachine.isCostBounded_host_link_of_potential (QMachine.Parallel.keepRight B LA EA) W
+    (c := Sum.elim c fun _ => 0) (cI := c) (fun _ => 0) 0 (fun _ _ => le_rfl) ?_ hZ
   · simpa using h
   · rintro (i | j) s
-    · exact (IsCostBoundedPot.of_isCostBounded (m := 0)
-        ((OracleComp.IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _) fun _ => le_rfl).mono
+    · exact (IsCostBoundedWithPotential.zero_iff.mpr ((OracleComp.IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _)).mono
           (by simp [portCost])
-    · exact (IsCostBoundedPot.of_isCostBounded (m := 0)
-        (free_deviceAt (L := LA) (E := EA) _ c _) fun _ => le_rfl)
+    · exact (IsCostBoundedWithPotential.zero_iff.mpr (free_deviceAt (L := LA) (E := EA) _ c _))
 
 /-- **The budget below `keepLeft`**, as `keepRight_link`. -/
 theorem keepLeft_link {W α : Type} (A : QMachine.Parallel.Closed OA LA EA) (c : ιB → ℕ)
@@ -629,14 +627,12 @@ theorem keepLeft_link {W α : Type} (A : QMachine.Parallel.Closed OA LA EA) (c :
     (hZ : IsCostBounded (portCost (Sum.elim (fun _ => 0) c)) Z q) :
     IsCostBounded (portCost (LE := LB) (WZ := W ⊕ OA) c)
       (((QMachine.Parallel.keepLeft A LB EB).host W).link Z) q := by
-  have h := QMachine.isCostBounded_host_link_of_pot (QMachine.Parallel.keepLeft A LB EB) W
-    (c := Sum.elim (fun _ => 0) c) (cI := c) (fun _ => 0) 0 (fun _ => le_rfl) ?_ hZ
+  have h := QMachine.isCostBounded_host_link_of_potential (QMachine.Parallel.keepLeft A LB EB) W
+    (c := Sum.elim (fun _ => 0) c) (cI := c) (fun _ => 0) 0 (fun _ _ => le_rfl) ?_ hZ
   · simpa using h
   · rintro (i | j) s
-    · exact (IsCostBoundedPot.of_isCostBounded (m := 0)
-        (free_deviceAt (L := LB) (E := EB) _ c _) fun _ => le_rfl)
-    · exact (IsCostBoundedPot.of_isCostBounded (m := 0)
-        ((OracleComp.IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _) fun _ => le_rfl).mono
+    · exact (IsCostBoundedWithPotential.zero_iff.mpr (free_deviceAt (L := LB) (E := EB) _ c _))
+    · exact (IsCostBoundedWithPotential.zero_iff.mpr ((OracleComp.IsCostBounded.query _).bind (m := 0) fun _ => .pure _ _)).mono
           (by simp [portCost])
 
 end Within

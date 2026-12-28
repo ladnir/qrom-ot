@@ -269,7 +269,7 @@ theorem host_runFrom_port_liftBind {O ιE : Type} {LE Rp : ιE → Type}
     ((M.host WZ).runFrom_query (.inr ⟨q, l⟩) s)
 
 variable {O : Type} (H : QMachine O (fun _ : Empty => Empty) OracleSpec.empty
-  (OraclePort.Lend (X := P.Packet) (n := P.wb) (bits P.Packet)) OraclePort.Reply)
+  (HiddenPort.Lend (X := P.Packet) (bits P.Packet) P.wb) AddressReply)
 
 /-- **Programs equal up to `extract`, run against the full and the blind adapter, are in
 lockstep**, with related results and equal final states of `H`. -/

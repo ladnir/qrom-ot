@@ -32,7 +32,7 @@ set_option exponentiation.threshold 2048
 
 open QromOT.BatchOT QromOT.BatchOT.Instance QromOT.BatchOT.CorruptSender
 open QromOT.BatchOT.Receiver.Hiding169 (rowHiding169)
-open Cslib.Crypto.Protocols.UC.Quantum.Extraction (extractErr₁ extractErr₂ coe_extractErr₁
+open QromOT.BatchOTq.Sender.Bridge (extractErr₁ extractErr₂ coe_extractErr₁
   coe_extractErr₂)
 
 /-! ### Cardinalities -/

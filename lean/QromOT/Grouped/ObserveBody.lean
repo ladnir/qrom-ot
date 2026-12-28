@@ -13,7 +13,7 @@ set_option maxHeartbeats 900000
 variable {P : Params} {S : Shape P}
 
 namespace Checkpoint
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped Classical
 variable {Sid W : Type} [DecidableEq Sid] (E : S.Encoding Sid) (sid : Sid)
   (T : S.Table) (k : S.First) (Y : E.CallerProgram W Bool) (g : GlobalState S Sid)

@@ -30,7 +30,7 @@ private theorem oracle_budget {α : Type} (s : Memory P) {p : ProbOracleComp (RO
   · cases q with
     | mainQuery | bindQuery | bindRead => exact IsCostBounded.query _
     | mainRead a =>
-      unfold oracle
+      simp only [oracle]
       split
       · exact .pure _ _
       · exact IsCostBounded.query _

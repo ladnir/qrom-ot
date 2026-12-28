@@ -10,8 +10,8 @@ The plain packet hash `hashTable P` (S0) and the table oracle of stream 1 behind
 `QMachine.run_eq_of_map` with the state map `(T, book) ↦ fun p => (bitVecEquiv P.wb).symm (T p)`:
 
 * the bijection carries the uniform table of strings to the uniform `BindTable`;
-* the gates agree, `tableQueryGate (decode P.Packet) T = xorGate (bindFun P Hb)`, because
-  `tableAnswer` sends the strings that code no packet to `0`, as `bindFun` does;
+* the gates agree, `the unrouted typed table gate = xorGate (bindFun P Hb)`, because
+  `typedTableAnswer` sends the strings that code no packet to `0`, as `bindFun` does;
 * the reads agree, and both `extract`s reply `none` (the bookkeeping is forgotten by the map).
 
 Below every closed outer machine the two compositions then have the same law
@@ -50,9 +50,11 @@ def tableToBind (s : Table (fun _ : P.Packet => Fin P.wb → Bool) × Book P.Pac
 /-- **The two answers agree**: the table oracle's answer at `decode P.Packet` is `bindFun` of the
 table read as a `BindTable`, junk strings included. -/
 theorem tableAnswer_eq_bindFun (T : Table fun _ : P.Packet => Fin P.wb → Bool) :
-    tableAnswer (decode P.Packet) T = bindFun P (fun p => (bitVecEquiv P.wb).symm (T p)) := by
+    CompressedOracle.typedTableAnswer (fun _ => Function.Embedding.refl _)
+      (RoutedOracle.routedAddr (decode P.Packet) fun _ => false) T = bindFun P (fun p => (bitVecEquiv P.wb).symm (T p)) := by
   funext x
-  unfold tableAnswer bindFun
+  rw [RoutedOracle.typedTableAnswer_routedAddr]
+  unfold bindFun
   cases decode P.Packet x with
   | none => rfl
   | some p => exact ((bitVecEquiv P.wb).apply_symm_apply (T p)).symm
@@ -88,7 +90,8 @@ theorem handle_tableToBind (q : HashQ P)
     have hL : (fun x => (x.1, tableToBind x.2)) <$>
           ((hashOfBlind (forget (tableHash P))).handle .query).run s =
         PFunctor.FreeM.liftBind (Sum.inr (Sum.inl ⟨bits P.Packet + P.wb, Function.Embedding.inr,
-          .unitary (xorGate (tableAnswer (decode P.Packet) s.1))⟩))
+          .unitary (xorGate (CompressedOracle.typedTableAnswer (fun _ => Function.Embedding.refl _)
+      (RoutedOracle.routedAddr (decode P.Packet) fun _ => false) s.1))⟩))
           fun _ => pure ((), tableToBind s) := rfl
     have hR : ((hashTable P).handle .query).run (tableToBind s) =
         PFunctor.FreeM.liftBind (Sum.inr (Sum.inl ⟨bits P.Packet + P.wb, Function.Embedding.inr,

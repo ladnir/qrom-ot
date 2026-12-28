@@ -1,6 +1,6 @@
 import QromOT.Efficiency.Oracle.Gate.Basic
 import CslibFrontier.Computability.Circuit.Quantum.Parallel
-import CslibFrontier.Computability.Circuit.Quantum.CleanXor.Uniform
+import QromOT.Efficiency.Oracle.Bennett
 import CslibFrontier.Computability.Circuit.Quantum.Oracle.Controller.Circuit
 
 /-! # Exact evolution of a gate list inside a larger register -/

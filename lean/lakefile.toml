@@ -7,8 +7,8 @@ platformIndependent = true
 
 [[require]]
 name = "cslib-frontier"
-git = "https://github.com/ladnir/cslib-frontier.git"
-rev = "7509af55b77cf452d8ae589fdfe4816f19b8bc25"
+git = "https://github.com/cslib-community/cslib-frontier.git"
+rev = "6615d02834113f2a44ebd16945bc9b763438d11d"
 
 [[lean_lib]]
 name = "QromOT"

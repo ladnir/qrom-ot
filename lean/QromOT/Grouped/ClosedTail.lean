@@ -1,4 +1,5 @@
 import QromOT.Grouped.ClosedPair
+import QromOT.Grouped.Scene
 import QromOT.Grouped.TailQuantum
 
 /-! # Charging all discarded ciphertext tails to the caller's query budget -/
@@ -11,7 +12,7 @@ set_option synthInstance.maxSize 2400
 set_option maxHeartbeats 900000
 variable {P : Params} {S : Shape P}
 
-open Finset Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Finset Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 open scoped Classical BigOperators
 open QromOT.BatchOTq.Receiver.Rows
 
@@ -36,7 +37,7 @@ theorem closed_tail :
       ∑ x, Cells.weight Z ρ x * scoreCost H x.2 (p x.1) (only (S.retain H x.2 (p x.1))) := by
     rw [Fintype.expect_eq_sum_div_card,div_eq_inv_mul,Fintype.sum_prod_type,sum_comm
       (s := (univ : Finset β))]
-    simp only [Cells.weight,mul_sum,mul_assoc]
+    simp only [Cells.weight,closed,mul_sum,mul_assoc]
   rw [eq]
   simp only [scoreCost,only,retain,mul_sum]
   rw [sum_comm]

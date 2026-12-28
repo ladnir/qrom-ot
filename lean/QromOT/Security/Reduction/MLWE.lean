@@ -5,7 +5,7 @@ Authors: Peter Rindal
 -/
 
 import QromOT.Security.Reduction.Headline
-import CslibFrontier.Crypto.Protocols.UC.Quantum.ExtractableOracle
+import CslibFrontier.Crypto.Protocols.UC.Quantum.MapReply
 
 /-!
 # The headline at `batch169` up to single-challenge Module-LWE

@@ -1,7 +1,7 @@
 module
 
 public import QromOT.Security.Passive.Tails.Prob
-public import CslibFrontier.Crypto.Protocols.UC.Quantum.InitLaw
+public import CslibFrontier.Probability.StatisticalDistance.CloseTo
 
 /-!
 # Step 3 of the passive chain: both tails of every row replaced
@@ -12,8 +12,7 @@ tails `tl i 0`, `tl i 1` (`hideTails`). `PCfg.h2 = tails ∅` and `PCfg.h3 = tai
 ## One row (`step3_row`)
 
 For `i ∉ R`, `tails R` and `tails (insert i R)` differ only in row `i` of the packet. Their initial
-laws are within `2 τ` (`tails_close`), and G4 (`abs_sub_run_withInit_le_of_closeTo`) carries this to
-every run.
+laws are within `2 τ` (`tails_close`), and `CloseTo.bind_left` carries this to every run.
 
 * The initial law, unfolded (`eagerOf_tails`): a chain of independent draws, of which the hybrid
   reads `T₀`, `Hb`, `n`, `b`, `K`, `ρ`, `ab`, the sender's coins and `tl`.
@@ -311,10 +310,10 @@ theorem step3_row (hS : encS.eval = P.encLaw) (hpad : ∀ x : P.Pad, x + x = 0)
     (ρ : DeviceState (Wires.card WZ) Ref Unit) (S : Set α) :
     |(((POuter P encS keyS H (PCfg.tails P R)).run Y ρ).toOuterMeasure S).toReal -
         (((POuter P encS keyS H (PCfg.tails P (insert i R))).run Y ρ).toOuterMeasure S).toReal| ≤
-      2 * H.τ :=
-  QMachine.abs_sub_run_withInit_le_of_closeTo (POuter₀ P encS keyS H)
-    (init₀ P encS keyS H (PCfg.tails P R)) (init₀ P encS keyS H (PCfg.tails P (insert i R)))
-    (by linarith [H.τ_nonneg]) (tails_close encS H keyS hS hpad R i hi) Y ρ S
+      2 * H.τ := by
+  rw [QMachine.run_eq_bind, QMachine.run_eq_bind]
+  exact ((tails_close encS H keyS hS hpad R i hi).bind_left _).abs_toReal_sub_le
+    (by linarith [H.τ_nonneg]) S
 
 /-- **The telescope**: `tails ∅` and `tails s` are within `|s| · 2 τ`. -/
 theorem step3_tele (hS : encS.eval = P.encLaw) (hpad : ∀ x : P.Pad, x + x = 0)

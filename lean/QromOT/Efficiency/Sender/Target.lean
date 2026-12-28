@@ -1,3 +1,4 @@
+import QromOT.Efficiency.Cost.WireBudget
 import QromOT.Global.Authenticated.Sender.Bound
 import QromOT.Security.FiatShamir.Key.Test
 import CslibFrontier.Languages.Probabilistic.QueryCount.Scale
@@ -9,7 +10,7 @@ namespace QromOT.BatchOT.Global.CertifiedSender
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open QromOT.BatchOTq Compact
 open FS.KeyMemory (sampleMachine)
-open OracleComp (IsCostBounded IsCostBoundedPot)
+open OracleComp (IsCostBounded IsCostBoundedWithPotential)
 
 variable {P : Params} [Nonempty P.Table] [Nonempty P.Seed] [Nonempty P.OutSeed]
 
@@ -24,8 +25,8 @@ theorem target_reads {W α : Type} (keyS : ProbComp P.KeyCoins) (ch : CorruptSen
   have hy := hY.mul_of_le (c := activation P)
     (cost' := portCost (WZ := W) (LE := FS.CutLend P) (fun _ => activation P)) (by
       rintro (_ | _ | ⟨_,_⟩) <;> simp [portCost])
-  have h := QMachine.isCostBounded_host_link_of_pot (sampleMachine keyS ch) W
-    (c := fun _ => activation P) (cI := fun _ => 1) (fun _ => 0) 0 (fun _ => le_rfl)
+  have h := QMachine.isCostBounded_host_link_of_potential (sampleMachine keyS ch) W
+    (c := fun _ => activation P) (cI := fun _ => 1) (fun _ => 0) 0 (fun _ _ => le_rfl)
     (fun q ds => by
       rcases ds with ⟨d,s⟩
       have hh := (FS.KeyMemory.machine_bound d ch).2 q s
@@ -34,8 +35,7 @@ theorem target_reads {W α : Type} (keyS : ProbComp P.KeyCoins) (ch : CorruptSen
       have hd : IsCostBounded (portCost (fun _ => 1))
           (((sampleMachine keyS ch).handle q).run (d,s)) (activation P) :=
         (OracleComp.isCostBounded_map_iff _ _ _).mpr hc
-      simpa only [Nat.zero_add] using
-        (IsCostBoundedPot.of_isCostBounded (m := 0) (Φ := fun _ => 0) hd (fun _ => le_rfl))) hy
+      exact IsCostBoundedWithPotential.zero_iff.mpr hd) hy
   simpa [Nat.add_zero, Nat.mul_comm] using h
 
 end QromOT.BatchOT.Global.CertifiedSender

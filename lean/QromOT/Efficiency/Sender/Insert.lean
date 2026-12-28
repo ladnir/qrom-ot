@@ -1,5 +1,5 @@
 import QromOT.Efficiency.Sender.OneRow
-import CslibFrontier.Crypto.Computational.LWE.QuantumAdvice
+import QromOT.Efficiency.AdvisedMatrix
 
 /-! Efficient insertion of one ordinary LWE sample in a fixed row context. -/
 noncomputable section

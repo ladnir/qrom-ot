@@ -68,7 +68,7 @@ theorem triple_publicWord {p n : ℕ} (c : Word a → Bool) (d : Word a → Word
 open PhysicalRouting (Basis width wireBasis numberBasis publicWord scratchWord publicSlice
   joinAnswer switchPair switchBasis nativeBasis foreignBasis)
 open NativeEval
-open Cslib.Crypto.Protocols.UC.Quantum.FreshPair
+open Cslib.Crypto.Protocols.UC.Quantum.OracleHistory
 
 def clean (z : Basis P a b) : Prop := ∀ h, xorInput (scratchWord h z) = 0
 
