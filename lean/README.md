@@ -74,6 +74,15 @@ reductions, and auxiliary lemmas outside those dependency trees.
 including generated and private declarations. It rejects axioms other than
 `propext`, `Classical.choice` and `Quot.sound`, checks the public signature
 at a word-valued session identifier and prints selected axiom reports.
+The audit shares Lean's dependency cache across declarations in a single run.
+It fails if a dependency cannot be resolved or a selected declaration falls
+outside the audited modules.
+
+For a local edit, build the affected module first, for example
+`lake build QromOT.Algebra.OutputMap`. Run the two commands above for the
+full check. `Checks` already imports the main theorem, so a separate
+`lake build QromOT` is unnecessary. Keep `.lake` between runs so that
+Lake can reuse unchanged proofs.
 
 ## Binary and four-way batch OT
 
