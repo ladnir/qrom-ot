@@ -176,20 +176,21 @@ theorem closed_schedule {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
     (k : ℕ) (C : Finset (Fin 2)) (q : Schedule P) (e : Empty ↪ W)
     (st : AuthenticatedReal.LocalState sid encS keyS k C)
     (g : SetupState P Sid) (ρ : DeviceState (Wires.card W) Ref Unit) (r : RecvCoins P) :
-    (stock sid encS keyS d k C).closedCall W Ref (.inr ⟨.inl (.inr (.inr q)),e⟩)
-      ((((),st),g),zeroExtend ρ (Wires.card (StockReg P Sid))) =
-    (stock sid encS keyS d' k C).closedCall W Ref (.inr ⟨.inl (.inr (.inr q)),e⟩)
-      ((((),st),g),zeroExtend ρ (Wires.card (StockReg P Sid))) := by
+    -- The result type is independent of the fallback. Pin it here so that
+    -- elaboration never needs to compare the two composed machine states.
+    @Eq (PMF (RoutedNetR (OTOutput P.Output) (Option (FS.Message P)) ×
+      ((Unit × AuthenticatedReal.LocalState sid encS keyS k C) × SetupState P Sid) ×
+      DeviceState (Wires.card (W ⊕ StockReg P Sid)) Ref Unit))
+    ((stock sid encS keyS d k C).closedCall W Ref (.inr ⟨.inl (.inr (.inr q)),e⟩)
+      ((((),st),g),zeroExtend ρ (Wires.card (StockReg P Sid))))
+    ((stock sid encS keyS d' k C).closedCall W Ref (.inr ⟨.inl (.inr (.inr q)),e⟩)
+      ((((),st),g),zeroExtend ρ (Wires.card (StockReg P Sid)))) := by
   have hl := closed_kernel (W := W) (Ref := Ref) sid encS keyS d k C q e st g ρ
   have hr := closed_kernel (W := W) (Ref := Ref) sid encS keyS d' k C q e st g ρ
   let output (v : (Option (FS.Message P) × AuthenticatedReal.LocalState sid encS keyS k C) × Unit) :=
     ((Sum.inr v.1.1 : RoutedNetR (OTOutput P.Output) (Option (FS.Message P))),
       (((),v.1.2),g),zeroExtend ρ (Wires.card (StockReg P Sid)))
   have he := congrArg (PMF.map output) (schedule_fallback_irrel sid encS keyS k C q st (unpack g.lookup) r d d')
-  refine Eq.trans hl ?_
-  refine Eq.trans ?_ hr.symm
-  exact he
-
-
+  exact hl.trans (he.trans hr.symm)
 
 end QromOT.BatchOT.Global.HonestQPTFallbackRun

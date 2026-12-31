@@ -46,7 +46,7 @@ private theorem handle_party (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : Pr
     (((stock sid encS keyS d k C).handle (.inl (.inl (i,x)))).run (((),u),g)) =
       let r := AuthenticatedReal.partyKernel sid encS keyS k C i x u
       pure (r.1, (((),r.2),g)) := by
-  rcases allCases C with rfl | rfl | rfl | rfl <;> fin_cases i <;> cases x <;> rfl
+  rcases allCases C with rfl | rfl | rfl | rfl <;> fin_cases i <;> rfl
 
 set_option maxHeartbeats 1600000 in
 private theorem handle_routed_input (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins)
@@ -54,7 +54,7 @@ private theorem handle_routed_input (sid : Sid) (encS : ProbComp P.EncCoins) (ke
     (u : AuthenticatedReal.LocalState sid encS keyS k C) (g : Bank P Sid) :
     (((stock sid encS keyS d k C).handle (.inl (.inr (.inl (i,x))))).run (((),u),g)) =
       pure (.inl none, (((),u),g)) := by
-  rcases allCases C with rfl | rfl | rfl | rfl <;> fin_cases i <;> cases x <;> rfl
+  rcases allCases C with rfl | rfl | rfl | rfl <;> fin_cases i <;> rfl
 
 
 def commonStep (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d : P.Table)
@@ -85,14 +85,19 @@ private theorem setupLaws (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbC
   · intro c w u g _
     exact AuthenticatedSetupSteps.handle_program (bound sid encS keyS d) adv k C c w ((),u) g
 
-set_option maxHeartbeats 6000000 in
-private theorem classicalLaw {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
-    (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d d' : P.Table)
-    (k : ℕ) (C : Finset (Fin 2)) (r : RecvCoins P) :
-    ClassicalLaw (W := W) (Ref := Ref) (stock sid encS keyS d k C) (repr sid encS keyS d k C)
-      (commonStep sid encS keyS d' k C) (fun _ => True) := by
-  intro j e u g ρ _
-  dsimp only [placeState, repr]
+-- Express the command law with the physical state and register types explicit.
+-- This keeps dispatch independent of the choice of default table.
+private theorem closed_step {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
+    (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d : P.Table)
+    (k : ℕ) (C : Finset (Fin 2)) (j : AuthenticatedReal.ReplayCommand P) (e : ReplayL P k j ↪ W)
+    (u : AuthenticatedReal.LocalState sid encS keyS k C) (g : Bank P Sid)
+    (ρ : DeviceState (Wires.card W) Ref Unit) :
+    let r := Wires.card (ReceiverReal.StockReg P Sid)
+    (stock sid encS keyS d k C).closedCall W Ref (.inr ⟨.inl j,e⟩)
+      ((((),u),g),zeroExtend ρ r) =
+      (commonStep sid encS keyS d k C j (u,g)).map
+        (fun (v,u',g') => (v,(((),u'),g'),zeroExtend ρ r)) := by
+  dsimp only
   rcases j with ⟨i,x⟩ | (⟨i,x⟩ | q)
   · erw [QMachine.closedCall_inr, handle_party, ProbOracleComp.simulate_pure,
       ProbOracleComp.runWith_pure, PMF.pure_map]
@@ -100,10 +105,36 @@ private theorem classicalLaw {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq
   · erw [QMachine.closedCall_inr, handle_routed_input, ProbOracleComp.simulate_pure,
       ProbOracleComp.runWith_pure, PMF.pure_map]
     simp only [commonStep, PMF.pure_map]
-  · have h := (closed_schedule sid encS keyS d d' k C q e u g ρ r).trans
-      (closed_kernel sid encS keyS d' k C q e u g ρ)
-    simp only [commonStep, PMF.map_comp]
-    exact h
+  · simp only [commonStep, PMF.map_comp]
+    exact closed_kernel sid encS keyS d k C q e u g ρ
+
+private theorem commonStep_eq (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins)
+    (d d' : P.Table) (k : ℕ) (C : Finset (Fin 2)) (r : RecvCoins P) :
+    commonStep sid encS keyS d k C = commonStep sid encS keyS d' k C := by
+  funext j ⟨u,g⟩
+  rcases j with ⟨i,x⟩ | (⟨i,x⟩ | q)
+  · rfl
+  · rfl
+  · simp only [commonStep]
+    rw [schedule_fallback_irrel sid encS keyS k C q u (AuthenticatedLayout.unpack g.lookup) r d d']
+
+private theorem stock_replay {W Ref α : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
+    (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d : P.Table)
+    (k : ℕ) (C : Finset (Fin 2))
+    (Y : ProbOracleComp (WidePorts P Sid W (ReplayL P k) (AuthenticatedReal.ReplayReply P)) α)
+    (ρ : DeviceState (Wires.card W) Ref Unit) :
+    (stock sid encS keyS d k C).run Y ρ =
+      (stock sid encS keyS d k C).init.eval.bind fun s =>
+        (ProbOracleComp.runWith (nativeHandler (commonStep sid encS keyS d k C))
+          Y ((s.1.2, s.2), ρ)).map Prod.fst := by
+  have law : ClassicalLaw (W := W) (Ref := Ref) (stock sid encS keyS d k C)
+      (repr sid encS keyS d k C) (commonStep sid encS keyS d k C) (fun _ => True) := by
+    intro j e u g σ _
+    exact closed_step sid encS keyS d k C j e u g σ
+  exact run_native_init (stock sid encS keyS d k C)
+    (repr sid encS keyS d k C) (commonStep sid encS keyS d k C)
+    (setupLaws sid encS keyS d k C) law (stock sid encS keyS d k C).init.eval
+    (fun s => (s.1.2, s.2)) (PMF.map_id _).symm Y ρ
 
 set_option maxHeartbeats 6000000 in
 /-- The complete initialized native execution is insensitive to the
@@ -114,13 +145,12 @@ theorem stock_run_pair {W Ref α : Type} [Wires W] [Fintype Ref] [DecidableEq Re
     (Y : ProbOracleComp (WidePorts P Sid W (ReplayL P k) (AuthenticatedReal.ReplayReply P)) α)
     (ρ : DeviceState (Wires.card W) Ref Unit) :
     (stock sid encS keyS d k C).run Y ρ = (stock sid encS keyS d' k C).run Y ρ := by
-  let μ : PMF ((Unit × AuthenticatedReal.LocalState sid encS keyS k C) × Bank P Sid) :=
-    (stock sid encS keyS d k C).init.eval
-  have replay (t : P.Table) := run_native_init (stock sid encS keyS t k C)
-    (repr sid encS keyS t k C) (commonStep sid encS keyS d' k C)
-    (setupLaws sid encS keyS t k C) (classicalLaw sid encS keyS t d' k C r)
-    μ (fun s => (s.1.2, s.2)) (PMF.map_id μ).symm Y ρ
-  exact (replay d).trans (replay d').symm
+  rw [stock_replay, stock_replay, commonStep_eq sid encS keyS d d' k C r]
+  -- The fallback changes only the command handler. Project out the common
+  -- initial distribution before comparing the two executions.
+  simp only [stock, qgExecMachine, QMachine.comp, QMachine.shareRight, QMachine.routeCorrupt,
+    bound, Quantum.GlobalPort.bindTarget, Quantum.GlobalPort.bindPort,
+    Quantum.GlobalPort.simulatePorts, rawProtocol]
 
 theorem stock_run {W Ref α : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
     (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d : P.Table)
