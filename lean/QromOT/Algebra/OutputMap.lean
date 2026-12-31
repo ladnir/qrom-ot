@@ -1,6 +1,13 @@
 module
 
-public import Mathlib
+public import Mathlib.LinearAlgebra.Dual.Lemmas
+public import Mathlib.LinearAlgebra.Matrix.Dual
+public import Mathlib.FieldTheory.Finiteness
+public import Mathlib.Algebra.Field.ZMod
+public import Mathlib.Data.Fintype.BigOperators
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.Push
 
 /-!
 # The output map of the batch OT and its rank under a corrupt sender

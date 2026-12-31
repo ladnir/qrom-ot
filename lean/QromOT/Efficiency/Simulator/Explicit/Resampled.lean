@@ -21,24 +21,35 @@ variable {Sid : Type} [Session Sid] [DecidableEq Sid] {F : ℕ → Params}
 abbrev explicitController (k : ℕ) :=
   controller sid (I.enc k) (I.key k) (I.cfg k) (I.hide k) (d k)
 
+-- Keep the dependent projections together while simplifying the dispatch.
+private def initial {O A B : Type} {L I : A → Type} {K E : B → Type}
+    (M : QMachine O L I K E) : Σ σ : Type, ProbComp σ := ⟨M.State, M.init⟩
+
+private theorem initial_lower {O A B : Type} {L I : A → Type} {K E : B → Type}
+    (M : QMachine O L I K E) :
+    initial (CertifiedSimLowerController.machine M) = initial M := rfl
+
+private theorem same_initial (k j : ℕ) (C : Finset (Fin 2)) :
+    initial ((CertifiedProfile.controller I sid k).machine j C) =
+      initial ((explicitController I sid d k).machine j C) := by
+  -- Split the dispatch symbolically, before reducing any concrete Finset equality.
+  simp only [explicitController, controller, CertifiedSimLowerExec.lowerScoped,
+    CertifiedProfile.controller, rawController, CertifiedSimLowerController.controller,
+    CertifiedSimBudget.controller, initial_lower]
+  split_ifs <;> rfl
+
 theorem state_eq (k j : ℕ) (C : Finset (Fin 2)) :
     ((CertifiedProfile.controller I sid k).machine j C).State =
-      ((explicitController I sid d k).machine j C).State := by
-  by_cases h₀ : C = ∅
-  · simp [explicitController,controller,CertifiedSimLowerExec.lowerScoped,CertifiedProfile.controller,
-      rawController,CertifiedSimLowerController.controller,CertifiedSimBudget.controller,h₀,
-      CertifiedSimLowerController.machine,passiveCore,AuthenticatedHonest.simulator]
-  by_cases hs : C = {0}
-  · simp [explicitController,controller,CertifiedSimLowerExec.lowerScoped,CertifiedProfile.controller,
-      rawController,CertifiedSimLowerController.controller,CertifiedSimBudget.controller,hs,
-      CertifiedSimLowerController.machine,senderCore,AuthSender.core]
-  by_cases hr : C = {1}
-  · simp [explicitController,controller,CertifiedSimLowerExec.lowerScoped,CertifiedProfile.controller,
-      rawController,CertifiedSimLowerController.controller,CertifiedSimBudget.controller,hr,
-      CertifiedSimLowerController.machine,receiverCore,AuthenticatedReceiver.core]
-  · simp [explicitController,controller,CertifiedSimLowerExec.lowerScoped,CertifiedProfile.controller,
-      rawController,CertifiedSimLowerController.controller,CertifiedSimBudget.controller,h₀,hs,hr,
-      CertifiedSimLowerController.machine]
+      ((explicitController I sid d k).machine j C).State :=
+  congrArg Sigma.fst (same_initial I sid d k j C)
+
+private theorem map_initial {A B : Type} {x : ProbComp A} {y : ProbComp B}
+    (h : (⟨A, x⟩ : Σ σ : Type, ProbComp σ) = ⟨B, y⟩) (e : A = B) :
+    cast e <$> x = y := by
+  cases e
+  have hxy := eq_of_heq (Sigma.mk.inj h).2
+  subst y
+  exact id_map _
 
 variable (draw : Samplers I sid)
 
@@ -51,12 +62,11 @@ abbrev explicitSampledController (k : ℕ) :=
 abbrev explicitMachine (k : ℕ) (C : Finset (Fin 2)) :=
   (Quantum.GlobalPort.routeAccess (explicitSampledController I sid d draw k)) k C
 
-set_option maxHeartbeats 2500000 in
 theorem explicit_init_compare (k j : ℕ) (C : Finset (Fin 2)) :
     cast (state_eq I sid d k j C) <$> ((CertifiedProfile.controller I sid k).machine j C).init =
-      ((explicitController I sid d k).machine j C).init := by
-  have h : ∀ C : Finset (Fin 2), C = ∅ ∨ C = {0} ∨ C = {1} ∨ C = Finset.univ := by decide
-  rcases h C with rfl | rfl | rfl | rfl <;> exact id_map _
+      ((explicitController I sid d k).machine j C).init :=
+  map_initial (same_initial I sid d k j C) _
+
 theorem explicit_init_close (k : ℕ) (C : Finset (Fin 2)) :
     CloseTo ((explicitController I sid d k).machine k C).init.eval
       (explicitDraw I sid d draw k k C).eval (draw.simError k) := by

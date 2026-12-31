@@ -1,6 +1,7 @@
 import QromOT.Security.FiatShamir.FSPacketSeeded
 import QromOT.Security.FiatShamir.FSDomainCounts
 import QromOT.Security.FiatShamir.SeededImports
+import Mathlib.Data.NNRat.BigOperators
 
 /-! # Seeded oracle backends for the four domains
 

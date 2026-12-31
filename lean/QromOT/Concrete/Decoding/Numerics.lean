@@ -2,6 +2,7 @@ module
 
 public import QromOT.Concrete.Decoding.Formula
 public import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 
 /-!
 # The decoding failure bound: its numerical value at `t = 0.00468`

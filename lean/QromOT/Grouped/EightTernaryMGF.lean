@@ -1,4 +1,5 @@
 import QromOT.Grouped.EightUniformMGF
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 
 /-! # A subgaussian proxy for tilted ternary coefficients -/
 

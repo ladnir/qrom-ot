@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import QromOT.Efficiency.Sampling.Advance
 
 /-! # Installing the Fiat–Shamir patch after a successful prefix -/

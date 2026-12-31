@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import QromOT.Regev.Oracle.Address
 import QromOT.Regev.Bounds.Widths
 

@@ -247,7 +247,7 @@ theorem native_lazy_eq {U₀ U₁ α : Type} (draw₀ : PMF U₀) (draw₁ : PMF
     (s : Run P Sid K V W Ref a b) (Z : ProbOracleComp (Caller P K V W a b) α)
     (h : ∀ (k : K) (e : Empty ↪ W) (t : Run P Sid K V W Ref a b)
       (cont : V → ProbOracleComp (Caller P K V W a b) α),
-        let q : _ := .inr (.inr ⟨.inl (.inr k), e⟩)
+        let q : ℕ ⊕ QOp W ⊕ (Σ j, Lends P K a b j ↪ W) := .inr (.inr ⟨.inl (.inr k), e⟩)
         (draw₀.bind fun u =>
           (OracleComp.runWith (rawOracle L sid init)
             (PFunctor.FreeM.liftBind q cont) (Prod.map (hide (bank₀ u) (fire₀ u)) id t)).map Prod.fst) =
@@ -445,7 +445,7 @@ private theorem resume_receiverFire (L : Layout P Sid a b) (sid : Sid)
     (cont : V → ProbOracleComp (Caller P P.Flight1 V W a b) α) :
     let fire := receiverFireBy sid packet release failure digest
     let s := Prod.map (hide (shadowBank sid coins G) fire) id t
-    let q : _ := .inr (.inr ⟨.inl (.inr k),e⟩)
+    let q : ℕ ⊕ QOp W ⊕ (Σ j, Lends P P.Flight1 a b j ↪ W) := .inr (.inr ⟨.inl (.inr k),e⟩)
     let out := fire k s.1.g
     let finish := (cont out.1)
     (OracleComp.runWith (rawOracle L sid init) (PFunctor.FreeM.liftBind q cont) s).map Prod.fst =

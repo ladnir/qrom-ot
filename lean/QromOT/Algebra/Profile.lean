@@ -1,5 +1,7 @@
 module
 
+public import Mathlib.Algebra.Order.Field.Basic
+
 public import QromOT.Algebra.Label
 public import QromOT.Algebra.PassingSet
 public import QromOT.Algebra.CheckCode

@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import QromOT.Efficiency.Sampling.WarmSlots
 
 /-! # Completing the flight prefix after a receiver delivery -/

@@ -8,11 +8,33 @@ namespace QromOT.BatchOT.Global.HonestQPTFallbackRun
 open Cslib Cslib.Quantum Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.Quantum
 open QromOT.BatchOT QromOT.BatchOTq AuthenticatedLayout Programmable HonestQPTFallback
 open ReceiverReal
+open AuthReceiverReplay AuthReceiverReplayMatch
+
 variable {P : Params} {Sid : Type} [Session Sid] [DecidableEq Sid]
+
+-- Keep the machine abstract while reducing its initial distribution. In particular,
+-- the bind and the state projection need no unfolding of the authenticated router.
+private theorem run_native_init {W Ref O J τ ι α : Type} [Wires W] [Wires O]
+    [Fintype Ref] [DecidableEq Ref] {L R : J → Type}
+    (M : NativeMachine P Sid O L R) (encode : τ × Bank P Sid → M.State)
+    (step : ∀ j, τ × Bank P Sid → PMF (R j × τ × Bank P Sid))
+    (setup : SetupLaws M encode (fun _ => True))
+    (law : ClassicalLaw (W := W) (Ref := Ref) M encode step (fun _ => True))
+    (μ : PMF ι) (decode : ι → τ × Bank P Sid)
+    (init : M.init.eval = μ.map (encode ∘ decode))
+    (Y : ProbOracleComp (WidePorts P Sid W L R) α)
+    (ρ : DeviceState (Wires.card W) Ref Unit) :
+    M.run Y ρ = μ.bind fun s =>
+      (ProbOracleComp.runWith (nativeHandler step) Y (decode s, ρ)).map Prod.fst := by
+  rw [QMachine.run_eq_closedCall, init, PMF.bind_map]
+  apply congrArg (PMF.bind μ)
+  funext s
+  exact (runFrom_native M encode setup step law (fun _ _ _ _ _ _ => trivial)
+    Y (decode s) ρ trivial).symm
+
+variable
   [Nonempty P.Table] [Nonempty P.Seed] [Nonempty P.OutSeed] [Nonempty {Δ : P.L // P.π Δ = 1}]
   [Nonempty P.Salt] [Nonempty P.Offset] [Nonempty P.OutSalt]
-
-open AuthReceiverReplay AuthReceiverReplayMatch
 
 private theorem allCases (C : Finset (Fin 2)) : C = ∅ ∨ C = {0} ∨ C = {1} ∨ C = Finset.univ :=
   (show ∀ C : Finset (Fin 2), C = ∅ ∨ C = {0} ∨ C = {1} ∨ C = Finset.univ by decide) C
@@ -78,10 +100,10 @@ private theorem classicalLaw {W Ref : Type} [Wires W] [Fintype Ref] [DecidableEq
   · erw [QMachine.closedCall_inr, handle_routed_input, ProbOracleComp.simulate_pure,
       ProbOracleComp.runWith_pure, PMF.pure_map]
     simp only [commonStep, PMF.pure_map]
-  · refine (closed_schedule sid encS keyS d d' k C q e u g ρ r).trans ?_
-    have h := closed_kernel (W := W) (Ref := Ref) sid encS keyS d' k C q e u g ρ
-    refine h.trans ?_
-    simp only [commonStep, PMF.map_comp] <;> rfl
+  · have h := (closed_schedule sid encS keyS d d' k C q e u g ρ r).trans
+      (closed_kernel sid encS keyS d' k C q e u g ρ)
+    simp only [commonStep, PMF.map_comp]
+    exact h
 
 set_option maxHeartbeats 6000000 in
 /-- The complete initialized native execution is insensitive to the
@@ -92,18 +114,13 @@ theorem stock_run_pair {W Ref α : Type} [Wires W] [Fintype Ref] [DecidableEq Re
     (Y : ProbOracleComp (WidePorts P Sid W (ReplayL P k) (AuthenticatedReal.ReplayReply P)) α)
     (ρ : DeviceState (Wires.card W) Ref Unit) :
     (stock sid encS keyS d k C).run Y ρ = (stock sid encS keyS d' k C).run Y ρ := by
-  rw [QMachine.run_eq_closedCall, QMachine.run_eq_closedCall]
-  have hInit : (stock sid encS keyS d k C).init.eval = (stock sid encS keyS d' k C).init.eval := rfl
-  rw [hInit]
-  refine Cslib.Probability.PMF.bind_congr_on_support _ _ _ fun s _ => ?_
-  rcases s with ⟨⟨⟨⟩,u⟩,g⟩
-  have h₁ := runFrom_native (stock sid encS keyS d k C) (repr sid encS keyS d k C)
-    (setupLaws sid encS keyS d k C) _ (classicalLaw sid encS keyS d d' k C r)
-    (fun _ _ _ _ _ _ => trivial) Y (u,g) ρ trivial
-  have h₂ := runFrom_native (stock sid encS keyS d' k C) (repr sid encS keyS d' k C)
-    (setupLaws sid encS keyS d' k C) _ (classicalLaw sid encS keyS d' d' k C r)
-    (fun _ _ _ _ _ _ => trivial) Y (u,g) ρ trivial
-  exact h₁.symm.trans h₂
+  let μ : PMF ((Unit × AuthenticatedReal.LocalState sid encS keyS k C) × Bank P Sid) :=
+    (stock sid encS keyS d k C).init.eval
+  have replay (t : P.Table) := run_native_init (stock sid encS keyS t k C)
+    (repr sid encS keyS t k C) (commonStep sid encS keyS d' k C)
+    (setupLaws sid encS keyS t k C) (classicalLaw sid encS keyS t d' k C r)
+    μ (fun s => (s.1.2, s.2)) (PMF.map_id μ).symm Y ρ
+  exact (replay d).trans (replay d').symm
 
 theorem stock_run {W Ref α : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
     (sid : Sid) (encS : ProbComp P.EncCoins) (keyS : ProbComp P.KeyCoins) (d : P.Table)
@@ -111,9 +128,9 @@ theorem stock_run {W Ref α : Type} [Wires W] [Fintype Ref] [DecidableEq Ref]
     (Y : ProbOracleComp (WidePorts P Sid W (ReplayL P k) (AuthenticatedReal.ReplayReply P)) α)
     (ρ : DeviceState (Wires.card W) Ref Unit) :
     (stock sid encS keyS d k C).run Y ρ = (AuthenticatedReal.stock sid encS keyS k C).run Y ρ := by
-  refine (stock_run_pair sid encS keyS d (Classical.choice ‹Nonempty P.Table›) k C r Y ρ).trans ?_
-  exact congrArg (fun π => (qgExecMachine (nativeSetup P Sid) (Quantum.GlobalPort.bindTarget π)
-    (Quantum.GlobalPort.routeAccess (AuthenticatedReceiver.relay P sid)) k C).run Y ρ) (raw_original sid encS keyS)
+  have h := stock_run_pair sid encS keyS d (Classical.choice ‹Nonempty P.Table›) k C r Y ρ
+  exact h.trans (congrArg (fun π => (qgExecMachine (nativeSetup P Sid) (Quantum.GlobalPort.bindTarget π)
+    (Quantum.GlobalPort.routeAccess (AuthenticatedReceiver.relay P sid)) k C).run Y ρ) (raw_original sid encS keyS))
 
 
 open Cslib.Crypto.Protocols.UC.GlobalPort (Inside outside)

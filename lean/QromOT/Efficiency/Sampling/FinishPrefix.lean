@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import QromOT.Efficiency.Sampling.Install
 import QromOT.Efficiency.Sampling.PrivateReady
 

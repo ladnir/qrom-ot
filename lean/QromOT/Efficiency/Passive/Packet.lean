@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import QromOT.Efficiency.Passive.Row
 
 /-! # Reusing the two adaptive read stages for the simulator's tail packet -/

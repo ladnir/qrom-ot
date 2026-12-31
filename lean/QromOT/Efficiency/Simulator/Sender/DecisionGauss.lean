@@ -1,3 +1,4 @@
+import Batteries.Tactic.OpenPrivate
 import QromOT.Efficiency.Simulator.Sender.DecisionSolver
 import CslibFrontier.Computability.Complexity.Problems.XORSAT.Dense
 

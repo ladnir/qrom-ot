@@ -4,6 +4,8 @@ public import QromOT.Protocol.Sound
 public import QromOT.Algebra.Profile
 public import QromOT.Concrete.RowDecode
 public import QromOT.Algebra.KeySwitch
+public import Mathlib.Data.FinEnum
+public import Mathlib.Data.List.GetD
 
 /-!
 # The protocol's parameter set
