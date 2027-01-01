@@ -40,7 +40,7 @@ bash src/qrom_ot/build_aesop.sh /tmp/aesop-kyber /tmp/qrom-ot-build
 taskset -c 2 /tmp/qrom-ot-build/aesop/bench_aesop > /tmp/aesop.csv
 ```
 
-The executable checks Rijndael-256 against Bouncy Castle's Rijndael test vector 21, checks the 9- and 3-bit encodings against scalar rounding for every residue, and verifies each selected entry after timing. It runs two warm-ups followed by 32 measured trials per size, sequentially. Timings include fresh protocol coins, both BLAKE3 domains, the block cipher, key generation, ciphertexts and decryption. Inputs, session IDs, table assembly and transport are outside the timers. Take the median of each timing column separately for each choice-bit count. See the [raw measurements](../../output/qrom-ot-aesop-i7-13700h.csv) and [build record](../../output/qrom-ot-aesop-i7-13700h.txt).
+The executable checks Rijndael-256 against Bouncy Castle's Rijndael test vector 21, checks the 9- and 3-bit encodings against scalar rounding for every residue, and verifies each selected entry after timing. It runs two warm-ups followed by 32 measured trials per size, sequentially. Timings include fresh protocol coins, both BLAKE3 domains, the block cipher, key generation, ciphertexts and decryption. Inputs, session IDs, table assembly and transport are outside the timers. Take the median of each timing column separately for each choice-bit count. See the [raw measurements](../../data/qrom-ot-aesop-i7-13700h.csv) and [build record](../../data/qrom-ot-aesop-i7-13700h.txt).
 
 ## Batch call order
 
@@ -70,7 +70,7 @@ The receiver uses one public-key shift for each pair of raw choices, following t
 - After the opening salt and shared offsets, each group contains two two-tail ciphertexts and four 68-byte masked label pairs. Head `b0` and tail `b1` encrypt an independent 34-byte seed. Both heads use fresh encryption randomness. The pad is the first 68 XOF bytes for `seed-pad` with the session prefix, LE16 group index, branch byte and seed. The two labels correspond to raw positions `2*i` and `2*i+1`. The challenge tweak is added according to `b0` and `b1`, respectively. The packet digest covers both heads and all four masks in each group.
 - The receiver checks both packed ciphertexts for canonical encoding before decoding its selected seed. As with the binary protocol, these measurements use variable-time research code.
 
-Run `taskset -c 2 /tmp/qrom-ot-build/qrom_ot_bench compare-branches 32` for a serial comparison. Each pair shares the requested messages and choices, with independent session IDs and protocol randomness. Two warmups precede 32 measured trials per configuration. The order alternates. Timings below are independent medians in milliseconds on the i7-13700H with native BLAKE3, excluding network latency. Total time is the median of the per-trial sums. See the [v2 baseline](../../output/qrom-ot-triples-before-i7-13700h.csv), [v3 timings](../../output/qrom-ot-triples-after-i7-13700h.csv) and [build record](../../output/qrom-ot-triples-i7-13700h.txt).
+Run `taskset -c 2 /tmp/qrom-ot-build/qrom_ot_bench compare-branches 32` for a serial comparison. Each pair shares the requested messages and choices, with independent session IDs and protocol randomness. Two warmups precede 32 measured trials per configuration. The order alternates. Timings below are independent medians in milliseconds on the i7-13700H with native BLAKE3, excluding network latency. Total time is the median of the per-trial sums. See the [v2 baseline](../../data/qrom-ot-triples-before-i7-13700h.csv), [v3 timings](../../data/qrom-ot-triples-after-i7-13700h.csv) and [build record](../../data/qrom-ot-triples-i7-13700h.txt).
 
 | Profile | OTs | Branches | Sender bytes | Receiver bytes | Sender ms | Receiver ms | Total ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -98,7 +98,7 @@ On an i7-13700H, eight-way reduced communication by 35.8% and 35.9% relative to 
 | 256 | Four-way compact | 407,328 | 432,704 | 840,032 | 22.01 | 16.21 | 38.42 |
 | 256 | Eight-way | 224,360 | 314,236 | 538,596 | 17.08 | 9.18 | 26.29 |
 
-Run `taskset -c 2 build/qrom_ot_bench compare-eight 60` with a native Release build and BLAKE3. At each size the driver cycles through all six execution orders, serially, with three warmups and 60 measured runs per profile. Each trial uses common choices and messages across the three protocols and fresh sessions and coins. It verifies every output after timing. Times are independent medians of elapsed time, with the total computed per trial before taking the median. They include the wire codecs and exclude transport. The host also ran Lean builds. See the [raw trials](../../output/qrom-ot-eight-i7-13700h.csv) and [build record](../../output/qrom-ot-eight-i7-13700h.txt).
+Run `taskset -c 2 build/qrom_ot_bench compare-eight 60` with a native Release build and BLAKE3. At each size the driver cycles through all six execution orders, serially, with three warmups and 60 measured runs per profile. Each trial uses common choices and messages across the three protocols and fresh sessions and coins. It verifies every output after timing. Times are independent medians of elapsed time, with the total computed per trial before taking the median. They include the wire codecs and exclude transport. The host also ran Lean builds. See the [raw trials](../../data/qrom-ot-eight-i7-13700h.csv) and [build record](../../data/qrom-ot-eight-i7-13700h.txt).
 
 #### Eight-way wire format
 
@@ -140,18 +140,18 @@ For a same-binary profile comparison, use `qrom_ot_bench batch 11` followed by `
 
 | Profile | Sender bytes | Receiver bytes | Sender ms | Receiver ms | Total ms |
 |---|---:|---:|---:|---:|---:|
-| [Reference](../../output/qrom-ot-batch-reference-vs-soft-i7-13700h.csv) | 225,200 | 543,570 | 19.316 | 22.925 | 42.281 |
-| [Soft decoder](../../output/qrom-ot-batch-soft-i7-13700h.csv) | 192,342 | 455,183 | 36.398 | 35.929 | 72.778 |
+| [Reference](../../data/qrom-ot-batch-reference-vs-soft-i7-13700h.csv) | 225,200 | 543,570 | 19.316 | 22.925 | 42.281 |
+| [Soft decoder](../../data/qrom-ot-batch-soft-i7-13700h.csv) | 192,342 | 455,183 | 36.398 | 35.929 | 72.778 |
 
 The following earlier runs used a single thread on an Intel Core i7-13700H under Ubuntu 24.04 on WSL, with GCC 13.3, OpenSSL 3.0.13 and a native Release build. Each role ran to completion on its incoming packets. The batch times are independent column medians over 11 sessions. The PVW times are a single observation at the uncalibrated research profile.
 
 | Protocol | Choices | Sender time | Receiver time | Combined time | Protocol bytes |
 |---|---:|---:|---:|---:|---:|
-| [Correlated-label batch, original](../../output/qrom-ot-batch-i7-13700h.csv) | 128 | 50.36 ms | 77.60 ms | 129.07 ms | 768,770 |
-| [Correlated-label batch, optimized](../../output/qrom-ot-batch-opt-i7-13700h.csv) | 128 | 28.91 ms | 23.59 ms | 52.50 ms | 768,770 |
-| [Correlated-label batch, sender FFT](../../output/qrom-ot-batch-fft-i7-13700h.csv) | 128 | 25.09 ms | 24.90 ms | 49.61 ms | 768,770 |
-| [Correlated-label batch, four-way branch-key reconstruction](../../output/qrom-ot-batch-branch-x4-i7-13700h.csv) | 128 | 19.89 ms | 23.24 ms | 42.97 ms | 768,770 |
-| [PVW](../../output/qrom-ot-pvw-i7-13700h.csv) | 1 | 22.18 s | 90.03 ms | 22.27 s | 1,338,456 |
+| [Correlated-label batch, original](../../data/qrom-ot-batch-i7-13700h.csv) | 128 | 50.36 ms | 77.60 ms | 129.07 ms | 768,770 |
+| [Correlated-label batch, optimized](../../data/qrom-ot-batch-opt-i7-13700h.csv) | 128 | 28.91 ms | 23.59 ms | 52.50 ms | 768,770 |
+| [Correlated-label batch, sender FFT](../../data/qrom-ot-batch-fft-i7-13700h.csv) | 128 | 25.09 ms | 24.90 ms | 49.61 ms | 768,770 |
+| [Correlated-label batch, four-way branch-key reconstruction](../../data/qrom-ot-batch-branch-x4-i7-13700h.csv) | 128 | 19.89 ms | 23.24 ms | 42.97 ms | 768,770 |
+| [PVW](../../data/qrom-ot-pvw-i7-13700h.csv) | 1 | 22.18 s | 90.03 ms | 22.27 s | 1,338,456 |
 
 The original receiver decoded each 1,298-byte ciphertext with 342 successive divisions. The optimized codec splits the head into halves recursively at precomputed powers of 360 and handles the octal tail separately. The AVX2 row kernel computes four adjacent product coefficients per polynomial-vector load. The field sampler copies stretches of valid coefficients in groups of 16 and requests only a prefix of the final SHAKE block when sufficient.
 
@@ -161,14 +161,14 @@ Generating the 141,629,616-byte PVW CRS took another 229 ms. The batch derives i
 
 Configure a second native Release build with `-DQROM_OT_SENDER_PROFILE=ON` and run `qrom_ot_bench batch 11`. Timers cover all 169 rows. Public-matrix generation expands the `A` domain and samples its field coefficients. Branch-key reconstruction also hashes the addresses and expands the `F` domain. Row encryption includes sampling its private randomness, polynomial products, quantization, and packing.
 
-| Sender work per batch | [Integer kernel](../../output/qrom-ot-sender-profile-before-i7-13700h.csv) | [FFT kernel](../../output/qrom-ot-sender-profile-after-i7-13700h.csv) |
+| Sender work per batch | [Integer kernel](../../data/qrom-ot-sender-profile-before-i7-13700h.csv) | [FFT kernel](../../data/qrom-ot-sender-profile-after-i7-13700h.csv) |
 |---|---:|---:|
 | Generate public matrices | 3.56 ms | 3.53 ms |
 | Reconstruct branch keys | 7.12 ms | 7.22 ms |
 | Encrypt rows, inclusive | 13.28 ms | 8.26 ms |
 | Polynomial products within encryption | 9.10 ms | 3.93 ms |
 
-The uninstrumented binaries ran consecutively under the same 11-batch workload. The previous sender took 30.20 ms and the FFT sender took 25.09 ms. Full batch medians were 58.29 ms and 49.61 ms. Host timing varied across runs, including for the receiver, which uses the same code in both binaries. [Previous binary rerun](../../output/qrom-ot-batch-pre-fft-i7-13700h.csv) and [FFT rerun](../../output/qrom-ot-batch-fft-i7-13700h.csv).
+The uninstrumented binaries ran consecutively under the same 11-batch workload. The previous sender took 30.20 ms and the FFT sender took 25.09 ms. Full batch medians were 58.29 ms and 49.61 ms. Host timing varied across runs, including for the receiver, which uses the same code in both binaries. [Previous binary rerun](../../data/qrom-ot-batch-pre-fft-i7-13700h.csv) and [FFT rerun](../../data/qrom-ot-batch-fft-i7-13700h.csv).
 
 ### Compact Fiat-Shamir sender profile
 
@@ -176,13 +176,13 @@ On one i7-13700H logical CPU under WSL2, the median over 24 measured batches of 
 
 Public matrix generation took 4.05 ms and branch-key expansion took 4.14 ms, including field rejection sampling. They use eight output blocks per SIMD group on long single-chunk XOFs and upstream finalization for the tail. Branch-address recovery took 1.63 ms across 338 calls: each address uses upstream BLAKE3, with branches processed successively. Decoding the 169 packed public keys took 11.80 ms. This timer covers conversion from the wire radix to field coefficients.
 
-To reproduce, build with `-DCMAKE_BUILD_TYPE=Release -DQROM_OT_NATIVE=ON -DQROM_OT_SENDER_PROFILE=ON` and run `taskset -c 2 ./qrom_ot_bench batch-compact 25`. Discard trial zero and take the median of each column. The sender timers overlap: branch-key reconstruction includes decoding, address recovery and field expansion. [Four-round samples](../../output/batch-compact-hash-audit.csv) and [six-round samples](../../output/batch-compact-interactive-hash-audit.csv).
+To reproduce, build with `-DCMAKE_BUILD_TYPE=Release -DQROM_OT_NATIVE=ON -DQROM_OT_SENDER_PROFILE=ON` and run `taskset -c 2 ./qrom_ot_bench batch-compact 25`. Discard trial zero and take the median of each column. The sender timers overlap: branch-key reconstruction includes decoding, address recovery and field expansion. [Four-round samples](../../data/batch-compact-hash-audit.csv) and [six-round samples](../../data/batch-compact-interactive-hash-audit.csv).
 
 ### Branch-key reconstruction
 
 The sender reconstructs two keys for each of 169 rows. For each branch, the `H` domain absorbs 3,201 bytes and outputs a 72-byte digest used to recover the address. The `F` domain hashes 133-byte inputs (one per counter) and expands the address into 1,536 field coefficients by rejection sampling. The profile includes address assembly and XOR in the first measurement and rejection sampling in the second.
 
-| Sender work per batch | [Scalar SHAKE](../../output/qrom-ot-branch-profile-before-i7-13700h.csv) | [Four-way SHAKE](../../output/qrom-ot-branch-profile-after-i7-13700h.csv) |
+| Sender work per batch | [Scalar SHAKE](../../data/qrom-ot-branch-profile-before-i7-13700h.csv) | [Four-way SHAKE](../../data/qrom-ot-branch-profile-after-i7-13700h.csv) |
 |---|---:|---:|
 | Address hashing and recovery | 3.26 ms | 1.40 ms |
 | Key expansion | 3.60 ms | 1.51 ms |
@@ -191,7 +191,7 @@ The sender reconstructs two keys for each of 169 rows. For each branch, the `H` 
 
 Each entry is a median over 11 trials. The AVX2 kernel runs both branches of two adjacent rows in four SHAKE256 lanes. The final unpaired row uses OpenSSL. If a lane needs more field candidates than the vectorized prefix supplies, the sender replays that lane's scalar stream from its original address. Native tests compare each lane against OpenSSL across absorb and squeeze boundaries.
 
-With profiling disabled, the sender median fell from 24.56 ms to 19.89 ms and the full batch from 49.16 ms to 42.97 ms. Both binaries used the same native build settings and ran consecutively. [Before](../../output/qrom-ot-batch-pre-branch-x4-i7-13700h.csv) and [after](../../output/qrom-ot-batch-branch-x4-i7-13700h.csv).
+With profiling disabled, the sender median fell from 24.56 ms to 19.89 ms and the full batch from 49.16 ms to 42.97 ms. Both binaries used the same native build settings and ran consecutively. [Before](../../data/qrom-ot-batch-pre-branch-x4-i7-13700h.csv) and [after](../../data/qrom-ot-batch-branch-x4-i7-13700h.csv).
 
 ### Exact recovery of sender polynomial products
 
@@ -213,14 +213,14 @@ The native differential test compares every coefficient to signed 64-bit integer
 The four batch modes, MR19 and the fresh-exponent curve baseline each use 33 fresh sessions on logical CPU 2 of the i7-13700H. Discard the first session. The two role times are separate medians. Run these commands consecutively from the repository root on Linux. The MR19 harness reads the historical KyberOT sources from a local libOTe clone. The Ristretto255 harness uses libsodium 1.0.18. All three harnesses check the 128 selected messages on every trial.
 
 ```sh
-mkdir -p measurements
-bash tools/bench-profiles.sh 2 build measurements
-bash tools/bench-mr19-kyber.sh ../libOTe 2 measurements/mr19.csv
+mkdir -p output/measurements
+bash tools/bench-profiles.sh 2 build output/measurements
+bash tools/bench-mr19-kyber.sh ../libOTe 2 output/measurements/mr19.csv
 cc -std=gnu11 -O3 -march=native tools/bench-bmm-ristretto.c -lsodium -o build/bmm-ristretto
-taskset -c 2 build/bmm-ristretto > measurements/bmm.csv
+taskset -c 2 build/bmm-ristretto > output/measurements/bmm.csv
 ```
 
-The manuscript data are in `output/impl-*-i7-13700h.csv`, `output/mr19-kyber-i7-13700h.csv` and `output/bmm-ristretto-i7-13700h.csv`. The Edwards25519 shared-key entry is a wire count from libOTe.
+The manuscript data are in `data/impl-*-i7-13700h.csv`, `data/mr19-kyber-i7-13700h.csv` and `data/bmm-ristretto-i7-13700h.csv`. The Edwards25519 shared-key entry is a wire count from libOTe.
 
 ## One 256-transfer batch or two 128-transfer batches
 
@@ -233,7 +233,7 @@ Each layout transfers 256 chosen 16-byte strings. One FS-256 session generates 2
 | Reference | 2 × 128 | 450,900 | 1,087,072 | 27.25 | 34.85 | 62.17 |
 | Reference | 1 × 256 | 396,042 | 955,216 | 24.37 | 30.37 | 54.81 |
 
-Reproduce with `taskset -c 2 build/qrom_ot_bench compare-fs 40`. All timings use a single thread. [First run](../../output/fs256-compare-i7-13700h.csv) · [Second run](../../output/fs256-compare-i7-13700h-repeat.csv)
+Reproduce with `taskset -c 2 build/qrom_ot_bench compare-fs 40`. All timings use a single thread. [First run](../../data/fs256-compare-i7-13700h.csv) · [Second run](../../data/fs256-compare-i7-13700h-repeat.csv)
 
 ### Lattice estimate at 297 rows
 
@@ -244,7 +244,7 @@ The native reductions use a single rank-two MLWE challenge with five ring sample
 | Compact, q = 9,901 | 165.89 | 166.63 | 150.65 | 133.69 |
 | Reference, q = 65,437 | 153.44 | 154.44 | 146.62 | 153.44 |
 
-The last column repeats the paper's additional scalar sensitivity check. For compact it attains its minimum on the tested grid at 840 guessed error-free equations, down from 134.16 bits with 169 rows. For reference the minimizing grid point guesses zero equations. These work estimates are heuristic and do not establish a lower bound on MLWE advantage. [All estimator results](../../output/batch-256-lwe.jsonl)
+The last column repeats the paper's additional scalar sensitivity check. For compact it attains its minimum on the tested grid at 840 guessed error-free equations, down from 134.16 bits with 169 rows. For reference the minimizing grid point guesses zero equations. These work estimates are heuristic and do not establish a lower bound on MLWE advantage. [All estimator results](../../data/batch-256-lwe.jsonl)
 
 With the pinned estimator on `PYTHONPATH`, run the two jobs serially from the repository root:
 

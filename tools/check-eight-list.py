@@ -1,6 +1,6 @@
 """Numerical check of the eight-tail BCH decoder with capped fallback.
 
-Run python output/check-eight-list.py with mpmath. See eight-short.md
+Run python tools/check-eight-list.py with mpmath. See sections/ot-eight-details.tex
 for the list inclusion argument. The decoder minimizes circular error
 over validated candidates, with early exit only for a certified winner.
 

@@ -1,0 +1,382 @@
+\section{Eight-Way OT from Module-LWE}\label{sec:eight}
+
+The receiver can encode three raw bits in one public-key shift.
+With paired encryption, the sender would need four ciphertext heads
+to serve the eight possible branches. We use one head instead.
+The receiver uses its secret key to predict a string on its branch.
+A short public hint corrects the prediction. This gives the parties
+a shared seed for masking three labels.
+
+We use the following two schedules. Each OT delivers one chosen
+128-bit string. The surplus \(d=N-n\) helps the correction hide the choices.
+\begin{center}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+OTs \(n\) & Groups \(g\) & Raw bits \(N=3g\) & Surplus \(d\) &
+64-bit blocks \(h\) & Checks \(m\)\\
+\midrule
+128 & 65 & 195 & 67 & 4 & 3,456\\
+256 & 108 & 324 & 68 & 6 & 4,864\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{One Head and Eight Hints}\label{sec:eight-hints}
+Set \(\mathcal L=\mathbb F_2^{272}\), with \(\pi\) projecting onto
+the first bit. Use 272-bit salts \(\eta,\zeta\), a 288-bit challenge
+\(\rho\) and 416-bit digests. For the first packet use
+\(\mathbb F_8=\mathbb F_2[Z]/(Z^3+Z+1)\), with coefficients in
+increasing degree order, and \(V=\mathbb F_8^{192}\).
+Each address pad thus takes 576 bits.
+
+\paragraph{Keys and offsets.}
+Put \(q=21613\) and \(\mathcal R=\mathbb F_q[X]/(X^{512}+1)\).
+The row oracle supplies an independent uniform
+\(A_i\in\mathcal R^{3\times2}\) per group. The shared oracle supplies
+one uniform head offset \(D_U\in\mathcal R^2\) for the batch.
+Thus \(A_*=D_U\), \(\mathcal K=\mathcal R^3\) and
+\(\mathcal S_{\rm key}=\mathcal R^2\) for recovery.
+Suppress the group index. On the selected branch \(a\), the receiver
+generates \(P_a=As+e\) with \(s\in\mathcal R^2\) and
+\(e\in\mathcal R^3\). Each coefficient of \(s,e\) independently
+takes values \((-1,0,1)\) with probabilities \((3,26,3)/32\).
+The first packet determines all eight keys by~\eqref{eq:group-keys}.
+
+After receiving that packet, the sender draws a fresh nonce
+\(\xi\gets\{0,1\}^{576}\) and sets
+\(D=H_D(\xi)\in\mathcal D_{\rm grp}=(\mathbb F_q^{308})^8\).
+Here \(H_D(\xi)\) collects eight independent oracle answers
+\(D_a=H_{D,a}(\xi)\in\mathbb F_q^{308}\). Each oracle address
+specifies one branch \(a\). All groups use the same \(D\).
+The sender includes \(\xi\) in the body \(L\) and in every seed-pad query.
+
+\paragraph{Sampling the group.}
+For \(M\in\{154,4\}\) and \(z\in\mathbb F_q\), write \(\bar z\)
+for the representative in \([0,q-1]\). Define
+\[
+ Q_M(z):=\left\lfloor
+ \frac{M\bar z+j-M/2+(q-1)/2}{q}
+ \right\rfloor\bmod M,\qquad j\gets[0,M-1].
+\]
+Every application uses independent coins, including across coordinates.
+For uniform \(z\), the integer \(M\bar z+j\) is uniform in
+\([0,Mq-1]\), so every bin has probability \(1/M\).
+
+In \(\mathsf{Sample}(P,D)\) the sender draws a fresh \(y\in\mathcal R^3\)
+per group. Each coefficient is the difference of two independent uniform
+integers in \([0,102]\). Write \([\,\cdot\,]_{308}\) for the first
+308 coefficients. Compute
+\[
+ U\gets Q_{154}(A^\top y+D_U),\qquad
+ Z_a\gets Q_4([P_a^\top y]_{308}+D_a)
+                  \quad(a\in\mathbb F_8).
+\]
+The head \(U\) contains 1,024 bins. Each raw tail
+\(Z_a=L_a+2H_a\) has two bit planes \(L_a,H_a\in\mathbb F_2^{308}\).
+Write \(H_a=(\mu_a,h_a)\) with \(\mu_a\in\mathcal L\) and
+\(h_a\in\mathbb F_2^{36}\). For the systematic BCH code
+\(\mathsf{Code}(\mu)=(\mu,\mathsf{par}(\mu))\) defined in
+Appendix~\ref{app:eight-decoder}, set
+\[
+ I_a=(L_a,p_a),\qquad p_a:=h_a+\mathsf{par}(\mu_a).
+\]
+The sampler returns the public string \(C=(U,(I_a)_a)\) and
+the eight private seeds \((\mu_a)_a\). The 344-bit hint \(I_a\)
+and the 272-bit seed together determine \(Z_a\). The public format
+check requires exactly 1,024 head digits in \([0,153]\) and eight hints of the stated lengths.
+
+\paragraph{Recovering a seed.}
+The receiver uses \(P_a^\top y=s^\top A^\top y+e^\top y\) to estimate
+its tail from \(U\). In \(\mathsf{Recover}(s,a,C,D)\) it computes,
+coordinatewise modulo \(q\),
+\[
+ \omega=\left[s^\top\!\left(\frac{q}{154}U-D_U\right)\right]_{308}
+          +D_a-\frac q4 L_a+\frac q2(0^{272},p_a).
+\]
+Products with rescaled bins use negacyclic convolution with centered
+integer coefficients of \(s\). Ignoring rounding errors and \(e^\top y\),
+the first two terms give \((q/4)Z_a\). Removing the low bit plane
+leaves \((q/2)H_a\). Adding the parity correction turns this into
+\((q/2)\mathsf{Code}(\mu_a)\). The receiver decodes the noisy word
+using Appendix~\ref{app:eight-decoder}. This deterministic procedure
+returns a seed even for an inconsistent hint.
+
+\paragraph{From seeds to labels.}
+With the group index restored, put
+\(v_a=J_{i,a}(\xi,\mu_a)\in\mathcal L^3\). The sender uses
+\(r^{(i)}=v_0\) as its three base labels and sends only the seven masks
+\(W_a=v_0+[a]\Delta+v_a\) for \(a\ne0\). Taking \(W_0=0\),
+the receiver recovers \(r^{(i)}+[a]\Delta_\rho\) on every correctly
+decoded branch, including branch zero. The checks, correction and
+payloads use the same equations as in the grouped protocol.
+
+\paragraph{Sampling convention.}
+The finite theorem below uses a bounded source of fair bits.
+For one group the tape draws and rounding coins have
+\(103^{3072}154^{1024}4^{8\cdot308}\le2^{32911}\) equally likely
+values before taking differences. Fix any enumeration of this set.
+Reduce a fresh 33,200-bit integer modulo its size to obtain an index.
+This changes the ideal sampling law by at most \(2^{-289}\) per
+group, hence by at most \(2^{-282}\) per batch. We use the ideal law
+in the following estimates and charge the discrepancy in the theorem.
+
+\subsection{Hiding a Seed Given All Eight Hints}\label{sec:eight-marginal}
+
+For a discarded branch \(a\) and a distinct retained branch \(b\),
+set \(X_b=(C,\mu_b)\). Fix \(A,D_U,P,D\). Let \(d_{a,b}\) be the
+statistical distance between \((X_b,\mu_a)\) and \((X_b,U_{272})\),
+where \(U_{272}\) is uniform and independent of \(X_b\).
+Both experiments draw the sender's tape and rounding coins afresh.
+
+\begin{lemma}\label{lem:eight-marginal}
+Except on a set of public matrices of probability at most
+\(2^{-4930}\) per batch, for every fixed \(D_U\) and every choice
+of the seven sibling keys and their offsets,
+\[
+ \mathbb E_{P_a,D_a}\,d_{a,b}^2
+ \ \le\ 154^{1024}2^{3296}
+     \left(\frac{2\cdot103^2+1}{3\cdot103^3}\right)^{1536}
+ \ \le\ 2^{-431}.
+\]
+Here \(P_a,D_a\) are independent and uniform.
+\end{lemma}
+\begin{proof}
+\emph{Count only the information needed for one comparison.}
+Let \(Y\) consist of the head, the retained raw tail and the six
+hints other than \(I_a,I_b\). It does not use \(P_a,D_a\).
+The pair \((Y,Z_a)\) determines \((X_b,\mu_a)\) bijectively on
+its range. The eight hints and two seeds occupy
+\(8\cdot344+2\cdot272=3296\) bits. Revealing the other six seeds
+would add 1,632 bits to this count.
+
+Write \(\operatorname{cp}(X)\) for the probability that two independent
+draws of \(X\) agree at fixed keys and offsets. Replace \(Z_a\) by
+an independent uniform raw tail. In the new law \(\mu_a\) is
+uniform even given \(X_b\), but the hint marginal may change.
+The triangle inequality and projection onto \(X_b\) bound \(d_{a,b}\)
+by twice the distance for this replacement. Squaring and applying
+Cauchy--Schwarz to the two probability vectors gives
+\[
+ d_{a,b}^2\le154^{1024}2^{3296}
+ \bigl(\operatorname{cp}(Y,Z_a)-4^{-308}\operatorname{cp}(Y)\bigr).
+\]
+
+\emph{Cancel unequal tapes.}
+In the collision experiment take two tapes \(y,y'\) that yield
+the same \(Y\). Suppose the entries of \(y-y'\) generate
+\(\mathcal R\) as an ideal. Then \(P_a^\top(y-y')\) is uniform in
+\(\mathcal R\). Adding the common independent offset \(D_a\) makes
+the two inputs to \(Q_4\) independent uniform vectors. The two
+roundings use independent coins. Thus these pairs cancel in
+expectation. Equal tapes contribute at most their collision probability.
+For one coefficient the probability of \(z\) is
+\((103-|z|)/103^2\) for \(|z|\le102\). Summing its square and taking
+the 1,536th power gives the factor in the lemma.
+
+\emph{Exclude exceptional matrices.}
+The two irreducible factors of \(X^{512}+1\) are
+\(X^{256}\pm10733\) over \(\mathbb F_q\). Indeed \(10733^2=-1\bmod q\)
+and \(q\) has order 256 modulo 1024.
+If the entries of \(u=y-y'\ne0\) fail to generate the ring,
+they vanish on a common factor. For one factor each low and high
+coefficient pair \(a',b'\) then satisfies
+\(a'+10733b'=0\bmod q\). For the other factor first negate \(b'\).
+Both \(2a'-147b'\) and \(147a'+2b'\) are multiples of \(q\).
+At radius 204 each belongs to \(\{-q,0,q\}\), so there are at most
+nine pairs. At radius 141 both must vanish.
+Equal rounded heads imply that every centered coefficient of
+\(A^\top u\) has magnitude at most 141. Since \(A^\top u\)
+also vanishes on the common factor, it is zero. A fixed such nonzero
+\(u\) satisfies this equation with probability \(q^{-512}\) over
+the two independent columns of \(A\), by projecting onto the other
+residue field. A union bound over the two factors and the 768 pairs
+of coefficients costs at most \(2g\,9^{768}q^{-512}\le2^{-4930}\).
+\end{proof}
+
+On good matrices take \(s_a(P)=\max_{b\ne a}\mathbb E_D d_{a,b}\).
+Jensen's inequality and the sum over seven possible retained branches
+give \(\gamma^2=7\cdot2^{-431}\). Set the scores to zero on exceptional
+matrices and take \(\beta=2^{-4930}\). Forgetting \(\mu_b\) can only
+decrease the distance. Thus the same estimate covers the honest
+comparison with no retained branch, so we may use \(H_\emptyset=8g\gamma\).
+Lemma~\ref{lem:seed-coupling}
+therefore gives a single comparison law with the required marginals.
+
+\subsection{Checks and a Fourier Bound for Three Bits}\label{sec:fourier-eight}
+The checks use \(h=\lceil N/64\rceil\) words over
+\(E=\mathbb F_{2^{64}}\). Pack \(z\in\mathbb F_2^N\) into successive
+64-bit blocks, padding the last with zeros. Read these words in a
+fixed basis as the coefficients of \(f_z\in E[X]\), low degree first.
+Fix \(m\) distinct points \(t_j\in E\). Let \(H_{\rm checks}(\rho)\)
+supply \(m\) independent uniform \(\beta_j\in E\). Write
+\(\beta_j^*=\beta_j\) if it is nonzero and \(1\) otherwise. Set
+\[
+ a_j^\top z=\operatorname{Tr}_{E/\mathbb F_2}(\beta_j^*f_z(t_j)).
+\]
+For two nonzero vectors, the corresponding polynomials have at most
+\(2(h-1)\) roots in total. At any other point the two nonzero linear
+forms on \(\beta_j\) both equal one with probability at least \(1/4\).
+Replacing zero by one cannot reduce this probability. Thus
+\(M=m-2(h-1)\) columns qualify in~\eqref{eq:column-test}.
+
+For \(B_\theta=[I_n\mid U_\theta]\), use one uniform
+\(\theta\in\mathbb F_{2^n}\). Identify \(n\)-bit words with field
+elements in a fixed binary basis and let
+\(U_\theta^\top v\) be the first \(d\) bits of \(\theta v\).
+This uses the whole field since \(d>64\) in both schedules.
+For \(v\ne0\), these bits are uniform, giving~\eqref{eq:output-space}.
+
+\begin{lemma}\label{lem:eight-mass}
+For \(w=8\), condition~\eqref{eq:local-mass} holds with \(p_3=12/7\).
+In both schedules,
+\[
+ E_{\rm pass}=\max\{(\sqrt{20}/8)^g,\ 2^{-1-7d/12}\}
+       \le (99/100)2^{-40}.
+\]
+\end{lemma}
+\begin{proof}
+Let \(F\) indicate a subset of the three-bit cube and let
+\(u=\widehat F(0)\) be its density. Each nonzero coefficient has
+magnitude at least \(1/8\), so
+\(|\widehat F(v)|^{12/7}\le(29/16)|\widehat F(v)|^2\).
+By Parseval the sum in~\eqref{eq:local-mass} is at most
+\(u^{12/7}+(29/16)(u-u^2)\).
+This is at most one for \(u\in\{0,1/8,\ldots,1\}\), as one checks
+by raising \(u^{12/7}\le 1-(29/16)(u-u^2)\) to the seventh power.
+Substitute \(g\ge65\) and \(d\ge67\).
+\end{proof}
+
+\subsection{Concrete Security of the Two Schedules}\label{sec:eight-security}
+The public-key tests use a common rank-two decision module-LWE
+experiment. Each test receives \(5g\) independent uniform rows in
+\(\mathcal R^2\) together with either their inner products with one
+uniform secret in \(\mathcal R^2\) plus independent errors, or
+\(5g\) independent uniform ring elements. The errors use the
+coefficient distribution of the keys above. Thus one test receives
+325 samples for 128 OTs or 540 samples for 256 OTs.
+
+Let \(\varepsilon_{C,j}\) denote the advantage of the \(j\)-th such
+test constructed in the proof for corruption set \(C\), including the
+execution of the adversary and environment with their initial state.
+Write
+\[
+ p_{\rm inv}=\bigl((1-q^{-256})(1-q^{-512})\bigr)^{2g}.
+\]
+\begin{theorem}[Eight-way OT with one head]\label{thm:eight}
+Fix either schedule and a session in the programmable global QROM.
+For each real adversary there is one straight-line simulator for
+all static corruption sets, environments, inputs and public query
+bounds \(Q\le2^{128}\). Here \(Q\) counts the joint public oracle
+evaluations of the adversary and environment across all sessions.
+With \(x=\max\{4,Q\}/2^{128}\), the real and ideal executions of
+Section~\ref{sec:ot-security} satisfy
+\[
+\begin{aligned}
+ d_S &\le \sum_{j=1}^7\varepsilon_{S,j}/p_{\rm inv}+2x^2+2^{-40},&
+ d_R &\le x/15,\\
+ d_\varnothing &\le \sum_{j=1}^2\varepsilon_{\varnothing,j}/p_{\rm inv}
+                     +x/16+2^{-43},&
+ d_{\{S,R\}}&=0.
+\end{aligned}
+\]
+\end{theorem}
+
+This is a finite reduction. The query bound places no limit on the
+running times \(T_{C,j}\) of the tests. A numerical computational
+security claim would also need bounds on their advantages at those
+running times.
+
+\begin{proof}
+We follow the hybrids of Theorem~\ref{thm:fs}. To obtain the stated
+constants we count bad digests directly and use the nonce in the
+comparison of packet digests. The Lean theorem
+\nolinkurl{Eight.one_head_bound}~\cite{QROMOTArtifact} checks this
+calculation for the authenticated global executions.
+
+\emph{Key changes.}
+The corrupt-sender proof changes the seven unselected columns,
+one test per column. The honest proof changes the selected column
+once at each endpoint. To give a test independent short keys from
+one challenge with a shared secret \(s_*\), split it into \(g\)
+blocks of five rows. In a real block, write the first two and last
+three equations as
+\[
+ v=C_0s_*+e_v,\qquad z=C_1s_*+e_z.
+\]
+If any \(2\times2\) pivot \(C_0\) is singular, output zero.
+Otherwise use \(A=-C_1 C_0^{-1}\) and \(P=z+Av\).
+The secret cancels, giving \(P=Ae_v+e_z\). Conditional on all
+pivots being invertible, the \(A\)'s are independent uniform matrices.
+In a uniform challenge, the fresh uniform \(z\)'s make all the keys
+uniform too. The pivot test succeeds with probability \(p_{\rm inv}\)
+in either game, by counting invertible matrices in both residue fields
+of size \(q^{256}\). Each key change therefore costs exactly
+\(\varepsilon_{C,j}/p_{\rm inv}\).
+
+\emph{Corrupt sender.}
+For either schedule, \(\binom{8^g}{2}(7/8)^M\le2^{-272}\).
+The \(28g\) possible intra-group collisions add at most
+\(28g\,2^{-271}\), so we can use \(\alpha=6049\cdot2^{-272}\)
+in~\eqref{eq:fs-alpha}. There are at most \(2^{705296}\) patterns
+of salt and decoded labels.
+
+For clarity, we give the tighter second count used in Lean.
+Take \(v=786432\). The falling-factorial estimate of
+Lemma~\ref{lem:fs-packet} with cutoff \(2^{30}-1\) bounds the
+probability that any pattern exceeds this many bad challenges by
+\(2^{705296-v}\). Indeed the mean per pattern is at most
+\(6049\cdot2^{16}\), less than half the denominator \(2^{30}-v\).
+Now condition on these sets of bad challenges. For a fixed pattern
+and first digest count \emph{all} second digests leading to one of its
+bad challenges in a single application of the same estimate.
+Their mean is at most \((2^{30}-1)2^{128}\). With cutoff \(2^{159}\)
+and the same \(v\), the ratio is at most \(1/2\).
+Summing over patterns and first digests gives at most
+\(2^{705296+416-v}\). Each exception thus costs at most \(2^{-257}\).
+The marked fraction is at most \(2^{159-416}\).
+Including the correction and the first-packet oracle change gives
+\[
+ \frac{(2Q+1)^2+2}{2^{257}}+
+ \frac{99}{100}2^{-40}+\frac{2Q}{2^{288}}\le 2x^2+2^{-40}.
+\]
+
+\emph{Corrupt receiver.}
+Use \(c_0=x/2^{21}\) with the score bound of
+Lemma~\ref{lem:eight-marginal}. Substituting
+\(L(Q)\le4\cdot2^{384}x^2\), \(Q/2^{576}\le 2^{-448}\)
+and \((a+b)^2\le2(a^2+b^2)\) gives
+\(D_Q(c_0;\gamma)\le gx/90000\).
+The proof charges the exceptional matrices at most \(7\beta\)
+per comparison, allowing one charge per discarded branch.
+Every digest address contains the nonce \(\xi\) as part of \(L\).
+Refreshing the digest table at that nonce on entry and exit costs
+\(4Q/2^{288}\). Refreshing the offset and pad tables at \(\xi\)
+costs another \(4Q/2^{288}\) by Lemma~\ref{lem:salted-pads}.
+Replacing and restoring the discarded pads costs \(4Q/2^{136}\).
+We use \(\eta\) for the check tags and \(\zeta\) for the payload
+masks, at a total cost of \(8Q/2^{136}\). Comparing unused check and
+output slots together charges for the common hidden difference only
+once. Including the sampler
+discrepancy at both endpoints, the bound is
+\[
+ d_R\le
+ \frac{8Q}{2^{288}}+\frac{12Q}{2^{136}}+
+ \frac{2Q}{\sqrt{2^{271}}}
+ +2\left(\frac{gx}{90000}+7\beta+2^{-282}\right)
+ \le x/15 .
+\]
+
+\emph{Honest endpoints.}
+After the key changes the proof compares the public transcripts
+with no retained seed. Lean reuses the exceptional-matrix charge
+of \(7\beta\) for each of the eight branches. Each endpoint thus
+pays at most \(8g\gamma+56\beta\le2^{-203}\) for the marginal comparisons.
+Here \(K\) is uniform after the key change. The proof can fix it
+and compare the public transcripts without first refreshing the
+nonce slice. The two pad comparisons and the hidden slots cost at
+most \(4Q/2^{136}+8Q/\sqrt{2^{271}}\le x/16\).
+Appendix~\ref{app:eight-decoder} bounds the two decoding charges.
+Together with the sampling and marginal errors they contribute at
+most \(2^{-43}\). With both parties corrupt the simulator relays the
+interaction exactly.
+\end{proof}

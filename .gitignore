@@ -7,3 +7,20 @@ __pycache__/
 *.out
 *.fls
 *.fdb_latexmk
+# Build products and local experiments
+/output/
+/tmp/
+/.claude/worktrees/
+/measurements/
+/qrom-ot.pdf
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.olean
+*.ilean
+*.o
+*.obj
+*.exe

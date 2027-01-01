@@ -1,0 +1,264 @@
+\section{Decoding Error for Eight-Way OT}\label{app:eight-decoder}
+
+We describe the decoder for Section~\ref{sec:eight-hints} and bound
+the probability that any selected seed in an honest batch decodes
+incorrectly. A single tape contributes to many positions of a tail,
+and the offsets are common across groups. We keep the dependence
+within each group and use a union bound over groups.
+
+\subsection{A Bounded List of Candidates}
+Identify a 272-bit seed with a binary polynomial \(m(X)\), low bit
+first. Use the shortened BCH code with generator \(G_{\rm BCH}\)
+whose coefficient mask is \(\mathtt{0x1cc2b989a1}\), with coefficient
+of degree zero in the least significant bit. The parity is the
+36 coefficients of \(X^{36}m\bmod G_{\rm BCH}\), low degree first.
+The code polynomial \(X^{36}m+(X^{36}m\bmod G_{\rm BCH})\) is
+divisible by \(G_{\rm BCH}\). The code has distance at least nine
+by the BCH bound, as checked in \nolinkurl{EightBCH.lean}~\cite{QROMOTArtifact}.
+We order coordinates as message followed by parity, and break
+codeword ties lexicographically in increasing polynomial degree.
+
+For the observation \(\omega\) of Section~\ref{sec:eight-hints},
+let \(\delta_q\) be distance on the circle of circumference \(q\).
+The hard decision \(b_i\) minimizes \(\delta_q(\omega_i,b_iq/2)\)
+over bits, with ties going to zero. Sort coordinates by increasing
+reliability \(1-4\delta_q(\omega_i,b_iq/2)/q\), breaking ties by
+position. For a candidate word \(c\) put
+\(a_i(c)=\delta_q(\omega_i,c_iq/2)\). Its score is
+\(\sum_i a_i(c)\), with lower scores preferred.
+
+\paragraph{First attempt.}
+Try errors-and-erasures decoding with no erasures and with each
+least-reliable prefix of size at most eight that ends between
+distinct reliabilities~\cite{ForneyGMD}. Keep valid shortened
+codewords with twice the number of remaining errors plus the number
+of erasures below nine. If the best candidate's nine largest
+distances sum to less than \(9q/4\), return its seed.
+Such a candidate is uniquely closest among \emph{all} codewords.
+Indeed, any other word differs on at least nine positions. On their
+difference support the two distances at each position sum to \(q/2\).
+The average distance of the candidate on that support is below \(q/4\).
+
+\paragraph{Fallback.}
+Starting from the hard decisions, flip every subset of the first
+14 positions in separate trials. Also try every subset of size
+\(j\in[1,5]\) of the first \(L_j\) positions, where
+\[
+ (L_1,L_2,L_3,L_4,L_5,L_6)=(80,46,30,21,17,14).
+\]
+Skip duplicates. Each trial adds the unique codeword within four
+bit errors if one exists. Return the seed of the lowest-scoring
+word on this list, or \(0^{272}\) for an empty list. There are at most
+\[
+ 2^{14}+\sum_{j=1}^5\left(\binom{L_j}{j}-\binom{14}{j}\right)=30{,}260
+\]
+trials for any input. The upper bound concerns the number of trials.
+The implementation can take different amounts of time on different
+inputs, and the protocol model reveals only messages.
+
+\subsection{Reducing Failure to Seventeen Expectations}
+
+Let \(c\) be the intended word. Call a set \(J\) of \(j\) positions
+bad if \(\sum_{i\in J} a_i(c)\ge jq/4\).
+Let \(B_j\) bound the expected number of bad \(j\)-sets.
+Let \(C_j\) bound the corresponding expectation restricted to supports
+of nonzero codewords. We evaluate these bounds for independent group
+tape coefficients and rounding coins before the bounded sampling
+adjustment.
+
+\paragraph{Missing the intended word.}
+With at most four hard errors the empty flip suffices.
+With \(e\in[5,9]\) errors the decoder can flip \(e-4\) errors if
+the first \(L_{e-4}\) positions contain that many.
+For ten or more errors, flipping the erroneous positions among the
+first 14 suffices if at most four errors lie outside.
+Thus a list miss yields \(e\in[5,10]\) selected errors, at least
+five of them outside the first \(L_{e-4}\) positions. For \(e=10\)
+we select ten errors including five outside this prefix.
+
+Choose five more positions in the prefix outside the selected set.
+Pair each with a selected error outside the prefix. Each pair
+contributes at least \(q/2\), since the prefix position is no more
+reliable than the error. Each of the \(e-5\) other errors contributes
+at least \(q/4\). This gives at least \(\binom{L_{e-4}-e+5}{5}\)
+distinct bad \((e+5)\)-sets.
+
+\paragraph{A competitor.}
+If some other word ties or beats \(c\), their difference support
+is bad. For weights 9 through 18 we count only codeword supports
+by linearity of the code. For weight at least 19, the 19 largest
+distances on that support already give a bad set.
+Consequently the following quantity bounds the probability of failure in a group.
+\begin{equation}\label{eq:eight-decoder-charge}
+ D_{\rm dec}:=
+ \sum_{e=5}^{10}\frac{B_{e+5}}{\binom{L_{e-4}-e+5}{5}}
+       +\sum_{j=9}^{18}C_j+B_{19}.
+\end{equation}
+
+\subsection{Bounding the Expectations}\label{app:eight-moments}
+
+\paragraph{Signed sums of rounding errors.}
+Write \(E_M\) for the error after rescaling a rounded bin to the
+original circle. For a uniform input and independent coin it admits
+the integer representation
+\[
+ E_M=\frac{j_0-M/2+(q-1)/2-V}{M},\qquad
+ j_0\gets[0,M-1],\quad V\gets[0,q-1].
+\]
+Indeed, for fixed \(j_0\) the remainder in the rounding formula is
+uniform since \(M\) is invertible modulo \(q\).
+In the selected branch the independent uniform offsets make these
+residues independent of \(s,e,y\), coordinatewise in one group.
+Using independent copies for each coordinate, let \(E_{154}\)
+denote the two head error polynomials and \(E_4\) the tail error
+vector. Cancelling \(A\) in the prediction gives
+\[
+ a_i(c)\le |X_i-(E_4)_i|,\qquad
+ X=[s^\top E_{154}-e^\top y]_{308}.
+\]
+For a given set \(J\) of size \(j\), a bad set therefore yields a
+choice of signs \(\sigma_i\in\{-1,1\}\) with
+\(\sum_{i\in J}\sigma_i(X_i-(E_4)_i)\ge jq/4\).
+
+Fix the signs and let \(Y=\sum_{i\in J}\sigma_i X_i\).
+A signed tail error is bounded above under a coupling by
+\(q/8+5/8-U\) for \(U\) uniform on \([0,q/4]\).
+To obtain this bound, reflect the uniform residue as needed and add
+an independent uniform fraction in \([0,1)\) before dividing by four.
+Given \(Y\), the volume of a simplex bounds the crossing probability
+by \((4/q)^j(Y-2701j)_+^j/j!\), since \((q-5)/8=2701\).
+For any \(t>0\), use
+\(z_+^j\le(jq/(et))^j\exp(tz/q)\) to get
+\[
+ \Pr\left[\sum_{i\in J}\sigma_i(X_i-(E_4)_i)\ge jq/4\right]
+ \le \frac{(4j/t)^j}{j!}\exp(-j-2701jt/q)\,
+        \mathbb E\exp(tY/q).
+\]
+
+\paragraph{The common polynomial products.}
+Each of the five products in \(X\) gives a bilinear form with
+matrix \(W\), a sum of \(j\) signed negacyclic permutations.
+Write \(WW^\top=jI+A'\). Its off-diagonal part \(A'\) has zero
+diagonal, operator norm at most \(\Lambda=j(j-1)\) and
+\(\operatorname{tr}((A')^2)=512R\), where \(R\) is the squared norm
+of one row. Indeed each row of \(W\) has exactly \(j\) entries of
+magnitude one and the remaining entries vanish. Signed shifts
+preserve the row norms of \(A'\).
+
+Let \(v\) range over the head and tape variance bounds
+\[
+ v_H=\frac{q^2+154^2-2}{12\cdot154^2},\qquad
+ v_T=\frac{103^2-1}{6},\qquad n_H=1024,\quad n_T=1536.
+\]
+A centered discrete uniform of length \(m\) has subgaussian proxy
+\((m^2-1)/12\), by its hyperbolic-sine moment formula. The proxies
+add for independent differences. Conditioning on a ternary vector
+\(u\), one product thus contributes at most
+\(\exp(\alpha_v u^\top WW^\top u)\) to the exponential moment,
+where \(\alpha_v=v(t/q)^2/2\), apart from the head bias below.
+
+Put \(D(z)=(13+3\exp z)/16\).
+Absorb the diagonal term into the law of each ternary coordinate at
+a cost \(D(j\alpha_v)\). For the values of \(t\) used below the
+new nonzero probability is at most \(21/100\).
+A symmetric ternary variable of this density has subgaussian proxy
+\(6/25\). One can check \(1+0.21(\cosh u-1)\le \exp(0.12u^2)\)
+by bounding the first four nonconstant terms together, then
+comparing coefficients. Since \(A'\) has zero diagonal, the remaining
+exponent is linear in each coordinate separately. Replacing the
+coordinates one at a time by independent Gaussians of variance
+\(6/25\) upper bounds the moment by
+\(\det(I-2(6/25)\alpha_v A')^{-1/2}\).
+Put \(z_v=2(6/25)\alpha_v\Lambda<1\).
+Expand the log determinant using
+\(\lvert\operatorname{tr}((A')^r)\rvert\le512R\Lambda^{r-2}\)
+for \(r\ge2\). The linear term vanishes. This gives
+\[
+ \log\mathbb E\exp(tY/q)\le b+c'R,\quad
+ \begin{aligned}
+ b&=\frac{1024jt}{308q}
+   +\sum_{a\in\{H,T\}}n_a\log D(j\alpha_{v_a}),\\
+ c'&=\sum_{a\in\{H,T\}}
+ n_a\,\frac{-\log(1-z_{v_a})-z_{v_a}}{2\Lambda^2}.
+ \end{aligned}
+\]
+The first term in \(b\) accounts for the bias \(-1/308\) in each
+head rounding error. The artifact proves this moment bound in
+\nolinkurl{EightBlockMGF.lean}~\cite{QROMOTArtifact}.
+
+\paragraph{Averaging over signs.}
+For each lag \(l\in[1,255]\), connect \(i\in J\) to \(i+l\bmod512\)
+whenever the endpoint also lies in \(J\). Write \(r_l\) for the
+number of such edges and \(S_l\) for the sum of products of their
+endpoint signs, negated on wraparound. Negacyclic autocorrelation
+gives \(R=2\sum_l S_l^2\). The half-turn cancels.
+The graph at each lag consists of paths, since a full cycle would
+span at least 384 positions. Thus for uniform independent vertex
+signs, each \(S_l\) has the law of a sum of \(r_l\) independent
+fair signs. Different lags may share vertices.
+
+Set \(s=\max_l r_l\). Each vertex belongs to at most \(j-1\) lag
+factors. Applying generalized H\"older with exponent \(j-1\) and
+using \(\sum_l r_l\le j(j-1)/2\) yields
+\[
+ \mathbb E_{\sigma}\exp(c'R)
+ \le \left(2^{-s}\sum_{i=0}^s\binom si
+          \exp\!\bigl(2c'(j-1)(s-2i)^2\bigr)\right)^{j/(2s)}.
+\]
+Indeed, the log moment of the squared sign sum is convex in the
+number of signs and vanishes at zero. For \(r_l\le s\), use the
+chord from 0 to \(s\). Convexity follows by writing
+\(\mathbb E\exp(a S_l^2)=
+\mathbb E_{Z\sim N(0,1)}\cosh(\sqrt{2a}Z)^{r_l}\)
+for \(a\ge0\).
+
+\paragraph{Counting supports.}
+For a specified subset of \(u\) positions, the number of size-\(j\)
+supports containing it is at most
+\[
+ P(j,u)=\left\lfloor
+   \frac{\binom{308-u}{j-u-v}}{\binom{j-u}{v}}
+   \right\rfloor,\qquad
+ v=\begin{cases}
+ \min\{4,j-u\}&\text{for codeword supports},\\
+ 0&\text{for unrestricted sets}.
+ \end{cases}
+\]
+For codeword supports this follows because deleting up to four
+unfixed positions still leaves a set that identifies the support
+uniquely by distance nine. To count supports with peak \(s\), fix a
+lag with \(s\) edges. If those edges form \(h\) runs, the starts and
+positive run lengths determine \(s+h\) positions. There are
+\(a_l=308-l+\max(0,308-512+l)\) available starting edges.
+Thus a count bound for the peak-\(s\) class is the smaller of
+\(P(j,0)\) and
+\[
+ \sum_{l=1}^{255}\ \sum_{h=1}^{\min(s,j-s)}
+   \binom{a_l}{h}\binom{s-1}{h-1}P(j,s+h).
+\]
+A bound for any lower peak threshold in \([1,s]\) also applies.
+
+For each \(s\), multiply the count bound by \(2^j\) times the
+sign-averaged crossing bound and sum over \(s\in[1,j-1]\).
+The relevant sets have size at least nine, so some pair has lag
+other than 256 and \(s\ge1\).
+The artifact lists the integer values of \(t\) per \((j,s)\) in
+\nolinkurl{tools/check-eight-list.py}. The Lean kernel checks
+the resulting 17 inequalities independently in
+\nolinkurl{EightCertTable.lean}~\cite{QROMOTArtifact}. In units
+of \(2^{-80}\), the upper bounds are
+\[
+\begin{aligned}
+ 2^{80}(B_{10},\ldots,B_{15})&\le
+ 10^6(432941000,42852000,5045000,647600,86100,14551),\\
+ 2^{80}(C_9,\ldots,C_{13})&\le
+ (95080000,4211000,530000,38000,5100),\\
+ 2^{80}(C_{14},\ldots,C_{18})&\le (650,90,24,5,2),\qquad
+ 2^{80}B_{19}\le96525000 .
+\end{aligned}
+\]
+Inequalities on tuples are componentwise.
+Substitution in~\eqref{eq:eight-decoder-charge} gives
+\(2gD_{\rm dec}+2^{-201}\le2^{-43}\) for \(g\le108\).
+The factor two covers both honest endpoints. The slack \(2^{-201}\)
+covers the sampler and marginal errors in Theorem~\ref{thm:eight}.

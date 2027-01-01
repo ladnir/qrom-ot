@@ -1,11 +1,14 @@
 \section{Batch Oblivious Transfer}\label{sec:ot-batch-protocol}
+\subsection{Warm-Up: One Key per Random Bit}\label{sec:binary-warmup}
 
 The sender \(S\) holds \(n\) pairs of messages
 \((M_{j,0},M_{j,1})\in\mathcal M^2\), where \(\mathcal M=\{0,1\}^{\ell}\).
 The receiver \(R\) wants \(M_{j,\sigma_j}\) from each pair, for a private
 choice vector \(\sigma\in\mathbb F_2^n\). In the single transfer, \(R\)
 echoed a decrypted challenge before \(S\) released the messages.
-How can one reply serve an entire batch without a zero-knowledge proof?
+In a batch, one reply encodes all the choices. We first give each
+random bit its own public-key shift. Section~\ref{sec:grouped} then
+shares a shift across several bits while keeping the same reply.
 
 The receiver generates keys for \(N\ge n\) random branch choices
 \(b\in\mathbb F_2^N\), independent of its desired choices \(\sigma\).
@@ -18,7 +21,7 @@ We first describe interactive batch OT in six rounds. The receiver
 chooses which combinations to check after the sender commits to the
 encrypted labels. In Fiat--Shamir batch OT, both parties derive the
 challenge from the transcript. This gives the four-round protocol
-of Section~\ref{sec:fs}.
+of Section~\ref{sec:binary-fs}.
 
 \paragraph{Transfer one label per row.}
 Each row \(i\) carries a pair of labels in \(\mathcal L=\mathbb F_2^k\).
@@ -109,173 +112,180 @@ The sender knows \(\pi(Br)\). Suppose \(b\) is uniform given the sender's
 view before the correction and the fresh seed \(\theta\). Then a matrix
 \(B\) of full row rank makes \(Bb\) uniform in \(\mathbb F_2^n\),
 so \(u\) hides \(\sigma\). A dishonest sender's
-checks may restrict \(b\). The question is whether the remaining
-randomness still masks all \(n\) choices.
+checks may restrict \(b\). Our proof bounds the probability of
+continuing together with the bias in the resulting mask.
 
-\subsection{Interactive Batch OT}
+\subsection{The Binary Protocol}
 
-The named oracles below use disjoint domains of the global QROM
-in this session (Section~\ref{sec:global-qrom}).
-Branch-key address pads have \(\nu\) bits, salts and challenges have
-\(s\) bits, and commitment digests have \(t\) bits. We use a common
-length \(s\) for readability. An instantiation may use distinct
-lengths \(s_\eta,s_\zeta,s_\rho\) for the packet salt, output salt
-and challenge in all occurrences of their respective domains.
-A party processes packets in order and
-aborts on a malformed packet or a failed check. Withheld delivery can
-leave the session pending.
+We now specify the six rounds using the labels, checks and correction
+from Section~\ref{sec:binary-warmup}. The sender's input is
+\(M\in\mathcal M^{n\times2}\), and the receiver's input is
+\(\sigma\in\mathbb F_2^n\). We collect the public interfaces first,
+then give the computations and messages in order.
+
+\paragraph{Public ingredients.}
+The row encryption scheme has secret-key space \(\mathcal S_{\rm key}\),
+finite additive public-key group \(\mathcal K\), and finite offset space \(\mathcal D\).
+A row ciphertext contains one shared \emph{head} and two branch-specific
+\emph{tails}, with space
+\(\mathcal C=\mathcal C_{\rm head}\times\mathcal C_{\rm tail}^2\).
+Its algorithms have the following interfaces. Key generation and
+encryption use fresh coins on each call.
+\[
+\begin{aligned}
+ \mathsf{KeyGen}_i()&\to\mathcal S_{\rm key}\times\mathcal K,\\
+ \mathsf{Enc}_i\bigl((P_a,\mu_a,D_a)_{a\in\mathbb F_2}\bigr)
+   &\to\mathcal C,
+   &&(P_a,\mu_a,D_a)\in\mathcal K\times\mathcal L\times\mathcal D,\\
+ \mathsf{Dec}_{i,a}(s,U,V,D)&\in\mathcal L,
+   &&(s,U,V,D)\in\mathcal S_{\rm key}\times\mathcal C_{\rm head}
+                      \times\mathcal C_{\rm tail}\times\mathcal D.
+\end{aligned}
+\]
+The scheme also specifies finite spaces \(\mathcal A_{\rm row}\) and
+\(\mathcal A_{\rm shared}\). Its public inputs are
+\(H_{\rm row}(i)\in\mathcal A_{\rm row}\) for row \(i\), and
+\(H_{\rm shared}(*)\in\mathcal A_{\rm shared}\) for all rows.
+We leave them implicit in the algorithms above.
+Appendix~\ref{sec:batch-reference} instantiates them as \(A_i\) and \(D_U\).
+
+The checks use a deterministic map
+\(\mathsf{Cols}:\mathcal W\to\mathbb F_2^{N\times m}\),
+where \(\mathcal W\) is a finite randomness space. Its output columns
+are \(a_0,\ldots,a_{m-1}\). The output-map family assigns a
+full-row-rank matrix \(B_\theta\in\mathbb F_2^{n\times N}\) to each
+seed \(\theta\) in a finite set \(\Theta\).
+Section~\ref{sec:row-requirements} states the security requirements
+on these maps. Appendix~\ref{app:regev} and Section~\ref{sec:eight}
+give concrete families.
+
+\paragraph{Oracle domains.}
+Write \(V=\{0,1\}^{\nu}\) for address pads. Salts and challenges have
+\(s\) bits, and digests have \(t\) bits. The encrypted packet space is
+\(\mathcal P=\{0,1\}^s\times\mathcal D^2\times\mathcal C^N\).
+The following oracles use disjoint domains of the global QROM in this
+session (Section~\ref{sec:global-qrom}). Row and branch indices range
+over \(i\in[0,N-1]\) and \(a\in\mathbb F_2\).
+\[
+\begin{array}{lll}
+ \text{Purpose}&\text{Oracle}&\text{Domain and range}\\[2pt]
+ \text{Public parameters}&H_{\rm row}&[0,N-1]\to\mathcal A_{\rm row}\\
+ &H_{\rm shared}&\{*\}\to\mathcal A_{\rm shared}\\
+ \text{Branch keys}&H_{i,a}&\mathcal K\times V\to V\\
+ &F_{i,a}&V\to\mathcal K\\
+ \text{Packet digest}&H_{\rm bind}&\mathcal P\to\{0,1\}^t\\
+ \text{Check columns}&H_{\rm checks}&\{0,1\}^s\to\mathcal W\\
+ \text{Label tweak}&G&\{0,1\}^s\to\ker\pi\\
+ \text{Check tags}&H_{\rm bit}&
+ \{0,1\}^s\times\{0,1\}^s\times[0,m-1]\times\mathbb F_2\times\mathcal L
+ \to\mathbb F_2\\
+ \text{Payload masks}&H_{\rm out}&
+ \{0,1\}^s\times[0,n-1]\times\mathbb F_2\times\mathcal L\to\mathcal M
+\end{array}
+\]
+An instantiation may use distinct lengths \(s_\eta,s_\zeta,s_\rho\)
+for the packet salt, output salt and challenge in their respective domains.
+
+\paragraph{The six rounds.}
+Parties process packets in order and abort on malformed inputs or
+failed checks. Withheld delivery can leave the session pending.
 
 \begin{enumerate}
-\item \(R\to S\). \emph{Encode the random branch choices.}
-The row encryption scheme specifies a secret-key space \(\mathcal S_{\rm key}\)
-and a finite additive group \(\mathcal K\) of public keys. It also specifies
-finite spaces \(\mathcal A_{\rm row}\) and \(\mathcal A_{\rm shared}\)
-for public parameters. Both parties obtain these parameters from
+\item \(R\to S\). \emph{Encode the random choices.}
+The receiver samples \(b\gets\mathbb F_2^N\). For each row \(i\),
+let \(a=b_i\) and compute the BMM encoding~\cite{BMM}
 \[
- H_{\rm row}: [0,N-1]\longrightarrow\mathcal A_{\rm row},\qquad
- H_{\rm shared}:\{*\}\longrightarrow\mathcal A_{\rm shared}.
-\]
-Here \(H_{\rm row}(i)\) supplies the parameters for row \(i\), and
-\(H_{\rm shared}(*)\) supplies the parameters common to all rows.
-We leave these public inputs implicit in the row algorithms.
-Section~\ref{sec:batch-reference} instantiates them as \(A_i\) and \(D_U\).
-Let \(V=\{0,1\}^{\nu}\). For each row \(i\in [0,N-1]\) and branch
-\(a\in\mathbb F_2\), the BMM address oracles have signatures
-\[
- H_{i,a}:\mathcal K\times V\longrightarrow V,\qquad
- F_{i,a}:V\longrightarrow\mathcal K .
-\]
-The receiver draws \(b\gets\mathbb F_2^N\). In each row \(i\), set
-\(a=b_i\). Using fresh key-generation coins, \(R\) draws
-\((s_i,P_{i,a})\gets\mathsf{KeyGen}_i()\) in
-\(\mathcal S_{\rm key}\times\mathcal K\). It draws \(z_{i,a},d_{i,a}\gets V\)
-independently and sets
-\[
- t_i=P_{i,a}-F_{i,a}(z_{i,a})\in\mathcal K,\qquad
- d_{i,1-a}=z_{i,a}\oplus H_{i,a}(t_i,d_{i,a})\in V .
+\begin{aligned}
+ (s_i,P_{i,a})&\gets\mathsf{KeyGen}_i(),&
+ z_{i,a},d_{i,a}&\gets V,\\
+ t_i&:=P_{i,a}-F_{i,a}(z_{i,a}),&
+ d_{i,1-a}&:=z_{i,a}\oplus H_{i,a}(t_i,d_{i,a}).
+\end{aligned}
 \]
 It retains \(b,(s_i)_i\) and sends
-\(K=((t_i,d_{i,0},d_{i,1}))_{i\in [0,N-1]}\in(\mathcal K\times V^2)^N\).
-For \emph{each} \(a\in\mathbb F_2\), the sender reconstructs the address
-and the corresponding public key:
+\(K:=((t_i,d_{i,0},d_{i,1}))_i\in(\mathcal K\times V^2)^N\).
+For both branches \(a\in\mathbb F_2\), the sender reconstructs
 \[
- z_{i,a}=d_{i,1-a}\oplus H_{i,a}(t_i,d_{i,a}),\qquad
- P_{i,a}=t_i+F_{i,a}(z_{i,a}).
+ z_{i,a}:=d_{i,1-a}\oplus H_{i,a}(t_i,d_{i,a}),\qquad
+ P_{i,a}:=t_i+F_{i,a}(z_{i,a}).
 \]
 
 \item \(S\to R\). \emph{Commit to the encrypted labels.}
-Let \(\mathcal D\) be the finite offset space of the row scheme.
-\(S\) draws independent \(r\gets\mathcal L^N\),
-\(\Delta\gets\{z\in\mathcal L:\pi(z)=1\}\),
-\(\eta\gets\{0,1\}^s\), and \(D_0,D_1\gets\mathcal D\).
-For each \(i\in [0,N-1]\) and \(a\in\mathbb F_2\), set
-\(\mu_{i,a}=r_i+a\Delta\in\mathcal L\).
-To reduce communication, we allow the two encryptions in a row to
-share part of their ciphertext. We call the shared component \(U_i\)
-the \emph{head} and the branch-specific components \(V_{i,0}\) and
-\(V_{i,1}\) the \emph{tails}. The sender encrypts the two labels
-jointly using fresh coins for each row and the same offset pair
-for all rows,
+The sender samples
+\[
+ r\gets\mathcal L^N,\quad
+ \Delta\gets\{z\in\mathcal L:\pi(z)=1\},\quad
+ \eta\gets\{0,1\}^s,\quad D_0,D_1\gets\mathcal D.
+\]
+It encrypts both labels in each row, using the same offsets across rows,
 \[
  (U_i,V_{i,0},V_{i,1})\gets
- \mathsf{Enc}_i\bigl((P_{i,a},\mu_{i,a},D_a)_{a\in\mathbb F_2}\bigr).
+ \mathsf{Enc}_i\bigl((P_{i,a},r_i+a\Delta,D_a)_{a\in\mathbb F_2}\bigr).
 \]
-Write \(\mathcal C=\mathcal C_{\rm head}\times\mathcal C_{\rm tail}^2\)
-for the row ciphertext space.
-The packet body belongs to \(\mathcal P=\{0,1\}^s\times\mathcal D^2\times\mathcal C^N\).
-Using \(H_{\rm bind}:\mathcal P\to\{0,1\}^t\), \(S\) computes
-\[
- L=\bigl(\eta,D_0,D_1,(U_i,V_{i,0},V_{i,1})_{i\in [0,N-1]}\bigr),\qquad
- h=H_{\rm bind}(L).
-\]
-It sends \(h\) and keeps \(L,r,\Delta\).
+It retains \(r,\Delta\) and the packet
+\(L:=(\eta,D_0,D_1,(U_i,V_{i,0},V_{i,1})_i)\in\mathcal P\),
+and sends \(h:=H_{\rm bind}(L)\).
 
 \item \(R\to S\). \emph{Choose the checks.}
-\(R\) draws \(\rho\gets\{0,1\}^s\) and sends it to \(S\).
-The check construction specifies a finite randomness space \(\mathcal W\)
-and a deterministic map
-\(\mathsf{Cols}:\mathcal W\to(\mathbb F_2^N)^m\).
-The parties use the independent oracles
+The receiver samples \(\rho\gets\{0,1\}^s\) and sends it.
+Both parties derive the check columns
 \[
- H_{\rm checks}:\{0,1\}^s\longrightarrow\mathcal W,\qquad
- G:\{0,1\}^s\longrightarrow\ker\pi
+ (a_0,\ldots,a_{m-1}):=\mathsf{Cols}(H_{\rm checks}(\rho)).
 \]
-to compute \((a_j)_{j\in [0,m-1]}=\mathsf{Cols}(H_{\rm checks}(\rho))\)
-and the public tweak \(G(\rho)\). In Section~\ref{sec:batch-maps},
-\(\mathcal W\) consists of \(m\) field elements and \(\mathsf{Cols}\)
-expands them into the binary check columns.
+The sender sets \(\Delta_\rho:=\Delta+G(\rho)\) and uses
+\[
+ \lambda_v(z):=z+(v+\pi(z))\Delta_\rho
+ \qquad (z\in\mathcal L,\ v\in\mathbb F_2)
+\]
+to select the label in slot \(v\) from \(\{z,z+\Delta_\rho\}\).
 
-\item \(S\to R\). \emph{Open the packet and send the check tags.}
-\(S\) sets \(\Delta_\rho=\Delta+G(\rho)\in\mathcal L\). For a slot
-\(v\in\mathbb F_2\), define \(\lambda_v:\mathcal L\to\mathcal L\) by
+\item \(S\to R\). \emph{Open the packet and check the labels.}
+The sender sends \(L\) and \(T\in\mathbb F_2^{m\times2}\), where
 \[
- \lambda_v(z)=z+(v+\pi(z))\Delta_\rho .
+ T_{j,v}:=H_{\rm bit}(\eta,\rho,j,v,\lambda_v(a_j^\top r))
+ \qquad (j\in[0,m-1],\ v\in\mathbb F_2).
 \]
-Because \(\pi(\Delta_\rho)=1\), this selects the member of
-\(\{z,z+\Delta_\rho\}\) whose slot bit is \(v\).
-The check-tag oracle is
+The receiver checks \(H_{\rm bind}(L)=h\) and every row's public
+ciphertext format. It decrypts its branches and applies the tweak,
 \[
- H_{\rm bit}:\{0,1\}^s\times\{0,1\}^s\times [0,m-1]\times\mathbb F_2
-                \times\mathcal L\longrightarrow\mathbb F_2 .
+ c_i:=\mathsf{Dec}_{i,b_i}(s_i,U_i,V_{i,b_i},D_{b_i})+b_iG(\rho)
+ \qquad(i\in[0,N-1]).
 \]
-\(S\) sends \(L\) and the matrix \(T\in\mathbb F_2^{m\times2}\) with entries
+For each check \(j\), it sets \(x_j:=a_j^\top c\) and
+\(v_j:=\pi(x_j)\). It continues only if
 \[
- T_{j,v}=H_{\rm bit}\bigl(\eta,\rho,j,v,\lambda_v(a_j^\top r)\bigr).
+ T_{j,v_j}=H_{\rm bit}(\eta,\rho,j,v_j,x_j)
+ \qquad\text{for every }j\in[0,m-1].
 \]
-\(R\) checks \(H_{\rm bind}(L)=h\) and the public ciphertext format of
-every row. Branch decryption has signature
-\[
- \mathsf{Dec}_{i,a}:\mathcal S_{\rm key}\times\mathcal C_{\rm head}
-       \times\mathcal C_{\rm tail}\times\mathcal D\longrightarrow\mathcal L .
-\]
-Using the shared head and its own branch's tail and offset, \(R\) computes
-\[
- c_i=\mathsf{Dec}_{i,b_i}(s_i,U_i,V_{i,b_i},D_{b_i})+b_iG(\rho)
-      \in\mathcal L \qquad (i\in [0,N-1]).
-\]
-For each \(j\in [0,m-1]\), it sets \(x_j=a_j^\top c\in\mathcal L\) and
-\(v_j=\pi(x_j)\in\mathbb F_2\). It proceeds only if
-\(T_{j,v_j}=H_{\rm bit}(\eta,\rho,j,v_j,x_j)\) for every check.
 
 \item \(R\to S\). \emph{Correct the output slots.}
-The public output-map family assigns a full-row-rank matrix
-\(B_\theta\in\mathbb F_2^{n\times N}\) to each seed \(\theta\) in a finite
-set \(\Theta\). \(R\) draws \(\theta\gets\Theta\), sets \(B=B_\theta\),
-and sends \((\theta,u)\), where
+The receiver samples \(\theta\gets\Theta\), sets \(B:=B_\theta\), and sends
 \[
-  u=\sigma+\pi(Bc)\in\mathbb F_2^n .
+ (\theta,u),\qquad u:=\sigma+\pi(Bc)\in\mathbb F_2^n.
 \]
-Appendix~\ref{app:regev} and Section~\ref{sec:batch-maps} give two
-families of output matrices. Section~\ref{sec:row-requirements} states the
-condition we use against a dishonest sender.
-When the passing choices form an affine space, \(B_\theta\) must map
-its space of differences onto \(\mathbb F_2^n\). The proof bounds the
-joint probability that \(R\) passes the checks and this condition fails.
 
-\item \(S\to R\). \emph{Mask the messages in the corrected order.}
-The payload oracle is
+\item \(S\to R\). \emph{Send the masked messages.}
+The sender computes \(B:=B_\theta\) and samples
+\(\zeta\gets\{0,1\}^s\). For each \(j\in[0,n-1]\) and
+\(a\in\mathbb F_2\), it sets \(v:=a+u_j\) and
 \[
- H_{\rm out}:\{0,1\}^s\times [0,n-1]\times\mathbb F_2\times\mathcal L
-               \longrightarrow\mathcal M .
+ Y_{j,a}:=M_{j,a}\oplus H_{\rm out}(\zeta,j,v,\lambda_v((Br)_j)).
 \]
-\(S\) reconstructs \(B=B_\theta\) and draws \(\zeta\gets\{0,1\}^s\).
-For each output \(j\in [0,n-1]\) and message branch \(a\in\mathbb F_2\),
-set \(v=a+u_j\). The sender transmits \(\zeta\) and
-\(Y\in\mathcal M^{n\times2}\) with entries
+It sends \((\zeta,Y)\), with \(Y\in\mathcal M^{n\times2}\).
+The receiver outputs, for each \(j\),
 \[
- Y_{j,a}=M_{j,a}\oplus H_{\rm out}\bigl(\zeta,j,v,\lambda_v((Br)_j)\bigr).
-\]
-\(R\) uses slot \(v=\sigma_j+u_j\) to recover its message at position \(j\):
-\[
-  Y_{j,\sigma_j}\oplus H_{\rm out}\bigl(\zeta,j,v,(Bc)_j\bigr).
+ Y_{j,\sigma_j}\oplus
+ H_{\rm out}(\zeta,j,\sigma_j+u_j,(Bc)_j).
 \]
 \end{enumerate}
-When all chosen rows decode correctly, \(c_i=r_i+b_i\Delta_\rho\). Hence
-\((Bc)_j=(Br)_j+(Bb)_j\Delta_\rho\). Its slot bit is \(\sigma_j+u_j\), so
-both parties hash the same label for \(M_{j,\sigma_j}\).
+
+When the chosen rows decode correctly, \(c_i=r_i+b_i\Delta_\rho\).
+Thus \((Bc)_j=(Br)_j+(Bb)_j\Delta_\rho\) is the sender's label in
+slot \(\sigma_j+u_j\). Both parties hash the same label, so the receiver
+recovers \(M_{j,\sigma_j}\).
 
 \begin{rounds}
-\textbf{Interactive batch OT}\quad \(S:M\in(\{0,1\}^\ell)^{n\times2},
+\textbf{Interactive batch OT}\quad \(S:M\in\mathcal M^{n\times2},
                   \quad R:\sigma\in\mathbb F_2^n\)
 \[
 \begin{array}{rcll}

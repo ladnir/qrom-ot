@@ -322,9 +322,9 @@ each estimate to integer arithmetic. The Lean kernel checks all
 `2g D + 2^(-201) ≤ 2^(-43)` for every `g ≤ 108`.
 
 Lean verifies the checked-in table without Python. To regenerate the
-table, run `python -B ../output/generate-eight-certificates.py` from
+table, run `python -B ../tools/generate-eight-certificates.py` from
 this directory. For an independent interval calculation, run
-`python -B ../output/check-eight-list.py`.
+`python -B ../tools/check-eight-list.py`.
 
 QPT requires efficient encodings, timed sampling, a costed decoder and
 certificates for the machines and reductions. These fixed dimensions do

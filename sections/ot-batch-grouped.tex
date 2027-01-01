@@ -1,0 +1,270 @@
+\subsection{One Public-Key Shift for Several Bits}\label{sec:grouped}
+
+The largest field in the receiver's first packet is the shift \(t_i\),
+which occupies as much space as a public key. Following the grouping
+idea of Cui et al.~\cite[Section~5]{AESOP}, let one key pair select
+two random bits. The sender now has four branches. On branch \(10\),
+for example, the receiver should recover \((r_0+\Delta,r_1)\) before
+applying the tweak. One secret key suffices to recover this pair.
+
+More generally, let \(f,g\ge1\), \(w=2^f\), and \(N=gf=n+d\).
+Group \(i\in[0,g-1]\) contains rows \(if+j\) for \(j\in[0,f-1]\).
+Fix a binary basis of \(\mathbb F_w\) and write \([a]\in\mathbb F_2^f\)
+for the coordinates of \(a\in\mathbb F_w\).
+Write \(r^{(i)}=(r_{if+j})_j\), and let \([a]z\) denote
+\(([a]_j z)_j\) for \(z\in\mathcal L\). The tuple for branch \(a\) is
+\(r^{(i)}+[a]\Delta\). The output of the protocol is still \(n\)
+binary transfers with independently specified message pairs.
+
+Assume \(f\mid\nu\) and set \(V=\mathbb F_w^{\nu/f}\).
+Use the public parameter oracles of the binary protocol, now with
+\(A_i=H_{\rm row}(i)\) for \(i\in[0,g-1]\) and \(A_*=H_{\rm shared}(*)\).
+We use separate oracle domains for each protocol and session.
+The following encoding extends the two-address property of
+BMM~\cite{BMM} to all pairs of branches.
+
+\paragraph{Round 1. Encode one branch per group.}
+\(R\) samples \(b\gets\mathbb F_2^N\) and denotes its \(i\)-th
+block by \(\beta_i\in\mathbb F_w\). For each \(i,a\), take independent
+oracles \(H_{i,a}:\mathcal K\times V\to V\) and
+\(F_{i,a}:V\to\mathcal K\). In group \(i\), for \(a=\beta_i\), draw
+\((s_i,P_{i,a})\gets\mathsf{KeyGen}_i(A_i,A_*)\) and
+\(z_{i,a},l_{i,a}\gets V\) independently. Compute
+\[
+ t_i:=P_{i,a}-F_{i,a}(z_{i,a}),\qquad
+ y_i:=z_{i,a}+H_{i,a}(t_i,l_{i,a}),\qquad
+ x_i:=l_{i,a}+a y_i .
+\]
+\(R\) keeps \(b,(s_i)_i\) and sends
+\(K=((t_i,x_i,y_i))_i\in\mathcal K_1:=(\mathcal K\times V^2)^g\).
+For \emph{every} branch \(a\), \(S\) reconstructs
+\begin{equation}\label{eq:group-keys}
+ l_{i,a}:=x_i+a y_i,\qquad z_{i,a}:=y_i+H_{i,a}(t_i,l_{i,a}),
+ \qquad P_{i,a}:=t_i+F_{i,a}(z_{i,a}).
+\end{equation}
+These equations recover \(R\)'s key at \(\beta_i\). Moreover, two
+distinct inner addresses from the same group determine the whole
+entry of \(K\). Indeed, for \(a\ne a'\),
+\(y_i=(l_{i,a}+l_{i,a'})/(a+a')\), which also determines \(x_i\).
+This lets the proof apply the same two-address estimate to any pair.
+
+\paragraph{The cost of a larger group.}
+The receiver sends one shift and two address pads for every \(f\)
+raw bits. If these fields cost \(b_K\) bits together, and the sender
+uses a separate \(b_C\)-bit ciphertext per branch, the cost per raw
+bit before checks and payloads is
+\[
+                 \frac{b_K+2^f b_C}{f}.
+\]
+Going from two bits to three cuts the receiver's cost per bit by
+a third at fixed \(b_K\), but doubles the number of ciphertexts
+per group. We next reduce the sender's cost by sharing the largest
+part of a ciphertext across all the branches.
+
+\section{Sharing Encryption Randomness}\label{sec:sharing}
+
+\subsection{From Encryption to Seed Recovery}\label{sec:seed-interface}
+
+The receiver needs only one tuple of \(f\) labels. A seed that
+expands to a pad for that tuple suffices. This observation gives the
+sender freedom to generate the seeds together with the public data
+that let the receiver recover one of them.
+
+Let \(\mathcal D_{\rm grp}\) be the space of offsets shared across
+groups, \(\mathcal C_{\rm grp}\) the space of public group strings,
+and \(P_i=(P_{i,a})_{a\in\mathbb F_w}\) the reconstructed keys.
+With \(A_i,A_*\) implicit, the two local algorithms have signatures
+\[
+\begin{aligned}
+ \mathsf{Sample}_i(P_i\in\mathcal K^w,D\in\mathcal D_{\rm grp})
+       &\longrightarrow (C_i,\mu_i)\in\mathcal C_{\rm grp}\times\mathcal L^w,\\
+ \mathsf{Recover}_i(s_i\in\mathcal S_{\rm key},a\in\mathbb F_w,
+                C_i\in\mathcal C_{\rm grp},D\in\mathcal D_{\rm grp})
+       &\longrightarrow \mathcal L .
+\end{aligned}
+\]
+The sender calls \(\mathsf{Sample}_i\) with fresh coins in each
+group. The receiver uses its secret key to recover \(\mu_{i,\beta_i}\).
+A public format check covers the entire group string.
+On every string that passes this check, recovery is deterministic
+and returns a seed. Both algorithms operate locally without oracle
+access. The sampler has no input that depends on the labels or on
+the Fiat--Shamir challenge.
+
+\paragraph{Using a seed.}
+Suppress the group index on the masks and pads. Write \(v_a\in\mathcal L^f\)
+for the pad obtained by hashing the seed \(\mu_{i,a}\) in the domain
+for group \(i\) and branch \(a\).
+The sender specifies a mask \(W_0\) for the zero branch and computes
+\begin{equation}\label{eq:group-masks}
+ r^{(i)}:=W_0+v_0,\qquad
+ W_a:=r^{(i)}+[a]\Delta+v_a\quad(a\ne0).
+\end{equation}
+Thus \(W_a+v_a=r^{(i)}+[a]\Delta\) for \emph{every} branch,
+including zero. We will use two choices for \(W_0\).
+
+\subsection{Independent Seeds and Paired Ciphertexts}\label{sec:paired}
+
+First take \(f=2\). Draw four independent seeds
+\(\mu_{i,a}\gets\mathcal L\) and use two calls to the row encryption
+of Section~\ref{sec:binary-warmup}. Each call shares a head between
+two branches. For general \(f\), index branches by the first \(f-1\)
+coordinates \(p\) and the last bit \(e\). The sender draws the pair
+\(D=(D_0,D_1)\gets\mathcal D^2\) once for the batch. For every \(p\in\mathbb F_2^{f-1}\)
+use independent coins to compute
+\[
+ C_{i,p}=(U_{i,p},V_{i,p,0},V_{i,p,1})\gets
+ \mathsf{Enc}_i\bigl((P_{i,(p,e)},\mu_{i,(p,e)},D_e)_{e\in\mathbb F_2}\bigr).
+\]
+The public string \(C_i\) contains these \(w/2\) ciphertexts.
+On branch \((p,e)\) the receiver evaluates
+\[
+ \mathsf{Recover}_i(s_i,(p,e),C_i,D)
+ :=\mathsf{Dec}_{i,e}(s_i,U_{i,p},V_{i,p,e},D_e).
+\]
+
+Use independent oracles \(J_{i,a}:\mathcal L\to\mathcal L^f\)
+and set \(v_{i,a}:=J_{i,a}(\mu_{i,a})\).
+The sender draws \(W_{i,0}\gets\mathcal L^f\) and transmits all
+\(w\) masks. For fixed pads this is equivalent to drawing
+\(r^{(i)}\) uniformly and computing \(W_{i,0}:=r^{(i)}+v_{i,0}\).
+Appendix~\ref{app:regev} instantiates this construction with Regev
+encryption. Appendix~\ref{sec:concrete} gives two four-way
+module-lattice implementations.
+
+\subsection{Correlated Seeds and One Shared Head}\label{sec:one-head-idea}
+
+With eight branches the paired construction would send four heads.
+We instead generate one head \(U_i\) from a single random tape.
+Combining that tape with each public key gives the sender eight
+values. It derives a seed \(\mu_{i,a}\) and a short public hint
+\(I_{i,a}\) from each value. The receiver combines \(U_i\) with its
+secret key to obtain an approximation to the value on its branch.
+The hint lets it correct the approximation and recover the seed.
+Section~\ref{sec:eight} gives the arithmetic and bounds the failure
+probability of this reconciliation step.
+
+The sender draws one nonce \(\xi\gets\{0,1\}^{s_\xi}\) after receiving
+\(K\). It sends \(\xi\) in place of the offsets and uses
+\[
+\begin{aligned}
+ H_D&:\{0,1\}^{s_\xi}\to\mathcal D_{\rm grp},&
+ D&:=H_D(\xi),\\
+ J_{i,a}&:\{0,1\}^{s_\xi}\times\mathcal L\to\mathcal L^f,&
+ v_{i,a}&:=J_{i,a}(\xi,\mu_{i,a}).
+\end{aligned}
+\]
+For the eight-way instance, \(H_D(\xi)\) abbreviates the tuple
+\((H_{D,a}(\xi))_a\) of independent offset domains.
+A public query names one branch. Here \(C_i=(U_i,(I_{i,a})_a)\). Set \(W_{i,0}=0\), so that
+the zero-branch pad itself supplies the three base labels.
+Only seven masks travel on the wire. The receiver restores the
+omitted zero mask when reading the packet.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Four-way, paired & Eight-way, paired & Eight-way, shared\\
+\midrule
+Raw bits per shift & 2 & 3 & 3\\
+Ciphertext heads & 2 & 4 & 1\\
+Branch data & 4 tails & 8 tails & 8 hints\\
+Masks & 4 pairs & 8 triples & 7 triples\\
+\bottomrule
+\end{tabular}
+\caption{One group of raw choices. The middle column shows what
+doubling the number of branches would cost under paired encryption.
+Sharing the head makes the branch seeds depend on the same randomness.}
+\label{tab:group-cost}
+\end{table}
+
+\paragraph{Why marginal hiding matters.}
+Independent encryption can hide a seed even given all the
+other seeds. With one tape, the seeds may be highly correlated.
+Our proof keeps one branch per group and considers each remaining
+seed separately. It bounds the distance of that seed from uniform
+given the public string and the retained seed. This leaves the
+correlations among the remaining seeds unrestricted.
+
+The nonce lets us use this weaker property even when the receiver
+has already queried the oracle. After accounting for earlier queries
+at \(\xi\), we can reason about fresh pad tables. Each address in a
+quantum query names just one group and branch. Its weight on a hidden
+seed therefore depends only on that seed's marginal distribution.
+Section~\ref{sec:fs-proof} uses this fact to change the label
+difference while preserving the receiver's view.
+
+\subsection{The Four-Round Grouped Protocol}\label{sec:fs}
+
+Write \(\Pi_w\) for the grouped protocol with a specified sampler,
+recovery algorithm and mask convention. Round one is the key encoding
+of Section~\ref{sec:grouped}. The receiver retains the random bits
+\(b\) and its secret keys. The parties follow the timing and abort
+rules of Section~\ref{sec:binary-fs}.
+
+\paragraph{Round 2. Transfer the label tuples.}
+The sender draws \(\Delta\gets\pi^{-1}(1)\) and a packet salt
+\(\eta\gets\{0,1\}^{s_\eta}\). It draws the shared offsets or nonce as
+specified above. For each group \(i\), it draws
+\((C_i,\mu_i)\gets\mathsf{Sample}_i(P_i,D)\), computes the pads
+and forms the masks by~\eqref{eq:group-masks}. It retains the
+concatenation \(r\) of the \(g\) base tuples.
+Let \(d_{\rm pub}\) denote \(D\) or \(\xi\), respectively, with domain
+\(\mathcal D_{\rm pub}\). Let \(A_W\) contain the branches with a
+transmitted mask. The packet body is
+\[
+ L:=\bigl(\eta,d_{\rm pub},(C_i)_i,(W_{i,a})_{i,\,a\in A_W}\bigr)
+ \in\mathcal P_w:=
+ \{0,1\}^{s_\eta}\times\mathcal D_{\rm pub}\times
+ \mathcal C_{\rm grp}^g\times(\mathcal L^f)^{g|A_W|}.
+\]
+The parties derive the challenge from three independent oracle domains,
+\[
+\begin{aligned}
+ H_{\rm first}&:\mathcal K_1\to\{0,1\}^t,&
+ H_{\rm bind}&:\mathcal P_w\to\{0,1\}^t,\\
+ H_{\rm FS}&:\{0,1\}^{2t}\to\{0,1\}^{s_\rho},&
+ \rho&:=H_{\rm FS}(H_{\rm first}(K),H_{\rm bind}(L)).
+\end{aligned}
+\]
+As in Section~\ref{sec:binary-fs}, compute \(a_j\) from
+\(H_{\rm checks}(\rho)\), set \(\Delta_\rho:=\Delta+G(\rho)\),
+and send \((L,T)\), where
+\[
+ T_{j,v}:=H_{\rm bit}(\eta,\rho,j,v,\lambda_v(a_j^\top r)),
+ \qquad \lambda_v(z):=z+(v+\pi(z))\Delta_\rho.
+\]
+
+\paragraph{Round 3. Check and correct.}
+After checking the full packet format, \(R\) recomputes \(\rho\) and
+obtains \(D\) from \(d_{\rm pub}\). For each group let \(a=\beta_i\). From
+\(\widehat\mu_i:=\mathsf{Recover}_i(s_i,a,C_i,D)\) compute the pad
+\(\widehat v_{i,a}\) using the specified domain. Set
+\[
+ c^{(i)}:=W_{i,a}+\widehat v_{i,a}+[a]G(\rho).
+\]
+Concatenate these tuples to obtain \(c\). For each \(j\in[0,m-1]\)
+set \(x=a_j^\top c\) and require
+\(T_{j,\pi(x)}=H_{\rm bit}(\eta,\rho,j,\pi(x),x)\).
+On failure abort. Otherwise draw \(\theta\gets\Theta\) and send
+\((\theta,u)\) with \(u:=\sigma+\pi(B_\theta c)\).
+
+\paragraph{Round 4. Deliver binary transfers.}
+\(S\) draws \(\zeta\gets\{0,1\}^{s_\zeta}\) and sends
+\((\zeta,Y)\) as in the binary protocol.
+For \(B=B_\theta\), output \(j\) and message index \(e\), set \(v=e+u_j\)
+and \(Y_{j,e}:=M_{j,e}\oplus H_{\rm out}(\zeta,j,v,\lambda_v((Br)_j))\).
+\(R\) unmasks entry \(\sigma_j\) with label \((Bc)_j\).
+
+\paragraph{Correctness.}
+Whenever all selected seeds are recovered, the masks cancel, giving
+\[
+ c^{(i)}=r^{(i)}+[\beta_i](\Delta+G(\rho)),\qquad
+ c=r+b\Delta_\rho.
+\]
+This is precisely the invariant of the binary warm-up. All checks pass
+and the receiver recovers \(M_{j,\sigma_j}\) for every \(j\).
+The direct binary construction encrypts labels themselves and dispenses
+with the seed and mask layer.

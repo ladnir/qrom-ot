@@ -1,0 +1,202 @@
+\section{From Hidden Seeds to Independent Pads}\label{sec:seed-comparison}
+
+The sender uses a discarded seed only to read a pad. The caller can
+query the same table, but its address includes the group and branch.
+Even if all discarded seeds agree, one basis address
+can test only one of them. This is why we can bound the cost of
+hiding the reads using the individual seed distributions.
+
+\paragraph{One comparison for the whole group.}
+Fix the public parameters, the vector \(P\) of group keys and
+the offsets \(D\). Let \(B\) contain the retained branch, or let
+\(B=\varnothing\) in the honest comparison. Write
+\(X=(C,(\mu_b)_{b\in B})\) and let \(p\) be the joint law of \(X\)
+and the discarded seeds \((\mu_a)_{a\notin B}\). We use
+\(\operatorname{TV}\) for statistical distance and \(U\) for the
+uniform law on \(\mathcal L\).
+
+\begin{lemma}[Coupling the seed marginals]\label{lem:seed-coupling}
+There is a law \(q_B\) preserving \(p_X\) under which each
+discarded seed is uniform given \(X\), with
+\[
+ \operatorname{TV}(p,q_B)
+ \le \sum_{a\notin B}
+     \operatorname{TV}(p_{X,\mu_a},p_X\times U).
+\]
+If the comparison for branch \(a\) uses a different law \(R_a\)
+for the view, its summand is at most
+\(2\operatorname{TV}(p_{X,\mu_a},R_a\times U)\).
+\end{lemma}
+\begin{proof}
+For each \(x\) in the support of \(X\) and each \(a\notin B\),
+couple \(p_{\mu_a\mid X=x}\) and \(U\) maximally. Such a coupling
+matches the common mass at each seed and pairs the two residual
+distributions arbitrarily. Draw \((X,\mu)\) once from \(p\).
+Given this draw, sample \(\mu'_a\) from the second coordinate of
+the coupling for \(X,a\), conditional on its first coordinate
+being \(\mu_a\). Use fresh randomness for each transition.
+Every \(\mu'_a\) is uniform given \(X\), even though the
+\(\mu'_a\)'s may still be correlated. The law of \((X,\mu')\)
+satisfies the bound since
+\[
+ \Pr[\mu'\ne\mu]
+ \le\sum_{a\notin B}\mathbb E_x
+    \operatorname{TV}(p_{\mu_a\mid X=x},U)
+ =\sum_{a\notin B}\operatorname{TV}(p_{X,\mu_a},p_X\times U).
+\]
+For the second claim, projecting out the seed bounds
+\(\operatorname{TV}(R_a,p_X)\) by
+\(\operatorname{TV}(p_{X,\mu_a},R_a\times U)\).
+Apply the triangle inequality through \(R_a\times U\).
+\end{proof}
+
+\paragraph{Queries before and after the first packet.}
+The unsalted comparison in Appendix~\ref{app:switches} translates
+independent seeds. Such a translation could destroy correlations
+between seeds. A fresh salt instead lets us isolate the part of
+the table used by the sender before changing any seed law.
+
+\begin{lemma}[Replacing salted pad reads]\label{lem:salted-pads}
+Consider the execution up to the first valid packet \(K\), including
+the joint caller's state and an arbitrary reference. The prefix accesses
+\(H_D\) and the pad oracles only through public queries. For each group
+\(i\), choose \(B_i\) from the public parameters and reconstructed
+keys before drawing the fresh salt
+\(\xi\gets\{0,1\}^{s_\xi}\). The sender obtains \(D=H_D(\xi)\) and reads
+\(J_{i,a}(\xi,\mu_{i,a})\). The offset query may be represented by
+separate domains for the coordinates of \(D\). Given \(D\) and the keys,
+groups use independent coins. Suppose that on good parameters
+each group has a comparison law \(q_{B_i}\) with uniform discarded
+marginals given \(X_i\), and
+\[
+  \mathbb E_D\operatorname{TV}(p_i,q_{B_i})
+   \le \sum_{a\notin B_i}s_a(P_i).
+\]
+The continuation can use the group views, offsets, pad values
+and public oracle. After forming the pads it has no other access
+to the discarded seeds or their sampling tapes. All later reads
+of discarded branches' pad tables count as public queries.
+
+Compare with an experiment that refreshes the offset and pad
+tables at salt \(\xi\) after \(K\), uses the comparison laws,
+and supplies independent uniform tuples in \(\mathcal L^f\)
+in place of the discarded reads. It keeps the retained reads.
+If bad parameters have probability at most \(\beta\), the
+difference in acceptance probabilities is at most
+\[
+ \beta+\mathbb E\!\left[
+  \mathbf 1_{\rm good}\sum_i\sum_{a\notin B_i}s_a(P_i)
+ \right]+p_J(Q),\qquad
+ p_J(Q)=2Q\,2^{-s_\xi/2}+2Q\,2^{-k/2}.
+\]
+The expectation uses the original first-packet distribution.
+A run that never reaches the response contributes zero to the sum.
+Here \(Q\) bounds the joint public queries in the execution.
+\end{lemma}
+
+\begin{proof}
+\emph{Refresh one salt.}
+For analysis draw \(\xi\) privately at the start. Take two
+independent copies of \(H_D(\xi)\) and all entries \(J_{i,a}(\xi,u)\).
+Use the first copy after \(K\) in both experiments. Before \(K\),
+compare using that same copy with using the second copy.
+In the unchanged execution the entire oracle seen by the caller
+is independent of \(\xi\). Each basis address specifies at most
+one salt. The expected squared query weight on addresses that can
+differ is therefore at most \(2^{-s_\xi}\). The difference of the
+two query operations on a state has norm at most twice the square
+root of this weight. Telescoping over the prefix and applying
+Cauchy--Schwarz costs at most \(2Q\,2^{-s_\xi/2}\).
+This comparison includes the output \(K\) and the residual
+quantum state. We bound it before conditioning on a packet.
+All later calls use the first copy, including public calls after
+delivery. Neither the parameters nor the reconstructed keys use
+the refreshed domains.
+
+\emph{Change the seed distribution.}
+In the refreshed execution fix a first-packet outcome, the public
+parameters and the reconstructed keys. The new offset and pad
+tables at \(\xi\) are independent of that prefix.
+On good parameters fix \(D\). Changing the groups one at a time
+costs at most \(\sum_i\operatorname{TV}(p_i,q_{B_i})\) by the
+product law conditional on \(D\). Averaging over the single
+shared \(D\) gives the stated sum of scores. We charge bad
+parameters once. The prefix has its original distribution because
+both copies have the same law.
+
+\emph{Replace the reads.}
+Condition further on \(D\) and all \(X_i\) under the comparison
+laws. Each discarded seed still has its uniform marginal.
+Sample a fresh table and independent uniform tuples \(v_{i,a}\)
+for all discarded branches. Supply those tuples to the continuation.
+To obtain the experiment with actual reads, set the public table
+entry at \((i,a,\xi,\mu_{i,a})\) to \(v_{i,a}\) for each discarded
+branch. Indeed, for fixed seeds these addresses are distinct,
+and the resulting table has the uniform law with the prescribed
+read values. This change of variables occurs only in the proof.
+
+Compare the modified table with the unmodified one. In the latter
+execution the state \(\psi_t\) before public query \(t\) is
+independent of the discarded seeds given the fixed data. Include
+the reference and purify intermediate measurements. Let
+\(\Pi_{i,a,u}\) project onto all encodings of the pad address
+for \(i,a,\xi,u\), acting as the identity on the other registers.
+The expected squared weight on changed cells is at most
+\[
+ \sum_i\sum_{a\notin B_i}\sum_{u\in\mathcal L}
+       2^{-k}\,\|\Pi_{i,a,u}\psi_t\|^2
+ \le 2^{-k}.
+\]
+The address sets are disjoint even for a query spanning several
+sessions. Telescoping from the unmodified execution therefore
+costs at most \(2Q\,2^{-k/2}\) for all groups together.
+\end{proof}
+
+\paragraph{Changing the label difference.}
+Both pad comparisons now give the sender independent uniform
+tuples for the discarded branches. Fix the zero mask \(W_{i,0}\)
+in each group, including the case where the protocol omits it
+and sets it to zero.
+
+\begin{lemma}[Translating the pads]\label{lem:mask-translation}
+Let \(\Gamma=G(\rho)\) and \(\delta=\Delta+\Gamma\) with
+\(\pi(\delta)=1\). Fix these values before sampling the independent
+pads. With one retained branch per group, replacing \(\Delta\)
+by \(\Gamma\) in the masks preserves the joint law of the masks,
+retained pads and all slot labels computed with difference \(\delta\).
+With no retained branch, the base tuples and nonzero-branch masks
+are jointly uniform for fixed \(\Delta\).
+\end{lemma}
+\begin{proof}
+In group \(i\) write \(b\) for its retained branch and \(v_{i,a}\)
+for the pad on branch \(a\). Translate by
+\[
+ v'_{i,a}:=v_{i,a}+([a]+[b])\delta,\qquad
+ \widetilde r^{(i)}:=W_{i,0}+v'_{i,0}=r^{(i)}+[b]\delta .
+\]
+This fixes \(v_{i,b}\) and permutes the independent uniform tuples.
+For every branch,
+\[
+ \widetilde r^{(i)}+[a]\Gamma+v'_{i,a}
+   =r^{(i)}+[a]\Delta+v_{i,a}.
+\]
+Thus the body stays identical, including the input to the digest
+write. Every binary linear combination of bases changes by either
+zero or \(\delta\). For each slot \(v\), the label
+\(\lambda_v(z)=z+(v+\pi(z))\delta\) satisfies
+\(\lambda_v(z+\delta)=\lambda_v(z)\).
+This identity holds simultaneously for all rows, even those
+chosen after observing the checks.
+
+If no branch is retained, the map from all pads to the bases and
+nonzero-branch masks is a bijection. Its inverse recovers
+\(v_{i,0}=W_{i,0}+r^{(i)}\) and
+\(v_{i,a}=W_{i,a}+r^{(i)}+[a]\Delta\) for \(a\ne0\).
+\end{proof}
+
+The formal proofs use
+\nolinkurl{MarginalCoupling.exists_marginals},
+\nolinkurl{FreshPad.uniform}, \nolinkurl{SaltedMasks.comparison}
+and \nolinkurl{MaskTranslation.middle} in the artifact~\cite{QROMOTArtifact}.
+The comparison distributions and table refreshes are proof steps.
+The simulator never computes a conditional seed distribution.

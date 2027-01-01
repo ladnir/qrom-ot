@@ -30,32 +30,31 @@ cryptography and quantum computation.}}
 \maketitle
 \vspace{-2em}
 \begin{abstract}
-We give a four-round batched oblivious transfer (OT) protocol and
-prove the security of its Regev instantiation in Lean. We extend
-CSLib's universal composability (UC) framework with quantum machines,
-polynomial-time execution and a programmable global quantum random
-oracle. The environment can query the random oracle in superposition
-across sessions, even before the OT begins. The proof reduces security
-to decision LWE with discrete Gaussian errors against quantum
-polynomial-time tests with polynomial-size classical and quantum advice.
+We give a four-round batched oblivious transfer (OT) protocol in a
+programmable global quantum random-oracle model. The protocol extends
+the random-oracle approach of Masny and Rindal (CCS~2019) and
+Badrinarayanan, Masny and Mukherjee (ACNS~2022). The receiver checks
+linear combinations of correlated labels and sends one correction
+encoding all its choices. A straight-line simulator recovers those
+choices without rewinding or zero knowledge.
 
-We build on the OT protocols of Masny and Rindal (CCS~2019)
-and Badrinarayanan, Masny and Mukherjee (ACNS~2022). Bartusek and
-Januzelli showed that the Masny--Rindal protocol fails to achieve
-simulation security against quantum adversaries. The difficulty is
-extracting a malicious receiver's choice bit. In our protocol, the sender
-encrypts pairs of correlated labels. The receiver checks random linear
-combinations of its labels and sends one correction encoding all its
-choices. The simulator recovers the choices from this correction
-without rewinding. The batch needs no zero-knowledge proof.
-For \(Q\ge1\) public quantum queries, the per-row hiding loss is
-\(O(Q^{3/2}\tau+Q^4/2^\nu)\), where \(\tau\) is the encryption
-scheme's hiding error and \(\nu\) is the address pad length.
+We reduce communication by grouping three random choice bits under
+one public-key shift and sharing one ciphertext head across all eight
+branches. The branches yield correlated seeds that mask the labels.
+Our proof requires each discarded seed to be hidden given the public
+data and one retained seed. A quantum oracle comparison converts this
+marginal guarantee into the hiding needed for extraction.
+The module-lattice implementation transfers 128 chosen 128-bit
+strings in 323,502 bytes and 256 in 538,596 bytes. Relative to our
+compact four-way construction, it reduces communication by about
+36\% and computation by about 31\%.
 
-We also analyze and implement two module-lattice instantiations.
-The compact variant transfers 128 chosen 128-bit strings in 647,741
-bytes. Its reduction uses one rank-two decision module-LWE challenge
-and incurs a rank error of at most \(2^{-41}\) per batch.
+We extend CSLib's universal composability (UC) framework with quantum machines, polynomial-time
+execution and authenticated programming of a global quantum oracle.
+Lean checks the eight-way real/ideal bounds with explicit module-LWE
+test advantages. Runtime certificates for the eight-way simulator and reductions remain open.
+A separate growing Regev instantiation has a complete formalized
+quantum UC emulation theorem under Gaussian decision LWE.
 \end{abstract}
 
 \section{Introduction}
@@ -110,61 +109,104 @@ The receiver has already sent its last message when the simulator
 must choose which string to request from ideal OT. Measuring a query
 to identify the branch can disturb the receiver's subsequent computation.
 
+The two-message base OT in AESOP faces the same extraction problem.
+Hongrui Cui, Xiaojie Guo, Xiao Wang, Kang Yang, Yibin Yang, Yu Yu
+and Wenhao Zhang~\cite[Section~5]{AESOP} combine two adjacent levels
+of a SoftSpokenOT tree~\cite{SoftSpoken} in one 1-out-of-4 OT.
+A single public-key offset then serves two choice bits.
+Their simulator identifies the receiver's branch from the direction
+of the first query that defined each ideal-cipher
+mapping~\cite[Appendix~E.3, Hybrid~3]{AESOP}. Superposition queries
+provide no such classical history, and recording one can disturb
+the receiver. The AESOP proof thus leaves quantum extraction open.
+The negative result of Bartusek and Januzelli applies to MR19.
+
 We give the receiver one more message. Before the sender releases
 either payload, the receiver uses the branch it can decrypt to form
 a reply that hides its choice from the sender. The simulator prepares
 the ciphertexts so that it can read an entire batch of choices from
 this reply without rewinding or a zero-knowledge proof.
 
-\paragraph{Machine-checked quantum UC security.}
-We prove in Lean that our four-round protocol with Regev encryption
-realizes ideal batch OT in the programmable global QROM. In our model,
-the simulator can ask the ideal OT functionality to program the oracle
-within its own session (Section~\ref{sec:programming-wrapper}).
-For every quantum polynomial-time (QPT) adversary, one straight-line
-QPT simulator works for every QPT environment and every static
-corruption set. The only computational assumption is decision LWE
-with discrete Gaussian errors against QPT tests with polynomial-size
-classical and quantum advice.
+\paragraph{From one bit to three.}
+We develop the construction in three steps. The binary warm-up uses
+correlated labels to extract all the receiver's choices from one
+reply. We then follow the higher-arity grouping idea of
+AESOP~\cite[Section~5]{AESOP}, amortizing one public-key shift over
+\(f\) random choice bits and \(w=2^f\) branches.
+Finally, we share the sender's encryption randomness across all
+branches. In the eight-way construction one head and eight short
+reconciliation hints deliver seeds for three labels at a time.
 
-\paragraph{Quantum UC in CSLib.}
-We extend CSLib's classical UC framework~\cite{CSLib,CSLibExec} to
-support quantum machines and programmable global random oracles.
-A single environment query can span several sessions. The execution
-authenticates the caller of each programming request, so the ideal
-functionality can change answers only in its own session.
-Our extension also lets us prove worst-case polynomial bounds on
-the work of the parties, the simulator and the LWE reductions,
-including the cost of answering quantum queries
-(Section~\ref{sec:formal})~\cite{CSLibGlobalQPT}.
+Sharing the randomness correlates the branch seeds. Our second
+contribution is a proof using their individual hiding properties.
+For each discarded seed, we compare its joint distribution with the
+public group data and one retained seed to a distribution that replaces
+only the discarded seed by an independent uniform value. They need not be jointly independent.
+We couple their distributions and bound quantum queries to the
+discarded seeds. This permits a smaller ciphertext than the
+independent-seed construction.
 
 \paragraph{Concrete efficiency.}
-Section~\ref{sec:batch-security} gives a general security bound
-that lets us vary the encryption scheme. We analyze and implement
-two module-lattice profiles at 128 and 256 transfers.
-For 128 transfers of 128-bit strings, the compact profile sends
-647,741 bytes in four rounds (Table~\ref{tab:overview}). MR19--Kyber
-in libOTe sends 622,592 bytes in two rounds~\cite{MR,libOTe}.
-The compact batch adds 25,149 bytes (\(4.0\%\)) and two rounds.
+The eight-way implementation transfers 128 chosen 128-bit strings
+in 323,502 bytes, using 65 groups. For 256 transfers it uses 108
+groups and 538,596 bytes. On a Core i7-13700H the two roles together
+take median times of 15.56~ms and 26.29~ms, respectively.
+The measured computation includes encoding and decoding and excludes
+network latency. Compared with compact four-way OT, the savings are
+about 36\% in communication and 31\% in computation
+(Section~\ref{sec:evaluation}). All variants deliver ordinary
+binary transfers.
+
+\paragraph{Machine-checked security.}
+We formalize the eight-way real/ideal comparison for both fixed
+schedules in Lean (Theorem~\ref{thm:eight}). For each adversary,
+one straight-line simulator works for every environment and static
+corruption set, including
+coherent queries before the session starts. The bound retains the
+advantages of seven module-LWE tests for a corrupt sender and two
+for an honest execution. It also includes the reconciliation error.
+The running times of these tests and the simulator remain separate
+proof obligations.
+
+For the asymptotic result we instantiate the grouped construction
+with Regev encryption and a growing number of transfers.
+The formalized theorem proves quantum polynomial-time (QPT)
+execution and UC emulation under Gaussian decision LWE against QPT
+tests with polynomial-size classical and quantum advice.
+This establishes an efficient instantiation of the framework while
+the fixed module-lattice schedules provide the measured implementation.
+
+\paragraph{Quantum UC in CSLib.}
+We extend CSLib's classical UC framework~\cite{CSLib,CSLibExec} with
+quantum machines and programmable global random oracles.
+A single environment query can span several sessions.
+The execution authenticates programming requests, so an ideal
+functionality can change answers only in its own session.
+Our framework also supports polynomial-time certificates for the
+parties, simulator and reductions, including oracle emulation.
+We instantiate these certificates for the growing Regev family
+(Section~\ref{sec:formal})~\cite{CSLibGlobalQPT}.
 
 \paragraph{Open science.}
 Our Lean proofs, C++ code and benchmark data are publicly available~\cite{QROMOTArtifact}.
 
 \begin{table}[ht]
 \centering
-\begin{tabular}{@{}lrrl@{}}
+\begin{tabular}{@{}lrrr@{}}
 \toprule
-Construction & Transfers & Rounds & Total bytes for 128-bit strings\\
+Construction & Rounds & Bytes for 128 OTs & Bytes for 256 OTs\\
 \midrule
-
-Fiat--Shamir batch, compact & 128 & 4 & \(647{,}741\)\\
-Fiat--Shamir batch, reference & 128 & 4 & \(768{,}986\)\\
-Common-challenge echo & 1 & 4 & \(443{,}401+|\pi_{\rm ZK}|\)\\
+Eight-way, one head & 4 & \(\mathbf{323{,}502}\) & \(\mathbf{538{,}596}\)\\
+Four-way, compact & 4 & \(503{,}776\) & \(840{,}032\)\\
+Four-way, reference & 4 & \(590{,}248\) & \(984{,}104\)\\
+Binary, compact & 4 & \(649{,}600\) & \(1{,}141{,}504\)\\
+Binary, reference & 4 & \(768{,}986\) & \(1{,}351{,}258\)\\
 \bottomrule
 \end{tabular}
-\caption{Communication in both directions, counting each protocol packet
-once. The public parameters are available locally. Transport framing
-is excluded. The single-OT example leaves the proof length symbolic.}
+\caption{Total communication for chosen 128-bit strings, counting each
+protocol packet once. Public parameters are derived locally.
+Transport framing is excluded. Section~\ref{sec:evaluation}
+compares other base OT protocols.}
 \label{tab:overview}
 \end{table}
 
@@ -187,11 +229,11 @@ event, one branch statistically hides its plaintext even given the
 other ciphertext. Appendix~\ref{sec:echo-cost} derives the cost of
 this example.
 
-The batch protocol uses one reply for all transfers and requires no
+The binary batch protocol uses one reply for all transfers and requires no
 proof of equality. In row \(i\) the sender encrypts two labels \(r_i\) and
 \(r_i+\Delta\), where \(r_i\) is fresh and the secret difference
 \(\Delta\) is common to all rows. Here \(+\) denotes XOR. The receiver
-decrypts the label on a random branch \(b_i\). A Fiat Shamir challenge
+decrypts the label on a random branch \(b_i\). A Fiat--Shamir challenge
 \(\rho\) determines a tweak \(G(\rho)\) that the receiver adds only
 on branch one. Its resulting label is
 \[
@@ -226,15 +268,45 @@ to \(h\). A real sender cannot program the oracle. To cancel the
 tweak the same way, it must find a packet for which \(G(\rho)\)
 matches the label difference already encrypted in the packet.
 
-The checks use only decrypted labels, so we can choose the row
-encryption scheme. Honest keys must look uniform to quantum tests,
-honest labels must decrypt reliably, and one branch must hide its
-label even given the rest of the ciphertext. Regev encryption uses
-fresh coins per branch. The module-lattice profiles save bytes by
-sharing a ciphertext component. Their hiding bounds account for
-what this component reveals together with the other branch.
-Sections~\ref{sec:concrete} and~\ref{sec:evaluation} give the concrete
-parameters, security bounds and measurements.
+\paragraph{Two bits per shift.}
+In the four-way protocol the receiver selects one of the following
+pairs using two random bits. Write \(r_0,r_1\) for the two base
+labels of a group.
+\[
+\begin{array}{c|cccc}
+ \text{Branch}&00&01&10&11\\ \hline
+ \text{First label}&r_0&r_0&r_0+\Delta&r_0+\Delta\\
+ \text{Second label}&r_1&r_1+\Delta&r_1&r_1+\Delta
+\end{array}
+\]
+After the receiver adds the tweak in the indicated positions,
+the two labels satisfy exactly the binary equations. The simulator
+can cancel both tweaks at once. The challenge in the proof is a
+dishonest sender who supplies four arbitrary pairs. For instance,
+three of the four branches might pass, so the possible choices
+need no longer form an affine space. We bound the bias of the
+correction directly, weighted by the probability of passing.
+
+\paragraph{Eight branches with one head.}
+The checks use only the recovered labels. We can therefore convey
+a short seed on each branch and use its hash to mask the label tuple.
+With ordinary encryption, four branches use two heads, each shared by
+a pair of ciphertext tails. Eight branches would require four heads.
+
+Our eight-way construction uses one random tape to produce a shared
+head and eight branch values. Each value determines a seed and a
+short reconciliation hint. The selected secret key lets the receiver
+recover one seed from the head and its hint. The zero branch's pad
+supplies the three base labels, so its mask can be omitted.
+
+The proof keeps all eight hints visible and allows one seed to be
+known. We establish marginal hiding for each other seed while allowing
+correlations between them. A fresh nonce selects the pad domains.
+After bounding earlier queries at that nonce, the quantum comparison
+uses the marginal probability of guessing each discarded seed.
+The same mask translation then cancels the tweak as in the binary
+warm-up. Sections~\ref{sec:sharing}--\ref{sec:eight} give the
+construction and proof.
 
 \subsection{Security in the Global QROM}
 
@@ -263,21 +335,23 @@ its digest on the environment's final output bit. The simulator never
 observes the environment's queries.
 
 We also bound how much a receiver can weaken hiding through quantum
-queries. Each row uses the BMM encoding~\cite{BMM}. An inner hash selects an address and
+queries. Each group extends the BMM encoding~\cite{BMM}. An inner hash selects an address and
 an outer hash there supplies a public-key offset. Sund studied BMM
 in the QROM and left security against a malicious receiver open~\cite{Sund}.
 
-Our bound against a corrupt receiver is entirely statistical.
-Let \(\tau\) bound the root mean square hiding error under a uniform
-key and offset, even given the rest of the ciphertext
+For the grouped protocols, our bound against a corrupt receiver is entirely statistical.
+Let \(\gamma\) bound the root mean square seed-hiding score under
+a uniform key, fixing every sibling key
 (Definition~\ref{def:batch-row}). For \(Q\ge1\) public quantum
-queries and \(\nu\)-bit address pads, the per-row hiding loss is at most
-\[
-                  6Q^{3/2}\tau + 16Q^4/2^\nu .
-\]
-We reduce \(\tau\) by tuning the encryption parameters and halve
-the second term with each extra bit per pad. Neither term requires
-a stronger lattice hardness assumption.
+queries and \(\nu\)-bit address pads, the cost per group is
+\(O_w(Q^{3/2}\gamma+Q^4/2^\nu)\), in addition to the salt and pad
+comparisons. For eight branches the seed estimate includes the
+shared head, all hints and one retained seed.
+The concrete bound is \(d_R\le x/15\) for
+\(x=\max\{4,Q\}/2^{128}\) and \(Q\le2^{128}\).
+This is a bound in the ideal oracle model. The computational terms
+for the other corruption cases are the advantages of explicit
+module-LWE tests at their respective running times.
 
 In MR19--Kyber the classical query budget \(Q\) multiplies the
 module-LWE advantage~\cite[Corollary~D.7]{MR}. BMM avoid this
@@ -298,7 +372,7 @@ For the better hidden branch, generic two-input measure-and-reprogram
 gives a quartic loss on the expected squared error~\cite{DFM}.
 We obtain a cubic loss since each query adds at most one entry to
 the compressed oracle's record (Lemma~\ref{lem:fresh-row}). Taking
-square roots gives \(Q^{3/2}\tau\) in place of \(Q^2\tau\).
+square roots gives \(Q^{3/2}\gamma\) in place of \(Q^2\gamma\).
 At \(Q=2^{128}\) this relaxes the hiding requirement by 64 bits,
 up to constant factors.
 
@@ -802,9 +876,15 @@ corruption set \(C\), define the distinguishing advantage
  d_C=\left|\Pr[\mathsf{Real}^{\mathcal G,C}_{\Pi,\mathcal A,\mathcal Z}=1]
           -\Pr[\mathsf{Ideal}^{\mathcal G,C}_{\mathcal F,\mathcal S,\mathcal Z}=1]\right|.
 \]
-We use computational quantum UC emulation~\cite{UnruhUC} with the
-global access of Section~\ref{sec:authenticated}. A \emph{concrete
-quantum UC bound} for \(\Pi\) realizing \(\mathcal F\) specifies
+A \emph{finite real/ideal bound} fixes the parameters and specifies
+one simulator per adversary, with an upper bound on \(d_C\) for each
+environment and corruption set. Such a bound may retain the advantages
+of explicit cryptographic tests. A bound on public query counts alone
+does not certify that these tests or the simulator run in polynomial time.
+
+For computational quantum UC emulation~\cite{UnruhUC}, use the
+global access of Section~\ref{sec:authenticated} and additionally
+require QPT participants. A concrete bound in this class specifies
 errors \((\varepsilon_C)_C\) such that, uniformly over the allowed
 auxiliary inputs and advice states,
 \[
@@ -825,9 +905,13 @@ These states may depend on the input and \(\kappa\) and are
 independent of fresh oracle and challenge samples.
 
 \paragraph{Concrete bounds under composition.}
-For a QPT outer protocol using \(b\) instances with the reservations
-of Section~\ref{sec:authenticated}, replacing them one at a time
-adds at most \(\sum_{i=1}^b\varepsilon_i\) to its distinguishing gap.
+Consider a sequence of \(b\) session replacements in an outer
+protocol with the reservations of Section~\ref{sec:authenticated}.
+If each adjacent pair is represented by an admitted context for the
+corresponding emulation theorem, the triangle inequality bounds the
+total gap by \(\sum_{i=1}^b\varepsilon_i\).
+Applying this statement computationally also requires the context and
+simulator efficiency obligations for each replacement.
 Here \(\varepsilon_i\) bounds the gap for the corruption set and
 resources of the entire surrounding computation in replacement \(i\).
 In particular \(Q\) counts all public oracle evaluations by
@@ -864,7 +948,7 @@ uses its programming access.
 \input{sections/ot-echo-protocol}
 \input{sections/ot-batch-protocol}
 
-\subsection{Fiat--Shamir Batch OT}\label{sec:fs}
+\subsection{Four Rounds via Fiat--Shamir}\label{sec:binary-fs}
 In interactive batch OT, the sender sends \(h\) and waits for \(\rho\)
 before it can compute the tags \(T\). We replace these two messages
 by a challenge that both parties derive from \(K\) and \(L\).
@@ -904,20 +988,46 @@ After seeing \(K\), a dishonest sender can search over packets \(L\)
 for a favorable challenge before sending \((L,T)\).
 Section~\ref{sec:batch-security} bounds the effect of this search
 in terms of the check columns and the oracle lengths.
+
+\input{sections/ot-batch-grouped}
 \input{sections/ot-batch-security}
 
-\input{sections/ot-batch-lattice}
+\input{sections/ot-eight}
 
 \input{sections/ot-implementation}
 
 \section{Machine-Checked Security}\label{sec:formal}
 
-\subsection{The Formal Theorem}
+\subsection{Eight-Way Concrete Bounds}
+
+Theorem~\ref{thm:eight} is checked by the Lean declaration
+\begin{center}\small
+\nolinkurl{QromOT.BatchOT.Grouped.Eight.one_head_bound}
+\end{center}
+in \nolinkurl{lean/QromOT/Grouped/EightFinal.lean}~\cite{QROMOTArtifact}.
+It compares CSLib's authenticated global executions with the actual
+four-round protocol and wrapped ideal OT. The simulator is chosen
+before the environment, its input and quantum advice, the static
+corruption set and the query bound. The environment can query the
+shared oracle throughout both executions.
+
+The theorem instantiates the sampler, marginal hiding, check schedules,
+output matrices and decoder. The remaining computational terms are
+the advantages of actual tests on the shared-secret module-LWE
+challenge specified in Section~\ref{sec:eight-security}.
+The proof counts the joint public queries \(Q\) and bounds the honest
+internal oracle reads. It does not yet certify the running times
+\(T_{C,j}\) of these tests or the simulator. In particular, this finite
+theorem alone does not establish a QPT conclusion or a numerical
+module-LWE hardness estimate.
+
+\subsection{The Asymptotic QPT Theorem}
+
 Fix a finite, publicly encoded set of session identifiers across
 all security parameters. Fix any session \(s\) in this set. All
 sessions share the oracle of Figure~\ref{fig:global-ro}.
 
-\begin{theorem}[Machine-checked security of Regev batch OT]\label{thm:lean}
+\begin{theorem}[Machine-checked security of four-way Regev OT]\label{thm:lean}
 Let \(n=\kappa+1\). Assume decision LWE with the parameters and
 discrete Gaussian errors of Definition~\ref{def:fs-lwe} is hard
 for QPT tests with polynomial-size classical and quantum advice
@@ -929,14 +1039,22 @@ For every QPT adversary there exists one QPT simulator such that
 static corruption set \(C\subseteq\{S,R\}\).
 \end{theorem}
 
-We formalized Theorem~\ref{thm:lean} as \nolinkurl{QromOT.regev_realizes_ot}
-in Lean. The conclusion uses CSLib's relation \nolinkurl{Computational.Global.EmulatesOn}.
-Both executions admit
-all QPT participants on the specified ports. The environment can
-start with quantum advice. Each call to the adversary sends a
-classical word, lends \(n\) qubits and returns \(n\) bits.
-\nolinkurl{RegevInstance.gaussian_global_ot} allows general control ports with
-polynomially bounded replies.
+The Lean theorem \nolinkurl{QromOT.regev_realizes_four_way_ot}
+proves Theorem~\ref{thm:lean} for the implementation using
+elementary gates~\cite{QROMOTArtifact}. The conclusion uses CSLib's
+\nolinkurl{Computational.Global.EmulatesOn}. The implementation
+decomposes wide constant-XOR operations into elementary gates.
+Its execution law equals that of the protocol with wide reads.
+The companion theorem \nolinkurl{QromOT.regev_realizes_four_way_ot_real}
+gives emulation for the latter description. The QPT certificate
+applies to the elementary implementation.
+
+Both executions admit all QPT participants on the specified ports.
+The environment may carry quantum advice. Each call to the adversary
+sends a classical word, lends \(n\) qubits and returns \(n\) bits.
+The binary warm-up has a separate theorem
+\nolinkurl{QromOT.regev_realizes_ot}. Its Regev family uses
+\(N=n+\kappa\) rows, direct label encryption and \(\nu=n\).
 
 \subsection{Quantum UC in CSLib}
 We added private quantum registers to CSLib's UC machines.
@@ -956,26 +1074,46 @@ approximates the untruncated Gaussian modulo \(q\) to negligible
 statistical distance.
 
 \subsection{Scope and Reproduction}
+
 \begin{center}
 \small
-\begin{tabular}{@{}l l@{}}
+\begin{tabular}{@{}p{0.27\linewidth}p{0.68\linewidth}@{}}
 \toprule
 Result & Scope of verification\\
 \midrule
-Regev batch OT & Global quantum UC security and QPT bounds in Lean.\\
-General row encryption & Paper proof for all admissible families (Theorem~\ref{thm:fs}).\\
-Module-LWE profiles & Lean reductions for 128 OTs. Paper bounds for 128 and 256 OTs.\\
-Single-transfer echo & Lean simulation bound in a separate model. Global proof sketch in \S\ref{sec:echo-security}.\\
+Eight-way schedules & Real/ideal bounds in authenticated global execution,
+explicit MLWE tests, marginal hiding and decoder analysis in Lean.
+QPT certificates remain open.\\
+Growing Regev families & Binary and four-way quantum UC emulation with
+QPT certificates and Gaussian LWE reductions in Lean.\\
+General \(w\) & Paper proof of Theorem~\ref{thm:fs} for the sampler interface.
+Generic coupling and mask lemmas are formalized.\\
+Four-way profiles & Lean reduction and check bounds for 128 and 256 transfers.
+Paper proofs give the encryption and refined concrete estimates.\\
+Single-transfer echo & Lean simulation bound in a separate model.
+Section~\ref{sec:echo-security} sketches the global proof.\\
 \bottomrule
 \end{tabular}
 \end{center}
-Theorem~\ref{thm:lean} establishes emulation. A general quantum
-composition theorem for authenticated global setup remains open in CSLib.
-The benchmark timings and estimates of lattice attack costs lie outside
-the formal theorem.
 
-We used Lean 4.37.0-rc2 with revisions \texttt{6d76682f5ac2} of
-the OT artifact~\cite{QROMOTArtifact} and \texttt{349fa5960e80}
+The finite eight-way result and the growing-family result have different
+resource scopes. We retain both, and do not infer efficiency certificates
+for the shared-head construction from those of Regev encryption.
+The general sampler theorem organizes the paper proof. The artifact
+has separate end-to-end reductions for paired encryption and eight-way
+sampling, using common lower-level lemmas.
+
+Theorem~\ref{thm:eight} bounds the distance between executions at
+fixed parameters. Theorem~\ref{thm:lean} proves computational quantum
+UC emulation for the growing four-way family. A general quantum composition theorem for authenticated
+global setup remains open in CSLib. The C++ implementation is tested
+against independent arithmetic and wire-format checks. Equivalence
+between that code and the Lean protocol has not been formalized.
+The timings, the concrete hash implementation and numerical lattice
+hardness estimates lie outside these formal theorems.
+
+We used Lean 4.37.0 with revisions \texttt{592aaec076df} of
+the OT artifact~\cite{QROMOTArtifact} and \texttt{7509af55b77c}
 of our CSLib extension~\cite{CSLibGlobalQPT}.
 \nolinkurl{lean/Verify.lean} checks the theorem and audits
 the axioms of imported OT and CSLib declarations.
@@ -1090,6 +1228,11 @@ Technology, 2024.
 \bibitem{BJ} J.~Bartusek and J.~Januzelli. Natural barriers to quantum
 extraction: on the post-quantum (in)security of (O)EKE and Masny--Rindal OT.
 arXiv:2609.39844, 2026.
+\bibitem{KyberCode} CRYSTALS-Kyber team. Kyber AVX2 implementation.
+\texttt{pq-crystals/kyber}, revision \texttt{3edd5af5}.
+\bibitem{AESOP} H.~Cui, X.~Guo, X.~Wang, K.~Yang, Y.~Yang, Y.~Yu,
+and W.~Zhang. AESOP: Post-Quantum Oblivious PRFs from NIST Assumptions.
+Cryptology ePrint Archive, Paper 2026/3223, 2026.
 \bibitem{CSLib} C.~W.~Barrett, S.~Chaudhuri, F.~Montesi, J.~Grundy,
 P.~Kohli, L.~de Moura, A.~Rademaker, and S.~Yingchareonthawornchai.
 CSLib: The Lean Computer Science Library. arXiv:2602.04846, 2026.
@@ -1149,7 +1292,7 @@ under composition. \texttt{cslib-frontier}, pull requests 16486 and
 Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.GlobalSetup.Authenticated}.
 \bibitem{CSLibGlobalQPT} {\raggedright P.~Rindal. Computational quantum UC and
 programmable global quantum random oracles.
-\texttt{ladnir/cslib-frontier}, revision \texttt{349fa5960e80}, 2026.
+\texttt{ladnir/cslib-frontier}, revision \texttt{7509af55b77c}, 2026.
 Modules \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Quantum.ComputationalGlobal},
 \nolinkurl{Quantum.ProgrammableRO} and \nolinkurl{Quantum.ProgrammingWrapper}.\par}
 \bibitem{CJS} R.~Canetti, A.~Jain, and A.~Scafuro.
@@ -1171,12 +1314,15 @@ Module \nolinkurl{CslibFrontier.Crypto.Protocols.UC.Constructions.UCGlobalSetup.
 
 \appendix
 \input{sections/ot-batch-estimates}
+\input{sections/ot-seed-comparison}
+\input{sections/ot-eight-details}
 
 \clearpage
 \input{sections/ot-batch-regev}
 \input{sections/ot-batch-growing-proof}
 
 \clearpage
+\input{sections/ot-batch-lattice}
 \input{sections/ot-batch-profile-bounds}
 
 \Needspace{26\baselineskip}

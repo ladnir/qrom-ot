@@ -1,6 +1,6 @@
 """Regenerate the finite witnesses for EightCertTable.lean.
 
-Run python -B output/generate-eight-certificates.py from the repository root.
+Run python -B tools/generate-eight-certificates.py from the repository root.
 This program only suggests witnesses. Lean checks every entry and inequality.
 """
 
@@ -89,7 +89,7 @@ def render():
     out = [
         "import QromOT.Grouped.EightCertCost", "",
         "/-! # Finite certificates for all decoder subset sizes",
-        "", "Regenerate with output/generate-eight-certificates.py. Each proof",
+        "", "Regenerate with tools/generate-eight-certificates.py. Each proof",
         "checks the numerical witnesses in the Lean kernel. -/", "",
         "noncomputable section", "namespace QromOT.BatchOT.Grouped.Eight.BCH.Moment.Calc",
         "set_option maxHeartbeats 8000000", "set_option maxRecDepth 4000", ""]

@@ -1,67 +1,98 @@
 \subsection{Security Requirements}\label{sec:row-requirements}
 
-The receiver needs a secret key on its chosen branch. On the other
-branch, a uniform public key lets us hide the label. The hiding
-estimate must account for the entire ciphertext, including the
-part shared by both branches.
+To simulate a dishonest receiver, we will change the common label
+difference. The receiver might know one seed in each group.
+The proof keeps the corresponding pad unchanged and uses the other
+pads to hide the change. We first specify what the group sampler
+must hide, then state the requirements on the linear checks.
 
-\begin{definition}[Row encryption for batch OT]\label{def:batch-row}
-Use the key, encryption and decryption interfaces of
-Section~\ref{sec:ot-batch-protocol}. The public keys form a finite
-additive group \(\mathcal K\). The algorithms run in polynomial time
-with fresh coins in each row and make no further oracle queries.
-Honest ciphertexts pass the format check. For every well-formed
-ciphertext, each branch secret key deterministically decodes a label.
+\begin{definition}[Keys, recovery and seed hiding]\label{def:batch-row}
+Use the algorithms and domains of Sections~\ref{sec:grouped}
+and~\ref{sec:sharing}. All honest group strings pass the public
+format check. Key generation, sampling and recovery use no oracle
+calls beyond the public inputs specified there.
 
-A row ciphertext \((U,V_0,V_1)\) consists of a shared head \(U\)
-and two branch-specific tails \(V_0,V_1\). The head admits efficient
-sampling. Each tail has an efficient public replacement sampler
-that uses the public parameters, keys, offsets and fresh coins
-independent of the encryption coins. With all coins fixed, the
-resulting ciphertext depends only on the labels whose tails remain.
-
-\begin{enumerate}
-\item \emph{Public-key pseudorandomness.}
+\emph{Key game.}
 Draw \(A_*\gets\mathcal A_{\rm shared}\) and
-\((A_i)_i\gets\mathcal A_{\rm row}^N\) independently.
-Even given these parameters, the public keys from
-\((s_i,P_i)\gets\mathsf{KeyGen}_i(A_i,A_*)\) must be jointly
-computationally indistinguishable from \(N\) fresh random-oracle
-outputs in \(\mathcal K\), i.e., independent uniform keys.
-Write \(\operatorname{Adv}_{\rm pk}(\mathcal T)\) for the absolute
-difference in test \(\mathcal T\)'s acceptance probabilities.
+\((A_i)_i\gets\mathcal A_{\rm row}^g\) independently. Give the test
+\(\mathcal T\) these parameters and a column of \(g\) public keys.
+In one game generate a key pair independently for each group using
+\(\mathsf{KeyGen}_i(A_i,A_*)\) and give the public keys to \(\mathcal T\).
+In the other, give it \(g\) independent uniform elements of
+\(\mathcal K\). Write \(\operatorname{Adv}_{\rm pk}(\mathcal T)\)
+for the absolute difference in acceptance probabilities.
 
-\item \emph{Hiding under a uniform key.}
-Encryption under a uniform public key statistically hides the
-corresponding label even given the rest of the ciphertext.
+\emph{Recovery.}
+In an honest execution, the probability of a failure to recover any
+of the \(g\) selected seeds is at most \(\epsilon_{\rm dec}\).
+This is a batch bound over setup, the oracle and both parties' coins.
 
-Fix either branch \(a\), any public parameters and any key and
-offset for the other branch. For key \(P\) and offset \(D\) on
-branch \(a\), let \(d_a(P,D)\) be the maximum over all label pairs
-of the statistical distance between the full ciphertext distributions
-before and after replacing \(V_a\). For independent uniform
-\(P\gets\mathcal K\) and \(D\gets\mathcal D\), require
-\[
-       \mathbb E_{P,D}\bigl[d_a(P,D)^2\bigr]\le\tau^2.
-\]
-
-\item \emph{Correctness.}
-In an honest batch, the probability that any of the \(N\) chosen
-branches decrypts incorrectly is at most \(\epsilon_{\rm dec}\).
-The probability includes setup, key generation and encryption.
-\end{enumerate}
-
-For an asymptotic family we require negligible \(\tau\) and
-\(\epsilon_{\rm dec}\), and negligible
-\(\operatorname{Adv}_{\rm pk}(\mathcal T)\) for every QPT test with
-polynomial-size quantum advice independent of the challenge.
-For fixed parameters we retain the two statistical estimates and
-the advantages of the actual tests.
+\emph{Seed hiding.}
+Outside a set of public parameters of probability at most \(\beta\),
+require the following for each group. Fix its keys \(P=(P_a)_a\)
+and offsets \(D\). Suppress the group index and let \(p\) be the
+distribution of \((C,\mu)\gets\mathsf{Sample}(P,D)\).
+Let \(B\subseteq\mathbb F_w\) contain at most one retained branch,
+and call the remaining branches discarded. Write
+\(X=(C,(\mu_b)_{b\in B})\). Here \(B\) denotes a branch set,
+separate from the output matrix \(B_\theta\).
+For each \(B\) require a comparison law \(q_B\) on the same variables.
+It may depend on the fixed parameters, keys, offsets and \(B\).
+\begin{itemize}
+\item With salted pads, under \(q_B\) each discarded seed is
+uniform conditional on \(X\). The discarded seeds may be correlated.
+\item With unsalted pads, under \(q_B\) all seeds are independent
+and uniform, and \(C\) can be generated from the retained seeds
+and independent coins.
+\end{itemize}
+There must be scores \(s_a(P)\in[0,1]\) depending only on the public
+parameters and group keys such that
+\begin{equation}\label{eq:seed-score}
+ \mathbb E_D\,\operatorname{TV}(p,q_B)\le\sum_{a\notin B}s_a(P),
+ \qquad
+ \mathbb E_{P_a\gets\mathcal K}\!\left[s_a(P)^2\right]\le\gamma^2 .
+\end{equation}
+The first expectation uses the prescribed offset law for fixed keys.
+The second holds for every fixed choice of all the other keys.
+Here \(\operatorname{TV}\) denotes statistical distance.
+Set all scores to zero on exceptional parameters.
 \end{definition}
 
-The receiver may query the oracle before choosing its first packet.
-The second moment lets us use Lemma~\ref{lem:fresh-row} to bound
-the cost of changing the better hidden of the two labels.
+The proof alone uses \(q_B\) and the scores. Neither the simulator
+nor a key test has to compute them. The second moment controls the
+cost of discarding all but one seed after a receiver has used quantum
+queries to choose its first packet.
+
+\paragraph{Verifying the condition with correlated seeds.}
+For the salted construction, let \(U\) denote the uniform seed law.
+It suffices to bound each
+\(\operatorname{TV}(p_{X,\mu_a},p_X\times U)\) for \(a\notin B\).
+For fixed \(X\), couple each discarded seed to a uniform seed while
+minimizing its probability of changing. Apply those transitions to
+the \emph{same} sample of the original seed vector. The probability
+of changing anything is at most the sum of the marginal distances
+averaged over \(X\) (Lemma~\ref{lem:seed-coupling}). This supplies a
+single comparison law even when the seeds share randomness.
+
+\paragraph{Verifying the condition with paired encryption.}
+For Section~\ref{sec:paired}, replace each discarded tail by an
+independent public sample given the parameters, keys and offsets.
+Assume that the remaining components use only the remaining plaintexts
+and encryption coins. Let \(d_a(P,D)\) bound the statistical distance
+of the full pair ciphertext before and after replacing tail \(a\),
+uniformly over both plaintexts. Suppose that for every choice of
+parameters and sibling key,
+\[
+             \mathbb E_{P_a,D}\bigl[d_a(P,D)^2\bigr]\le\tau^2 .
+\]
+Use \(s_a(P)=(\mathbb E_D d_a(P,D)^2)^{1/2}\),
+\(\gamma=\tau\) and \(\beta=0\). Replace one tail at a time.
+If its sibling was already replaced, apply that same replacement to
+both distributions, which cannot increase their distance. The other
+heads use independent coins. Averaging over the shared offsets gives
+\eqref{eq:seed-score} by Cauchy--Schwarz. The resulting \(C\)
+depends only on the retained seeds and fresh coins, as required
+for the unsalted comparison.
 
 \paragraph{Linear maps.}
 The checks must separate inconsistent choices. For a fresh challenge,
@@ -74,55 +105,109 @@ pair of nonzero \(x,y\in\mathbb F_2^N\), possibly equal, require
 The qualifying indices may depend on the pair. Independent uniform
 columns give \(M=m\).
 
-The output matrix must hide the receiver's choice even after the
-checks reveal which raw choices pass. With \(N=n+d\), the receiver
-draws a fresh \(B=[I_n\mid U]\) after acceptance. Require
-\(U^\top w\) to be uniform on \(\mathbb F_2^d\) for every fixed
-nonzero \(w\in\mathbb F_2^n\). Independent uniform entries suffice.
+For the output matrix require full row rank for every seed and
+\begin{equation}\label{eq:output-space}
+  \Pr_{\theta\gets\Theta}[v\in\operatorname{im} B_\theta^\top]\le 2^{-d}
+  \quad(0\ne v\in\mathbb F_2^N).
+\end{equation}
+For example, take \(B=[I_n\mid U]\) where \(U^\top y\) is uniform on
+\(\mathbb F_2^d\) for each nonzero \(y\in\mathbb F_2^n\).
+The first \(n\) bits of \(v\) determine the only possible \(y\)
+with \(B^\top y=v\).
 
 \paragraph{Admissible families.}
-An \emph{admissible family} satisfies the asymptotic requirements
-of Definition~\ref{def:batch-row} and both linear map conditions.
-It admits efficient evaluation of the maps and efficient sampling
-of oracle answers up to negligible error. All dimensions and
+An \emph{admissible family} satisfies Definition~\ref{def:batch-row}
+and both linear map conditions. Require negligible
+\(\beta,\gamma,\epsilon_{\rm dec}\) and negligible
+\(\operatorname{Adv}_{\rm pk}\) for every QPT test with polynomial-size
+classical and quantum advice independent of the challenge.
+The protocol algorithms, including recovery on arbitrary accepted
+inputs, encodings and linear maps, run in polynomial time. The oracle
+answer laws admit polynomial-time sampling up to negligible error.
+With salted pads require \(s_\xi\ge\kappa\). All dimensions (including \(w\)) and
 lengths are polynomially bounded in \(\kappa\) and satisfy
 \[
- \min\{d,k,\nu,s_\eta,s_\zeta,s_\rho\}\ge\kappa,\qquad
+ \min\{g,d,k,\nu,s_\eta,s_\zeta,s_\rho\}\ge\kappa,\qquad
  t\ge s_\rho,\qquad M\ge6(2N+\kappa).
 \]
 
 \Needspace{18\baselineskip}
 \subsection{Main Security Theorem}\label{sec:fs-bound}
 
-\begin{theorem}[Quantum UC security of Fiat--Shamir batch OT]\label{thm:fs}
-For every admissible family, the four-round protocol \(\Pi_{\rm FS}\)
-of Section~\ref{sec:fs} realizes
-\(\mathsf{Wrap}(\mathcal F_{\rm OT}^{n,\ell})\) with computational
-quantum UC security in the programmable global QROM under static
-corruptions.
+For a group of \(f\) bits, let \(p_f\in[1,2]\) satisfy
+\begin{equation}\label{eq:local-mass}
+ \sum_{v\in\mathbb F_2^f}|\widehat{\mathbf1_D}(v)|^{p_f}\le1
+ \quad\text{for every }D\subseteq\mathbb F_2^f,\qquad
+ \widehat F(v):=2^{-f}\sum_x F(x)(-1)^{v^\top x}.
+\end{equation}
+Parseval gives \(p_f=2\) for every \(f\). A smaller exponent gives
+a stronger bound on the correction. Section~\ref{sec:fourier-eight}
+and Appendix~\ref{sec:fourier-four} give improved exponents for
+eight and four branches, respectively. Define
+\[
+ E_{\rm pass}:=\max\left\{
+ \left(\frac{\sqrt{\lfloor(w+1)^2/4\rfloor}}{w}\right)^g,
+ \ \tfrac12\,2^{-d/p_f}\right\}.
+\]
+Write \(L(0)=1\), \(L(Q)=(4Q-2)(1+Q(Q-1))\) for \(Q\ge1\), and
+for any \(c_0>0\) set
+\[
+ D_Q(c_0;\gamma):=g\left((w-1)c_0+\binom w2 L(Q)
+       \left(\frac{\gamma}{2\sqrt{c_0}}+\sqrt{Q/2^\nu}\right)^2\right).
+\]
+Write \(H_\emptyset\) for an upper bound on the expected sum of
+all group comparison distances with no retained branch and uniform
+keys, charging exceptional parameters separately.
+Equation~\eqref{eq:seed-score} gives \(H_\emptyset=gw\gamma\) as
+one choice. The cost of replacing the discarded pad reads on one
+side of a comparison is bounded, after the seed change, using
+\[
+ p_J(Q):=\begin{cases}
+   2Q/\sqrt{2^k-1} &\text{for unsalted pads},\\
+   2Q\,2^{-s_\xi/2}+2Q\,2^{-k/2} &\text{for salted pads}.
+ \end{cases}
+\]
+The first term in the salted case covers earlier queries at the nonce
+and is incurred before the seed change.
+Let \(e_{\rm FS}(Q)\) be the adaptive packet-search bound
+in~\eqref{eq:fs-search}.
 
-For every QPT adversary there is a straight-line QPT simulator
-such that, for every QPT environment, the distinguishing advantages
-of Section~\ref{sec:ot-security} satisfy
-\begin{align*}
- d_S &\le \operatorname{Adv}_{\rm pk}(\mathcal T_S)
-            + 2^{-d} + \operatorname{negl}(\kappa),\\
- d_R &\le O(NQ^{3/2}\tau) + \operatorname{negl}(\kappa),\\
- d_\varnothing &\le \operatorname{Adv}_{\rm pk}(\mathcal T_\varnothing)
-             + \epsilon_{\rm dec} + 2N\tau + \operatorname{negl}(\kappa).
-\end{align*}
-Here \(Q\ge1\) is any polynomial bound on the adversary's and
-environment's joint public oracle queries across all sessions.
-The public-key tests are QPT. The corrupt-receiver bound is
-statistical. With both parties corrupt, simulation is perfect.
+\begin{theorem}[Grouped batch OT]\label{thm:fs}
+For every admissible family, \(\Pi_w\) realizes
+\(\mathsf{Wrap}(\mathcal F_{\rm OT}^{n,\ell})\) with computational
+quantum UC security in the programmable global QROM. For every QPT
+adversary there exists one straight-line QPT simulator for all QPT
+environments, allowed inputs and static corruption sets.
+
+For fixed parameters satisfying Definition~\ref{def:batch-row} and
+the two linear map conditions, let \(Q\) bound the adversary's and
+environment's joint public queries across all sessions. With exact
+sampling, for every \(c_0>0\) the gaps of Section~\ref{sec:ot-security}
+satisfy
+\begin{align}
+ d_S &\le \epsilon_{\mathrm{pk},S}+2Q\,2^{-\nu/2}
+                    +e_{\rm FS}(Q)+E_{\rm pass},\label{eq:sender-bound}\\
+ d_R &\le 4Q\,2^{-s_\eta/2}+2\beta+2D_Q(c_0;\gamma)+2p_J(Q)
+           +4Q\,2^{-s_\zeta/2}+\frac{2Q}{\sqrt{2^{k-1}}},\label{eq:receiver-bound}\\
+ d_\varnothing &\le \epsilon_{\mathrm{pk},\varnothing}
+       +2\epsilon_{\rm dec}+2\beta+2H_\emptyset
+       +2p_J(Q)+\frac{8Q}{\sqrt{2^{k-1}}}.
+       \label{eq:honest-bound}
+\end{align}
+Here \(\epsilon_{\mathrm{pk},C}\) sums the advantages of \(w-1\)
+public-key tests for \(C=S\) and two for \(C=\varnothing\).
+The receiver bound is statistical. With both parties corrupt the
+gap is zero.
 \end{theorem}
 
-The \(d\) extra rows limit the probability that the checks pass
-but the output matrix fails to hide the choice. The factor
-\(Q^{3/2}\) accounts for a corrupt receiver's ability to bias the
-row keys through oracle queries. The negligible remainders cover
-oracle comparisons, packet search and any sampling error.
-Section~\ref{sec:batch-cost} uses the explicit bounds from the
-proof to evaluate both implementation profiles.
+For \(Q\ge1\), use \(L(Q)\le4Q^3\), \((a+b)^2\le2a^2+2b^2\)
+and \(c_0=\sqrt w\,Q^{3/2}\gamma\) to obtain
+\begin{equation}\label{eq:group-tail}
+ 2D_Q(c_0;\gamma)\le 4g(w-1)\sqrt w\,Q^{3/2}\gamma+
+                 16g\binom w2 Q^4/2^\nu .
+\end{equation}
+For \(\gamma=0\) take the limit as \(c_0\) decreases to zero.
+Each test runs the caller once. Its time includes simulating the
+oracle, as detailed in Appendix~\ref{sec:batch-routing}.
 
 \input{sections/ot-batch-asymptotic}

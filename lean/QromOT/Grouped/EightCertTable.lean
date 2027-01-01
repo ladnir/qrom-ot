@@ -2,7 +2,7 @@ import QromOT.Grouped.EightCertCost
 
 /-! # Finite certificates for all decoder subset sizes
 
-Regenerate with output/generate-eight-certificates.py. Each proof
+Regenerate with tools/generate-eight-certificates.py. Each proof
 checks the numerical witnesses in the Lean kernel. -/
 
 noncomputable section

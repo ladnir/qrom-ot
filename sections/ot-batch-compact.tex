@@ -1,31 +1,32 @@
 \subsection{Row Estimates for the Compact Profile}\label{sec:batch-compact}
 \paragraph{Compact code and decoder.}
-Use a shortened binary BCH code of designed distance 11.
+The compact four-way implementation uses a shortened binary BCH
+code of length 317 and designed distance 11.
 For a fixed representation, take \(\alpha=X\bmod (X^9+X^4+1)\)
 in \(\mathbb F_{512}\). The generator \(G\) has roots
 \(\alpha^j\) for the binary cyclotomic cosets modulo 511 meeting
-\([1,10]\). These cosets contain 45 exponents. Encode a label
+\([1,10]\). These cosets contain 45 exponents. Encode a seed
 polynomial \(f\) of degree below 272 by the 317 coefficients of
 \(X^{45}f-(X^{45}f\bmod G)\), low coefficient first. This is a
 shortening of the length-511 code, so its minimum distance is at least 11.
 
-Let \(w_j\) be the real residue obtained by decryption before hard
+Let \(\omega_j\) be the real residue obtained by decryption before hard
 rounding. Write \(\delta_q\) for distance on the circle of circumference
-\(q\). Round \(w_j\) to the nearer center \(b_jq/2\), breaking a tie
-toward zero, and set \(r_j=1-4\delta_q(w_j,b_jq/2)/q\).
+\(q\). Round \(\omega_j\) to the nearer center \(b_jq/2\), breaking a tie
+toward zero, and set \(r_j=1-4\delta_q(\omega_j,b_jq/2)/q\).
 Run BCH errors-and-erasures decoding on the hard word with no erasures
 and with each successive least-reliable prefix erased, grouping equal
 \(r_j\). Only prefixes of size less than 11 are needed. Extend
 shortened positions by known zeros and retain only valid shortened
 codewords within the trial's errors-and-erasures radius.
-Among the candidates, minimize \(\sum_j\delta_q(w_j,c_jq/2)\),
-breaking ties lexicographically. Return the embedded label, or
+Among the candidates, minimize \(\sum_j\delta_q(\omega_j,c_jq/2)\),
+breaking ties lexicographically. Return the embedded seed, or
 \(0^{272}\) on an empty list. This gives a total, polynomial-time
 decoder using reliability-ordered erasures~\cite{ForneyGMD}.
 
 \begin{lemma}[A sufficient condition for soft decoding]\label{lem:batch-soft}
 Write \(d=11\) for the designed distance in this lemma. For the transmitted
-codeword \(c\), set \(a_j=\delta_q(w_j,c_jq/2)\). If every set \(I\) of \(d\) coordinates
+codeword \(c\), set \(a_j=\delta_q(\omega_j,c_jq/2)\). If every set \(I\) of \(d\) coordinates
 satisfies \(\sum_{j\in I}a_j<dq/4\), the decoder returns \(c\).
 \end{lemma}
 \begin{proof}
@@ -36,7 +37,7 @@ threshold drawn uniformly from \([0,1]\). Count an erasure once and
 an unerased error twice. Within \(I\), the expected contribution is
 \(1-r_j\) on a correct bit and \(1+r_j\) on an incorrect bit.
 Both equal \(4a_j/q\). Some threshold therefore has cost less than
-\(d\) on \(I\). It erases no position outside \(I\): doing so would
+\(d\) on \(I\). It erases no position outside \(I\). Doing so would
 erase all \(d-e\) correct positions in \(I\), and every error
 contributes at least one. A threshold at an endpoint can be avoided.
 The corresponding trial recovers \(c\).
@@ -50,8 +51,8 @@ are \(q/2-a_j\). Its total distance is strictly larger.
 \paragraph{Public keys.}
 The two pivot errors in each five-row block have exactly the law of
 the new short secret, and the three remaining errors have the key-error
-law. Thus the key switch of Appendix~\ref{sec:batch-lattice-game}
-costs \(\eta_C/p_{\rm inv}\). Modulo 1024, \(9901\) has order 256
+law. Thus each column switch of Appendix~\ref{sec:batch-lattice-game}
+costs at most \(\eta_C/p_{\rm inv}\). Modulo 1024, \(9901\) has order 256
 and \(1000^2=-1\bmod 9901\). The two irreducible factors are
 \(X^{256}\pm1000\), giving the stated pivot probability.
 
@@ -101,17 +102,16 @@ Each of the \(k\) input coordinates then has exponent
 for that norm. This accounts for the dependence between the erroneous
 bits even when two negacyclic shifts share coefficients.
 
-Taking \(u=61/9901\) and summing over coordinate sets, signs and the
-169 selected branches gives
+Taking \(u=61/9901\) and summing over coordinate sets, signs
+and the \(g\) selected seeds gives
 \[
  \epsilon_{\rm dec}\le
- 169\,2^k \binom{317}{k}e^{-ukq/4}
+ g\,2^k \binom{317}{k}e^{-ukq/4}
  J_{g_y}(u)^{1536}J_{g_{130}}(u)^{1024}g_6(u)^k
- <2^{-43.02}.
+ <g\,2^{-50.42}.
 \]
 For numerical verification, the mass of \(\sum_jZ_j=z\) is the
 coefficient of \(T^{k+z}\) in \((1+9T+T^2)^k/11^k\).
-Scaling the union bound to \(N\) selected branches gives
-\(\epsilon_{\rm dec}\le(N/169)2^{-43}\). We only charge this
-error to honest decryption. The decoder also returns a label
+We charge this error only to honest decryption.
+The decoder also returns a seed
 for malformed codewords inside well-formed ciphertexts.

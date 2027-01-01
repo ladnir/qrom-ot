@@ -1,7 +1,7 @@
 """Time the two four-way OT implementations without modifying the library.
 
 Linux x86-64. First build qrom_ot and bench_aesop as in src/qrom_ot/README.md.
-Run: python3 output/profile_four_way.py /path/to/qrom-build 2 /path/to/kyber > profile.csv
+Run: python3 tools/profile_four_way.py /path/to/qrom-build 2 /path/to/kyber > profile.csv
 All workloads run sequentially on the given logical CPU.
 """
 import os

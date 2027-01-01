@@ -2,9 +2,11 @@
 Definition~\ref{def:fs-lwe} gives the following parameters for
 Theorem~\ref{thm:fs}.
 \[
- d=\kappa,\quad \nu=s_\zeta=n,\quad s_\eta=2\kappa,\quad
- s_\rho=t=2\kappa+p+4,\quad p=2\kappa+2Nk .
+ d=n,\quad \nu=2n,\quad s_\zeta=n,\quad s_\eta=2\kappa,\quad
+ s_\rho=t=2\kappa+p+4,\quad p=2\kappa+8nk .
 \]
+The paired comparison has \(\beta=0\), \(\gamma=\tau\) and
+\(H_\emptyset\le4g\tau\). Use the unsalted value of \(p_J\).
 Honest decryption is exact, so \(\epsilon_{\rm dec}=0\).
 
 \paragraph{Linear maps.}
@@ -17,7 +19,7 @@ law of \(U^\top w\) for each nonzero \(w\).
 \paragraph{Packet search.}
 Since \((7/8)^6<1/2\), the choices of \(k,m\) give
 \[
- N2^{1-k}+\binom{2^N}{2}(7/8)^m\le 2^{-\kappa-4}=:\alpha.
+ 6n2^{1-k}+\binom{2^N}{2}(7/8)^m\le 2^{-\kappa-4}=:\alpha.
 \]
 The two means in~\eqref{eq:fs-search} are bounded by
 \(\mu=2^t\alpha=2^{p+\kappa}\) and \(1\). Take
@@ -36,7 +38,7 @@ cutoff \(J\) only counts table entries in the analysis.
 \paragraph{Hiding a row.}
 Fix \(A\) and the sibling key. For a uniform target key \(P\), the
 maps \(v\mapsto P^\top v\) are universal on binary vectors. Two distinct
-vectors differ by a unit in some coordinate, even over \(\mathbb Z_{2^w}\).
+vectors differ by a unit in some coordinate, even over \(\mathbb Z_{2^u}\).
 The leakage \(A^\top v\) takes at most \(q^n\) values.
 The leftover hash bound with this leakage gives mean squared distance
 at most \(q^{n+1}2^{-r_{\rm LWE}}=2^{-4n}\) from replacing the second
@@ -49,20 +51,22 @@ The sibling uses independent coins. Summing the distances for the
 \(k\) bits before squaring gives \(\tau\le k2^{-2n}\) for a whole tail.
 
 \paragraph{Public keys.}
-In each public-key comparison, replace one row at a time. Embed the
-decision-LWE matrix as that row's public parameter from the beginning
-of the execution, so even the earliest public queries use it.
-The test generates the other rows itself. A uniformly chosen hybrid index loses
-a factor \(N\). If \(\delta_n\) bounds the statistical error of
-one scalar sample and \(\eta_C^{\rm LWE}\) is the advantage of the
-resulting decision-LWE test, we may take
+Within each column replace one group at a time. Embed the
+decision-LWE matrix as that group's public parameter before the
+first query. Generate the other groups locally and use the challenge
+matrix to generate the sibling keys. If \(\delta_n\) bounds the
+distance of a scalar sample from \(\chi_n\), and
+\(\eta_C^{\rm LWE}\) bounds the largest corresponding decision-LWE
+advantage, then
 \[
  \epsilon_{\mathrm{pk},C}\le
- N\bigl(\eta_C^{\rm LWE}+r_{\rm LWE}\delta_n\bigr)
+ j_C n\bigl(\eta_C^{\rm LWE}+r_{\rm LWE}\delta_n\bigr),
+ \qquad j_S=3,\quad j_\varnothing=2.
 \]
-with exact hybrid-index sampling. A capped sampler for the index
-adds only negligible error. The decision-LWE assumption in Section~\ref{sec:fs-bound}
-makes both key terms negligible.
+The hybrid position can be included in polynomial-size classical
+advice independent of the challenge. For a growing family choose
+the position with greatest advantage at each parameter. A single
+algorithm taking this position as advice implements all positions.
 
 These estimates verify admissibility, so Theorem~\ref{thm:fs}
 applies to \(\Pi_{\rm FS}^{\rm Regev}(\kappa)\).

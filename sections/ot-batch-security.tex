@@ -1,16 +1,20 @@
 \Needspace{14\baselineskip}
 \section{Security of the Batch Construction}\label{sec:batch-security}
 
-We prove quantum UC security for the four-round protocol.
-The same proof gives concrete bounds for both parameter profiles
-in Section~\ref{sec:concrete}.
+We prove security of the four-round grouped protocol for both ways
+of generating the seeds. Against a dishonest receiver we must
+change the label difference without changing what it can learn
+from the packet. Against a dishonest sender we must hide the
+correction even when the sender controls which choices pass.
+Section~\ref{sec:eight} specializes the bounds to the shared head.
+Appendix~\ref{sec:concrete} treats paired encryption.
 
 \input{sections/ot-batch-bound}
 
 \subsection{Proof of Theorem~\ref{thm:fs}}\label{sec:fs-proof}\label{sec:sim-writes}
 
 \begin{proof}
-For fixed parameters we use the row interfaces and estimates of
+For fixed parameters we use the seed and key requirements of
 Definition~\ref{def:batch-row} and the two linear map conditions of
 Section~\ref{sec:row-requirements}. The finite bounds hold for
 every public query budget \(Q\ge0\), without growth or negligibility
@@ -30,10 +34,11 @@ per public query. Thus the same budget \(Q\) applies separately
 to the main table, \(H_{\rm bind}\), \(H_{\rm first}\) and
 \(H_{\rm FS}\). Appendix~\ref{sec:batch-routing} gives the circuit
 and accounts for its cost in the key tests. For \(C=S,\varnothing\),
-write \(\epsilon_{\mathrm{pk},C}\) for
-\(\operatorname{Adv}_{\rm pk}(\mathcal T_C)\) plus any sampling
-error. The work \(T_C\) of the test includes running both machines
-and simulating the protocol and the oracle.
+each test \(\mathcal T_{C,j}\) contributes
+\(\operatorname{Adv}_{\rm pk}(\mathcal T_{C,j})\) to
+\(\epsilon_{\mathrm{pk},C}\). Account separately for any sampling error.
+Its work \(T_{C,j}\) includes both machines, protocol computation
+and internal oracle evaluations.
 
 The simulator follows the adversary's delivery schedule and uses
 \(\mathsf{Status}\) for the input checks of Section~\ref{sec:fs}.

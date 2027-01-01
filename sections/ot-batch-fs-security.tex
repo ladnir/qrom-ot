@@ -1,190 +1,288 @@
 \emph{Corrupt receiver.}
-To read the choice from the correction, the simulator arranges
-for both branches of row \(i\) to encode the same uniform label
-\(r_i\) after the tweak. It needs the challenge before encrypting.
-On receiving \(K\), it draws a uniform digest \(h\), computes
-\(\rho=H_{\rm FS}(H_{\rm first}(K),h)\) and encrypts
-\(r_i+aG(\rho)\) on branch \(a\). It includes a fresh salt in \(L\)
-and sets \(H_{\rm bind}(L):=h\) before sending \((L,T)\).
-For each check it hashes the known mixed label for its slot and
-chooses an independent uniform bit for the other slot.
-
-Given a well-formed correction \((\theta,u)\), the simulator computes
+On a valid first packet \(K\), the simulator draws \(h\gets\{0,1\}^t\)
+and computes \(\rho:=H_{\rm FS}(H_{\rm first}(K),h)\).
+It runs the group samplers and uses \(\Gamma:=G(\rho)\) in place
+of \(\Delta\) in~\eqref{eq:group-masks}. The receiver's tweak
+then cancels the difference. Every correctly recovered branch of
+group \(i\) gives \(r^{(i)}\). The simulator programs
+\(H_{\rm bind}(L):=h\) through the wrapper before sending \((L,T)\).
+For each check it hashes the base XOR in its slot and draws an
+independent uniform bit for the other slot. On a well-formed
+correction \((\theta,u)\), it submits
 \[
-            \hat\sigma=u+\pi(Br).
+                 \hat\sigma:=u+\pi(B_\theta r)
 \]
-It submits \(\hat\sigma\) to ideal OT and masks the returned messages
-at the known labels. It samples the other ciphertexts uniformly.
-Extraction works even if the receiver never decrypts a label.
+to ideal OT. Once the messages are available, it masks the returned
+strings at the known labels and samples the other masked strings
+uniformly. This defines a choice even for a receiver that never
+recovers a seed.
 
-To compare with the real execution, first run the receiver inside
-the interactive protocol. Derive the challenge internally from the
-digest using the caller's hash tables and expose only \((L,T)\).
-This reproduces the four-round transcript exactly.
+We compare the two executions in three steps. First we arrange to
+know the challenge before forming the body. Then we change the
+difference used in the masks. Finally we replace the replies in
+the slots for which the simulator has no message.
 
-Now draw \(h\) first and assign it to the honest salted opening.
-With the challenge fixed, change the encrypted labels one row at
-a time. Lemma~\ref{lem:fresh-row} bounds how well the receiver can
-bias both reconstructed keys. In the analysis choose the cheaper
-branch to change. Translate the uniform base label to keep the other
-plaintext fixed, then pass through the public replacement of
-Definition~\ref{def:batch-row}. This costs two comparisons per row.
-Program \(h\) at the new opening just before sending it. Finally
-replace the unused tags and masks by independent uniform values.
+\smallskip\noindent
+\emph{Choosing the digest first.}
+At each end of the comparison, refresh the entries indexed by
+the fresh salt \(\eta\) in \(H_{\rm bind}\) and \(H_{\rm bit}\)
+together at response time. Each basis address specifies at most
+one such salt. The query argument in Appendix~\ref{app:switches}
+charges \(2Q\,2^{-s_\eta/2}\) per end for the full prefix up to
+the response, before conditioning on a first packet. Keep the
+refreshed slices through the comparison of the check tags below. These refreshes occur only
+in the proof.
 
-Combining the digest, hash and row estimates of
-Appendix~\ref{app:switches} gives, for every \(c>0\),
-\begin{equation}\label{eq:receiver-bound}
- d_R \le \frac{4Q}{2^{s_\eta/2}}
-       + \frac{4Q}{2^{s_\zeta/2}} + \frac{2Q}{2^{(k-1)/2}}
-       + 2N\left[c+L(Q)\left(\frac{\tau}{2\sqrt c}
-                         +\sqrt{\frac{Q}{2^\nu}}\right)^2\right],
-\end{equation}
-where \(L(0)=1\) and \(L(Q)=(4Q-2)(1+Q(Q-1))\) for \(Q\ge1\).
-Only the analysis uses \(c\). For \(Q\ge1\), use \(L(Q)\le4Q^3\)
-and \((a+b)^2\le2a^2+2b^2\). The cost per row, twice the bracket
-in~\eqref{eq:receiver-bound}, is at most
+On the real side the body \(L\) uses neither the fresh binding
+table nor the challenge. We can therefore draw the value \(h\)
+of its binding entry first, compute \(\rho\), and assign \(h\)
+to that entry when the body is ready. This preserves the joint
+law exactly. On the simulated side \(L\) depends on \(h\) through
+\(\Gamma\). Here we use the simulator's actual write after forming
+\(L\). Fix \(\delta:=\Delta+\Gamma\) for the slot calculation
+on both sides. Conditional on \(\Gamma\), the original uniform
+odd \(\Delta\) makes \(\delta\) uniform on \(\pi^{-1}(1)\).
+
+\smallskip\noindent
+\emph{Keeping one branch per group.}
+For the proof, in group \(i\) retain a branch \(a_*\) maximizing
+\(s_a(P_i)\), breaking ties in a fixed order. We do this before
+sampling the offsets or refreshing any nonce-indexed pad tables.
+Only the reconstructed keys and public parameters enter the choice.
+Write \(s_a=s_a(P_i)\). For every \(c_0>0\),
 \[
- 2c+4Q^3\tau^2/c+16Q^4/2^\nu
- \;=\;6Q^{3/2}\tau+16Q^4/2^\nu
- \qquad(c=Q^{3/2}\tau).
+ \sum_{a\ne a_*}s_a\le(w-1)c_0+
+ \sum_{\{a,a'\}}\min\{(s_a-c_0)_+,(s_{a'}-c_0)_+\}.
 \]
-For \(\tau=0\) take the limit as \(c\) decreases to zero.
-The cutoff lets us charge the probability of hitting an occupied
-address directly, while taking a square root of the cubic loss on
-the squared hiding error.
+The second sum includes the pair of each discarded branch with
+\(a_*\). Since \((s_a-c_0)_+\le s_a^2/(4c_0)\),
+equation~\eqref{eq:seed-score} bounds its mean over a uniform
+target key for all fixed sibling keys. Lemma~\ref{lem:fresh-row}
+bounds the expected minimum for each pair by
+\(L(Q)(\gamma/(2\sqrt{c_0})+\sqrt{Q/2^\nu})^2\).
+This expectation includes the receiver's choice of \(K\).
+Summing over all groups bounds the expected discarded score
+by \(D_Q(c_0;\gamma)\).
 
+\smallskip\noindent
+\emph{Changing the masks.}
+Use the comparison law \(q_{\{a_*\}}\) in each group and supply
+independent uniform tuples for the discarded pad reads. The
+retained pads still come from the oracle. For salted pads,
+Lemma~\ref{lem:salted-pads} first refreshes the entries at \(\xi\)
+in \(H_D\) and all \(J_{i,a}\). It then changes the seed law and
+replaces the reads. For unsalted pads, first change the seed law
+and then use the shift argument in Appendix~\ref{app:switches}.
+The sender uses the discarded seeds only to read the pads.
+It saves the bases for later replies. In both cases the cost
+per end is at most \(\beta+D_Q(c_0;\gamma)+p_J(Q)\).
+
+We can now replace \(\Delta\) in the masks by \(\Gamma\).
+In each group translate pad \(v_{i,a}\) by
+\(([a]+[a_*])\delta\). This fixes the retained pad and changes
+\(r^{(i)}\) by \([a_*]\delta\), even when \(W_{i,0}=0\).
+Lemma~\ref{lem:mask-translation} preserves the entire body and
+every slot label computed with the original \(\delta\).
+Hence the input to the digest write, all check tags and the
+payload function for every later correction agree. Reverse the
+pad and seed comparisons on the simulated side, still using the
+original \(\delta\) in the slots.
+
+\smallskip\noindent
+\emph{Hiding the opposite slots.}
+The body now uses \(\Gamma\) and is independent of \(\delta\).
+For a mixed base \(z\), slot \(\pi(z)\) uses \(z\) and the other
+slot uses \(z+\delta\). For the output row \(z=(B_\theta r)_j\),
+the known slot masks exactly the string indexed by
+\(u_j+\pi(z)=\hat\sigma_j\).
+
+Keep the check table fresh at \(\eta\). When a correction and an
+offer permit delivery, refresh the output table at the fresh
+salt \(\zeta\), at cost \(4Q\,2^{-s_\zeta/2}\) across both ends.
+Supply independent uniform replies in all opposite slots.
+Assigning each reply to its oracle cell at the time of use
+would recover the original joint law, since these cells have fresh,
+distinct addresses. Leave the public cells unchanged instead.
+In this experiment no reply uses \(\delta\).
+Each query address naming an opposite slot specifies at most one
+candidate for \(\delta\), even when the correction depends on the
+check tags. For output addresses apply this argument from delivery
+onward with the state carried forward from the checks. The expected
+weight on all changed cells together is at most \(2^{1-k}\) per
+query. The comparison costs \(2Q/\sqrt{2^{k-1}}\)
+(Appendix~\ref{app:switches}). Restore the fresh slices on the
+simulator side. Adding the costs gives~\eqref{eq:receiver-bound}.
+
+\smallskip\noindent
 \emph{Corrupt sender.}
-The simulator needs both secret keys in each row to decrypt the
-sender's response. It generates both key pairs and samples \(K\)
-and all inner addresses \(z_{i,a}\) independently and uniformly.
-To make the sender reconstruct the generated keys \(P_{i,a}\),
-it solves the first-round equations for the oracle answers,
+The simulator generates all \(gw\) key pairs, samples \(K\) and
+the \(z_{i,a}\) uniformly and independently, and computes the
+\(l_{i,a}\) from~\eqref{eq:group-keys}. Before releasing \(K\) it
+submits a single write of \(2gw\) assignments,
 \[
- H_{i,a}(t_i,d_{i,a}) := z_{i,a}\oplus d_{i,1-a},
- \qquad F_{i,a}(z_{i,a}) := P_{i,a}-t_i .
+ H_{i,a}(t_i,l_{i,a}):=z_{i,a}+y_i,\qquad
+ F_{i,a}(z_{i,a}):=P_{i,a}-t_i.
 \]
-It submits all \(4N\) assignments in one atomic write before releasing \(K\).
+It can now run \(\mathsf{Recover}_i\) on every branch of
+a well-formed response and compute all \(gw\) label tuples.
 
-First prescribe these answers at initialization with an honest
-key on the selected branch and a uniform key on the other. This
-preserves the real joint law. On the selected branch the uniform
-\(F\)- and \(H\)-answers make \(t_i\) and the opposite pad uniform.
-Solving for the answers reverses this sampling. On the other branch
-the uniform inner address and key supply independent uniform answers.
+First prescribe these answers at initialization, with an honest
+key on each selected branch and independent uniform keys elsewhere.
+This is an exact change of sampling order. For the selected branch
+the uniform outer answer makes \(t_i\) uniform and the uniform inner
+answer makes \(y_i\) uniform. Given \(y_i\), the uniform \(l_{i,a}\)
+determines \(x_i\) bijectively. For every other branch the fresh
+\(z_{i,a}\) and uniform key supply the two independent answers.
+This argument preserves the joint law of the packet and the initial
+oracle, including queries made before the session starts.
 
-The test \(\mathcal T_S\) generates the selected keys and places
-its challenge on the unselected branches. Only the selected secrets
-are needed to run the receiver. Switching the unselected keys to
-honest keys costs \(\epsilon_{\mathrm{pk},S}\). Now we can generate
-both key pairs and retain both secrets. The packet and table are
-independent of \(b\). Delaying the write until release of \(K\)
-costs at most \(2Q/2^{\nu/2}\), since an earlier hit requires
-guessing a fresh pad or inner address (Appendix~\ref{app:switches}).
+Permute the branches separately in each group so column zero
+contains the selected keys. Switch the other \(w-1\) columns to
+honest keys, one entire column at a time. Test \(j\) embeds its
+challenge in column \(j\), generates the other honest keys under the
+challenge matrices, and draws the remaining keys uniformly. It only
+needs the selected secret keys to run the receiver. Thus these
+switches cost \(\epsilon_{\mathrm{pk},S}\). Undo the permutations.
+All columns now have the same law and the hidden branch vector is
+independent of the packet and oracle. Delaying the assignments until
+release of \(K\) costs at most \(2Q\,2^{-\nu/2}\)
+(Appendix~\ref{app:switches}).
 
-How much of \(b\) does acceptance reveal? Write \(c(b)\) for the
-tweaked labels and \(\delta_i\) for the XOR of the two decrypted
-labels in row \(i\) and \(G(\rho)\). Even after the sender searches
-over openings, Lemma~\ref{lem:fs-packet} bounds the following event
-by \(e_{\rm FS}(Q)\). Either some \(\delta_i=0\), or two passing
-choices disagree on rows whose differences span a nonzero element
-of \(\ker\pi\).
+\smallskip\noindent
+\emph{Extracting one common difference.}
+Fix the keys, the pad oracles and, when present, \(H_D\),
+leaving \(H_{\rm bind}\) random. Each candidate body now determines
+all tuples before the tweak, even when the sender chooses the nonce
+and hints maliciously. For a well-formed response let
+\(c_i(a)\in\mathcal L^f\) be the tuple recovered on branch \(a\)
+of group \(i\), including the tweak.
+Let \(P\subseteq\mathbb F_w^g\) be the choices passing all checks.
+Write \(c(b)\) for the concatenation selected by \(b\in P\).
+Lemma~\ref{lem:fs-packet} charges \(e_{\rm FS}(Q)\) for exceptions
+to the following two properties. Each \(c_i\) is injective, and for
+every pair of passing choices all nonzero coordinate differences are
+equal to one value \(\delta\) with \(\pi(\delta)=1\). Indeed, a nonzero
+even difference or the sum of two distinct odd differences would
+require separation by a check. Fix an anchor \(b_*\in P\). If two
+choices differed from it by different odd values, comparing them to
+each other would give the same contradiction. Thus one \(\delta\)
+works throughout \(P\) whenever \(|P|>1\).
 
-Outside this event, the passing choices form an affine space
-whenever any choice passes. Fix a passing \(b_*\) and group rows
-by their difference \(\delta_i\). Any other passing choice can
-differ from \(b_*\) only within one group with common difference
-\(\delta\) satisfying \(\pi(\delta)=1\). Indeed, a difference with
-slot bit zero or the sum of two distinct differences with slot bit
-one would give a nonzero element of \(\ker\pi\). If two choices
-changed different groups, comparing them to each other would give
-the same contradiction.
-
-For a shift \(\xi\) supported on that group, the mixed label in
-check \(j\) changes from \(x_j=a_j^\top c(b_*)\) to
+The simulator samples a uniform branch vector and runs the receiver's
+checks. It therefore reproduces selective aborts. On success use the
+sample as \(b_*\). For each candidate odd difference \(\delta\)
+observed between some entry and the anchor in the same coordinate,
+compute
 \[
-           a_j^\top c(b_*+\xi)=x_j+(a_j^\top\xi)\delta.
+ D_i(\delta):=\{a:c_i(a)+c_i(b_{*,i})\in\{0,\delta\}^f\},
+ \qquad s(\delta):=\prod_i |D_i(\delta)|.
 \]
-If \(x_j+\delta\) fails the opposite tag, the check imposes
-\(a_j^\top\xi=0\). Otherwise it imposes no constraint.
-These homogeneous equations define a subspace
-\(W_0\) of shifts, and the passing set is \(b_*+W_0\).
-For a singleton take \(W_0=\{0\}\).
+Use a candidate maximizing \(s\), breaking ties in a fixed order.
+Use a fixed odd value if the list is empty. The correct candidate
+has score at least \(|P|\) when \(|P|>1\). For distinct candidates
+the local sets intersect only at the anchor, so their sizes sum
+to at most \(w+1\). Their scores therefore satisfy
+\[
+ s(\delta)s(\delta')\le \lfloor(w+1)^2/4\rfloor^g.
+\]
+Above the square root of this threshold the maximum is unique and
+correct. Otherwise charge the entire probability \(|P|/w^g\) of
+continuing. This gives the first term of \(E_{\rm pass}\).
 
-If \(W_0\) has codimension \(h_0\), a uniform raw choice passes with
-probability \(2^{-h_0}\). The fresh output matrix fails to have full
-rank on \(W_0\) only if \(B^\top w=(w,U^\top w)\in W_0^\perp\) for
-some \(w\ne0\). For each of the at most \(2^{h_0}-1\) candidate vectors
-the first \(n\) bits specify \(w\), and \(U^\top w\) is uniform on \(d\)
-bits. The joint probability of passing and rank failure is at most
-\(2^{-h_0}(2^{h_0}-1)2^{-d}\le2^{-d}\).
+\smallskip\noindent
+\emph{Hiding the correction.}
+In the large-set case write
+\(r^*:=c(b_*)+\pi(c(b_*))\delta\), so \(\pi(r^*)=0\).
+Every passing tuple has the form \(r^*+x\delta\) for the slot vector
+\(x=\pi(c(b))\). Injectivity gives a bijection between passing
+choices and their slot vectors. Before checking, the allowed slot
+vectors on this line form a product of local subsets of
+\(\mathbb F_2^f\). Each check keeps the vectors for which
+\(a_j^\top x\) belongs to a fixed subset of \(\mathbb F_2\), since
+its mixed label is \(a_j^\top r^*+(a_j^\top x)\delta\).
 
-The simulator samples \(b\) uniformly and runs the receiver's checks,
-so a selective abort has the correct probability. On acceptance it
-uses \(b\) as \(b_*\). For each group with \(\pi(\delta)=1\), it
-uses Gaussian elimination to find a nonzero solution to the check
-equations. Only one group can supply such a shift, and full rank
-guarantees one exists since \(n\ge1\). If the search fails, the
-simulator may abort. The packet and rank terms cover this event.
+Let \(F\) indicate the resulting set of passing slot vectors.
+The normalized Walsh transform of the product factors over groups.
+By~\eqref{eq:local-mass} its sum of absolute \(p_f\)-th powers
+is at most one. A restriction to \(a^\top x=v\) replaces each
+coefficient \(\widehat F(y)\) by
+\((\widehat F(y)+(-1)^v\widehat F(y+a))/2\).
+Convexity preserves the bound, as do empty or vacuous restrictions.
+Thus \(\sum_y|\widehat F(y)|^{p_f}\le1\) after all checks.
 
-Draw \(B\) as in the protocol. For a uniform \(\xi\in W_0\),
-\(\pi(Bc(b_*+\xi))=\pi(Bc(b_*))+B\xi\). Full rank makes \(B\xi\) uniform,
-so the correction is uniform for every ideal choice.
-With \(z_j=(Bc(b))_j\), every passing choice
-gives the same label \(z_j+(v+\pi(z_j))\delta\) whenever its output slot
-is \(v\). Thus the simulator can send uniform \(u\), unmask both
-messages using slots \(a+u_j\) for \(a=0,1\), and offer the pairs to
-ideal OT. This reproduces the selected output even when the sender
-chooses its last packet as a function of \(u\). The simulator
-preserves pending deliveries and aborts on malformed packets.
+For fixed \(B=B_\theta\), let \(D_B\) denote the statistical
+distance of the correction from uniform conditional on passing.
+Write \(\lambda=|P|/2^N\). The nonzero Fourier biases of the
+correction, multiplied by \(\lambda\), are
+\((-1)^{v^\top\sigma}\widehat F(B^\top v)\) for \(v\ne0\).
+Cauchy--Schwarz and Parseval give
+\[
+ (2\lambda D_B)^{p_f}\le
+ \left(\sum_{v\ne0}|\widehat F(B^\top v)|^2\right)^{p_f/2}
+ \le\sum_{v\ne0}|\widehat F(B^\top v)|^{p_f}.
+\]
+Since \(B^\top\) is injective, averaging the right side over the
+fresh seed costs at most \(2^{-d}\) by~\eqref{eq:output-space}.
+Jensen's inequality gives \(\lambda\mathbb E_B D_B\le
+\tfrac12 2^{-d/p_f}\), including disclosure of \(\theta\).
+The two size cases are exclusive, so their maximum suffices.
 
-Adding the key switch, the delayed write, the packet search
-and the rank failure gives
-\begin{equation}\label{eq:sender-bound}
- d_S \le \epsilon_{\mathrm{pk},S}
-       + \frac{2Q}{2^{\nu/2}} + e_{\rm FS}(Q) + 2^{-d}.
-\end{equation}
-The search bound~\eqref{eq:fs-search} holds for every choice of
-cutoffs and moment orders in Appendix~\ref{app:estimates}.
+The simulator sends a fresh seed and a uniform correction. At
+position \(j\), slot \(v\) always uses \((Br^*)_j+v\delta\).
+The simulator thus unmasks both messages using \(v=e+u_j\) for
+\(e=0,1\) and offers the pairs to ideal OT. This also accounts for
+a malicious last packet chosen after seeing \(u\). The continuation
+from the same correction uses the same selected output, so the
+weighted distance bounds the final gap. This proves~\eqref{eq:sender-bound}.
 
+\smallskip\noindent
 \emph{Honest parties.}
-Replacing the selected decryptions by their intended
-labels costs \(\epsilon_{\rm dec}\). The test \(\mathcal T_\varnothing\) needs no
-secret keys and places its challenge on the selected branches.
-Switching those keys to uniform costs
-\(\epsilon_{\mathrm{pk},\varnothing}\). Cauchy--Schwarz bounds the
-expected cost of replacing either tail by \(\tau\). Replacing one
-tail cannot increase the distance for the other, by data processing.
-Thus removing both labels costs at most \(2N\tau\).
-The correction is now uniform since
-\(B\) has full row rank and the raw choices are uniform. The simulator
-samples independent check bits and masked messages, except that a
-zero check column has a public slot-zero label and the simulator
-hashes it honestly. The simulator uses \(\mathsf{Status}\) to match
-input arrival and calls \(\mathsf{Deliver}\) when the last packet
-reaches the receiver. Bounding the hidden tags and masks jointly
-as in Appendix~\ref{app:switches} gives
-\begin{equation}\label{eq:honest-bound}
- d_\varnothing \le \epsilon_{\mathrm{pk},\varnothing}
-                  +\epsilon_{\rm dec}+2N\tau+\frac{2Q}{2^{(k-1)/2}}.
-\end{equation}
-With both parties corrupt the simulator relays the execution exactly.
+The simulator generates a public transcript with zero choices and
+messages. It matches input arrival and releases the actual ideal
+result on delivery. Compare the real and zero-input transcripts
+from both ends, keeping the same application inputs and outputs.
 
-\emph{Admissible families.}
-The simulator makes at most one write and solves at most \(N\)
-linear systems without knowing the environment's budget.
-Each key test installs the row parameters before the first query
-and uses one copy of the advice. Appendix~\ref{sec:batch-routing}
-gives a polynomial-time implementation with negligible sampling
-error. For polynomial \(Q\), the length conditions make the oracle
-comparisons negligible. Appendix~\ref{app:tails} gives the same
-conclusion for packet search. Substitution in
-\eqref{eq:receiver-bound}--\eqref{eq:honest-bound} gives the bounds
-in Theorem~\ref{thm:fs}. Since \(d\ge\kappa\) and the row errors
-and key advantages are negligible, so is each distinguishing advantage.
+At each end substitute the intended labels \(r+b\Delta_\rho\)
+for the selected recoveries, including the receiver's private pad
+reads. The checks now pass and the receiver can deliver the selected
+strings directly. The change costs at most \(\epsilon_{\rm dec}\)
+by coupling on successful recovery. The receiver no longer needs
+its secret keys, so a single key test switches its selected column
+to uniform. For fixed address tables and any selected branch,
+the map \((P_{i,a},z_{i,a},l_{i,a})\mapsto(t_i,x_i,y_i)\) is a
+bijection by~\eqref{eq:group-keys}. Thus \(K\) is independent of
+\(b\) and the address tables. For fixed \(K\) and inner tables
+the independent outer tables give uniform reconstructed keys.
+
+Take \(B_i=\varnothing\) in every group. Replace the group laws
+and all pad reads as above, using the sum of comparison distances
+under uniform keys. This costs at most
+\(\beta+H_\emptyset+p_J(Q)\) per end. No private reads of discarded
+seeds remain. Lemma~\ref{lem:mask-translation} gives uniform bases
+independent of the masks and the difference. Hence the body hides
+the bases and \(b\), including when the zero mask is omitted.
+
+Replace hidden check and output hashes at both ends, keeping the
+public slot-zero hash for each zero check column.
+Appendix~\ref{app:switches} bounds the total cost by
+\(8Q/\sqrt{2^{k-1}}\). In this experiment \(B_\theta b\)
+is uniform for every \(\theta\) by full row rank. It masks the
+choice and the mixed base bits in the correction. The independently
+masked payloads hide the messages. The two public transcripts
+therefore have the same law. This proves~\eqref{eq:honest-bound}.
+
+\smallskip\noindent
+\emph{Both parties corrupt.}
+The simulator relays the execution exactly.
+
+\smallskip\noindent
+\emph{Efficiency.}
+The simulator inspects at most \(gwf\) difference candidates and
+never enumerates \(P\). Each test uses one copy of the caller's
+advice. Appendix~\ref{sec:batch-routing} implements the tests in
+polynomial time with negligible sampling error. For polynomial \(Q\),
+Appendix~\ref{app:tails} bounds packet search by a negligible function.
+The base in the first term of \(E_{\rm pass}\) is at most \(3/4\)
+for \(w\ge2\), and \(g,d\ge\kappa\). All remaining errors are
+negligible for admissible families.
 \end{proof}
-
-For the Regev instantiation, the Lean theorem
-\nolinkurl{QromOT.regev_realizes_ot}~\cite{QROMOTArtifact} establishes
-quantum UC security and polynomial-time execution under decision LWE
-(Theorem~\ref{thm:lean} in Section~\ref{sec:formal}).

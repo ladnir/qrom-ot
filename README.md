@@ -1,6 +1,6 @@
 # Batched Oblivious Transfer in the QROM
 
-[Paper](output/pdf/qrom-ot.pdf) · [LaTeX](qrom-ot.tex) · [Lean proof guide](lean/README.md) · [C++ implementations](src/qrom_ot/README.md)
+[Paper source](qrom-ot.tex) · [Lean proof guide](lean/README.md) · [C++ implementations](src/qrom_ot/README.md)
 
 The main result is [`QromOT.regev_realizes_ot`](lean/QromOT/Theorem.lean).
 It proves polynomial-time execution and computational quantum UC emulation
@@ -57,9 +57,12 @@ Run the two benchmarks consecutively on an idle machine. See the [implementation
 ## Rebuild the paper and check the compact parameters
 
 ```sh
+mkdir -p output/pdf
 latexmk -pdf -halt-on-error -outdir=output/pdf qrom-ot.tex
 python -m pip install numpy mpmath sympy
 python tools/tune_batch_ot.py --verify-paper
 ```
 
-The parameter check verifies packet lengths, hiding arithmetic, and an interval bound on honest decoding failure. The [lattice estimates](output/batch-ot-compact-lwe.jsonl) are heuristic work estimates.
+The build writes `output/pdf/qrom-ot.pdf`. The [recorded measurements](data/) are checked in. Local build products and experimental runs belong in `output/`.
+
+The parameter check verifies packet lengths, hiding arithmetic, and an interval bound on honest decoding failure. The [lattice estimates](data/batch-ot-compact-lwe.jsonl) are heuristic work estimates.
